@@ -58,18 +58,32 @@ export const deleteFolder = async (userId: string, folderId: string) => {
   ]);
 };
 
+const ALLOWED_RESOURCE_FIELDS = [
+  'title', 'type', 'url', 'fileUrl', 'folderId', 'tags',
+  'description', 'status', 'isFavorite', 'sortOrder',
+] as const;
+
+function sanitizeResourcePayload(data: Record<string, any>): Record<string, any> {
+  const clean: Record<string, any> = {};
+  for (const key of ALLOWED_RESOURCE_FIELDS) {
+    if (key in data && data[key] !== undefined) clean[key] = data[key];
+  }
+  return clean;
+}
+
 // --- Resource Operations ---
 export const createResource = async (userId: string, data: any) => {
-  if (data.folderId) {
+  const clean = sanitizeResourcePayload(data || {});
+  if (clean.folderId) {
     const folder = await prisma.resourceFolder.findFirst({
-      where: { id: data.folderId, userId },
+      where: { id: clean.folderId, userId },
     });
     if (!folder) throw new AppError('Folder not found', 404);
   }
 
   return prisma.resource.create({
     data: {
-      ...data,
+      ...(clean as any),
       userId,
     },
   });
@@ -132,16 +146,17 @@ export const updateResource = async (userId: string, id: string, data: any) => {
   });
   if (!resource) throw new AppError('Resource not found', 404);
 
-  if (data.folderId) {
+  const clean = sanitizeResourcePayload(data || {});
+  if (clean.folderId) {
     const folder = await prisma.resourceFolder.findFirst({
-      where: { id: data.folderId, userId },
+      where: { id: clean.folderId, userId },
     });
     if (!folder) throw new AppError('Folder not found', 404);
   }
 
   return prisma.resource.update({
     where: { id },
-    data,
+    data: clean,
   });
 };
 

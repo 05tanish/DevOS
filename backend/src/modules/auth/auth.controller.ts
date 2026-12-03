@@ -75,7 +75,8 @@ export const login = async (req: Request, res: Response, next: NextFunction) => 
       entity: 'auth',
       metadata: { email: dto.email, ip: req.ip, userAgent: req.headers['user-agent'] },
     });
-    return sendSuccess(res, result, 'Login successful');
+    // Return user metadata only — never expose raw JWT token in JS response body
+    return sendSuccess(res, { user: result.user }, 'Login successful');
   } catch (err) {
     next(err);
   }
@@ -87,8 +88,13 @@ export const logout = async (req: AuthRequest, res: Response, next: NextFunction
     const token = req.headers.authorization?.slice(7) || req.cookies?.access_token;
     if (token) await authService.logout(token);
     
-    // Clear the httpOnly cookie
-    res.clearCookie('access_token', { path: '/' });
+    // Clear the httpOnly cookie with matching attributes
+    res.clearCookie('access_token', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: (process.env.NODE_ENV === 'production' ? 'none' : 'lax') as 'none' | 'lax',
+      path: '/',
+    });
     
     if (req.user) {
       logActivity({
@@ -170,6 +176,16 @@ export const revokeSession = async (req: AuthRequest, res: Response, next: NextF
   try {
     await authService.revokeSession(req.user!.userId, req.params.sessionId as string);
     return sendSuccess(res, null, 'Session revoked');
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const revokeOtherSessions = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const currentToken = req.headers.authorization?.slice(7) || req.cookies?.access_token;
+    const result = await authService.revokeOtherSessions(req.user!.userId, currentToken);
+    return sendSuccess(res, result, 'Other sessions revoked');
   } catch (err) {
     next(err);
   }

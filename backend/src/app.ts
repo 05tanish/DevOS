@@ -8,6 +8,12 @@ import { env } from './config/env';
 import { configureCloudinary } from './config/cloudinary';
 import { globalLimiter } from './middleware/rateLimit.middleware';
 import { errorHandler } from './middleware/error.middleware';
+import { authenticate } from './middleware/auth.middleware';
+import {
+  csrfOriginGuard,
+  isAllowedCorsOrigin,
+  requestCorrelation,
+} from './middleware/security.middleware';
 
 // Configure Cloudinary on startup
 configureCloudinary();
@@ -35,68 +41,78 @@ import logsRouter from './modules/analytics/logs.routes';
 import contactsRouter from './modules/contacts/contacts.routes';
 import placementRouter from './modules/placement/placement.routes';
 import collegePlacementRouter from './modules/college-placement/college-placement.routes';
+import captureRouter from './modules/capture/capture.routes';
+import notificationsRouter from './modules/notifications/notifications.routes';
+import assistantRouter from './modules/assistant/assistant.routes';
 
 const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+
+app.use(requestCorrelation);
 
 // Security and utility middleware
 app.use(
   helmet({
     crossOriginEmbedderPolicy: false,
-    crossOriginOpenerPolicy: false,
-    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+    crossOriginResourcePolicy: { policy: 'same-site' },
     contentSecurityPolicy: {
       directives: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
-        styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", "data:", "blob:", "*"],
-        connectSrc: ["'self'", "*"],
-        frameSrc: ["'self'", env.FRONTEND_URL || '*', "blob:", "*"],
-        childSrc: ["'self'", env.FRONTEND_URL || '*', "blob:", "*"],
-        objectSrc: ["'self'", "data:", "blob:", "*"],
-        mediaSrc: ["'self'", "data:", "blob:", "*"],
+        defaultSrc: ["'none'"],
+        baseUri: ["'none'"],
+        formAction: ["'none'"],
+        frameAncestors: ["'none'"],
       },
     },
-    frameguard: false,
+    frameguard: { action: 'deny' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    hsts:
+      env.NODE_ENV === 'production'
+        ? { maxAge: 31536000, includeSubDomains: true }
+        : false,
   })
 );
 app.use(
   cors({
-    // Explicitly allow any origin including chrome-extension:// URLs.
-    // `origin: true` reflects the request Origin, but can fail for
-    // non-standard schemes (chrome-extension://) through certain proxies.
     origin: (origin, callback) => {
-      // Allow requests with no origin (server-to-server, curl, etc.)
-      if (!origin) return callback(null, true);
-      // Always allow chrome extensions
-      if (origin.startsWith('chrome-extension://')) return callback(null, true);
-      // Allow all other origins (same behaviour as origin: true)
-      return callback(null, origin);
+      if (isAllowedCorsOrigin(origin)) {
+        return callback(null, origin || true);
+      }
+      return callback(new Error('Not allowed by CORS policy'));
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Cookie', 'X-Extension-Token'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Cookie', 'X-Extension-Token', 'X-Request-Id'],
   })
 );
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+// Targeted higher body limit only for Chrome Extension job screenshot base64 imports
+app.use('/api/jobs/import', express.json({ limit: '15mb' }));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(cookieParser());
+app.use(csrfOriginGuard);
 
-// Serve uploaded files locally as a fallback
+// Serve legacy uploaded files with authentication and strict active-content blocking
 const uploadsPath = path.join(process.cwd(), 'uploads');
 if (!fs.existsSync(uploadsPath)) {
   fs.mkdirSync(uploadsPath, { recursive: true });
 }
-app.use('/uploads', (req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
-  res.header('Access-Control-Allow-Headers', '*');
-  res.header('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.header('Cross-Origin-Resource-Policy', 'cross-origin');
-  // Allow PDFs to be embedded in iframes from any origin
-  res.removeHeader('X-Frame-Options');
-  res.removeHeader('Content-Security-Policy');
-  next();
-}, express.static(uploadsPath));
+app.use(
+  '/uploads',
+  authenticate,
+  (req, res, next) => {
+    const ext = path.extname(req.path).toLowerCase();
+    if (['.html', '.htm', '.svg', '.js', '.mjs', '.xml'].includes(ext)) {
+      return res.status(403).json({ success: false, message: 'Forbidden file type' });
+    }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    return next();
+  },
+  express.static(uploadsPath, { dotfiles: 'deny', index: false })
+);
 
 // Apply global rate limiter
 app.use(globalLimiter);
@@ -130,6 +146,9 @@ app.use('/api/logs', logsRouter);
 app.use('/api/contacts', contactsRouter);
 app.use('/api/placement', placementRouter);
 app.use('/api/college-placement', collegePlacementRouter);
+app.use('/api/capture', captureRouter);
+app.use('/api/notifications', notificationsRouter);
+app.use('/api/assistant', assistantRouter);
 
 // Global Error Handler
 app.use(errorHandler);

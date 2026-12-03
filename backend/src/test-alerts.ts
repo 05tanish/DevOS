@@ -6,8 +6,14 @@ import { runDailyReportJob } from './jobs/dailyReport.job';
 async function testAlerts() {
   console.log('Testing alerts...');
   
+  const targetEmail = process.env.TEST_ALERT_EMAIL;
+  if (!targetEmail) {
+    console.error('Set TEST_ALERT_EMAIL environment variable to run alert tests.');
+    process.exit(1);
+  }
+
   const user = await prisma.user.findFirst({
-    where: { email: 'tanishjain626@gmail.com' },
+    where: { email: targetEmail },
     include: { profile: true }
   });
 

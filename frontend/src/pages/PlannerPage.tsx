@@ -24,6 +24,7 @@ import {
   arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { MobilePlannerTimeline } from '../components/planner/MobilePlannerTimeline';
 
 /**
  * Returns the current date shifted by the 4:00 AM reset boundary.
@@ -449,6 +450,22 @@ export function PlannerPage() {
 
   return (
     <div className="space-y-6">
+      <div className="md:hidden">
+        <MobilePlannerTimeline
+          tasks={tasks}
+          loading={loading}
+          selectedDate={selectedDate}
+          onSelectDate={(iso) => {
+            setSelectedScope('DAILY');
+            setSelectedDate(iso);
+          }}
+          onToggleTask={handleToggleStatus}
+          onEditTask={handleOpenEditModal}
+          onAddTask={handleOpenAddModal}
+        />
+      </div>
+
+      <div className="hidden md:block space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -880,6 +897,7 @@ export function PlannerPage() {
           </div>
         </DndContext>
       )}
+      </div>
 
       {/* Task Modal */}
       <Dialog open={isOpen} onOpenChange={setIsOpen}>

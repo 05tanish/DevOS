@@ -1,6 +1,7 @@
 import prisma from '../../config/database';
 import { AppError } from '../../middleware/error.middleware';
 import { uploadFile, deleteFile, resolveFileUrl } from '../../services/storage.service';
+import { detectFileSignature } from '../../services/private-storage.service';
 
 export const listResumes = async (userId: string) => {
   const resumes = await prisma.resume.findMany({
@@ -12,6 +13,10 @@ export const listResumes = async (userId: string) => {
 };
 
 export const uploadResume = async (userId: string, file: Express.Multer.File, body: any) => {
+  const detected = detectFileSignature(file.buffer);
+  if (!detected || detected.mimeType !== 'application/pdf') {
+    throw new AppError('Only valid PDF resumes are allowed.', 400);
+  }
   const fileUrl = await uploadFile(file, 'resumes', true);
 
   // If setting as default, unset all others first
@@ -47,7 +52,14 @@ export const updateResume = async (userId: string, id: string, data: any) => {
     });
   }
 
-  return prisma.resume.update({ where: { id }, data });
+  return prisma.resume.update({
+    where: { id },
+    data: {
+      ...(data.name !== undefined ? { name: String(data.name).slice(0, 200) } : {}),
+      ...(data.notes !== undefined ? { notes: data.notes ? String(data.notes) : null } : {}),
+      ...(data.isDefault !== undefined ? { isDefault: Boolean(data.isDefault) } : {}),
+    },
+  });
 };
 
 export const deleteResume = async (userId: string, id: string) => {

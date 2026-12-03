@@ -18,7 +18,7 @@ const tempStorage = new Map<string, {
 
 let bot: TelegramBot | null = null;
 
-if (env.TELEGRAM_BOT_TOKEN) {
+if (env.TELEGRAM_BOT_TOKEN && process.env.NODE_ENV !== 'test') {
   try {
     bot = new TelegramBot(env.TELEGRAM_BOT_TOKEN, { polling: true });
     console.log('🤖 Telegram Bot Service initialized (Interactive Polling mode)');

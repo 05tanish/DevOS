@@ -7,6 +7,7 @@ import {
   ExternalLink, GraduationCap
 } from 'lucide-react';
 import { Github } from '../components/ui/BrandIcons';
+import { MobileDashboardInsights } from '../components/dashboard/MobileDashboardInsights';
 import { api } from '../lib/api';
 import { cn } from '../lib/utils';
 import { Badge } from '../components/ui/badge';
@@ -798,7 +799,11 @@ export function DashboardPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <>
+      <div className="md:hidden">
+        <MobileDashboardInsights stats={stats} />
+      </div>
+      <div className="hidden md:block space-y-6">
       {/* Header Panel */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-card border border-border p-4 rounded-xl shadow-sm">
         <div>
@@ -894,6 +899,7 @@ export function DashboardPage() {
           ))}
         </ReactGridLayout>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

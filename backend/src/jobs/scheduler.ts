@@ -8,6 +8,7 @@ import { runDailyResetJob } from './dailyReset.job';
 import { runPlatformSyncJob } from './platformSync.job';
 import { runDatabaseCleanupJob } from './cleanup.job';
 import { startDailyReportJob } from './dailyReport.job';
+import { runGlobalNotificationSweep } from '../modules/notifications/notifications.service';
 
 export const initScheduler = () => {
   console.log('⏰ Initializing background job scheduler...');
@@ -59,6 +60,11 @@ export const initScheduler = () => {
 
   // V2 Jobs - Alert scanner, AI mentor, weekly review
   startV2Jobs();
+
+  // 7. In-App & Web Push Notification Sweep - Every 30 minutes
+  cron.schedule('*/30 * * * *', async () => {
+    await runGlobalNotificationSweep();
+  });
 
   console.log('⏰ Background jobs scheduled successfully.');
 };

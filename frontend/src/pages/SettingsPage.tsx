@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   User as UserIcon, Bell, Clock, Save,
   Loader2, ShieldCheck, KeyRound, Upload, Trash2, Edit, Edit2, Plus, X,
-  Code2, GraduationCap, Link2, RefreshCw, Copy, CheckCircle2
+  Code2, GraduationCap, Link2, RefreshCw, Copy, CheckCircle2, Lock
 } from 'lucide-react';
 import { Github, Linkedin } from '../components/ui/BrandIcons';
+import { NotificationSettingsPanel } from '../components/settings/NotificationSettingsPanel';
+import { PrivacyDevicesPanel } from '../components/settings/PrivacyDevicesPanel';
 import { api } from '../lib/api';
 import { useAuthStore } from '../stores/authStore';
 import { Button } from '../components/ui/button';
@@ -14,7 +17,11 @@ import { cn } from '../lib/utils';
 
 export function SettingsPage() {
   const { user, setUser } = useAuthStore();
-  const [activeTab, setActiveTab] = useState<'profile' | 'password' | 'users' | 'extension'>('profile');
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<'profile' | 'password' | 'users' | 'extension' | 'notifications' | 'privacy'>(
+    initialTab === 'notifications' || initialTab === 'privacy' ? initialTab : 'profile'
+  );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -240,14 +247,14 @@ export function SettingsPage() {
     if (newPassword !== confirmPassword) {
       return toast.error('New passwords do not match');
     }
-    if (newPassword.length < 6) {
-      return toast.error('Password must be at least 6 characters long');
+    if (newPassword.length < 8) {
+      return toast.error('Password must be at least 8 characters long');
     }
 
     setPasswordSaving(true);
     try {
-      await api.patch('/auth/update-password', { oldPassword, newPassword });
-      toast.success('Password updated successfully');
+      await api.post('/auth/change-password', { currentPassword: oldPassword, newPassword });
+      toast.success('Password updated successfully. Please log in again.');
       setOldPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -394,6 +401,28 @@ export function SettingsPage() {
                 )}
               >
                 <Code2 className="w-4 h-4" /> Chrome Extension
+              </button>
+              <button
+                onClick={() => setActiveTab('notifications')}
+                className={cn(
+                  "flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold transition-all text-left",
+                  activeTab === 'notifications'
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+                )}
+              >
+                <Bell className="w-4 h-4" /> Notifications & Push
+              </button>
+              <button
+                onClick={() => setActiveTab('privacy')}
+                className={cn(
+                  "flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold transition-all text-left",
+                  activeTab === 'privacy'
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+                )}
+              >
+                <Lock className="w-4 h-4" /> Privacy & Devices
               </button>
             </div>
           </div>
@@ -1164,6 +1193,12 @@ export function SettingsPage() {
               </div>
             </div>
           )}
+
+          {/* NOTIFICATIONS & PUSH TAB */}
+          {activeTab === 'notifications' && <NotificationSettingsPanel />}
+
+          {/* PRIVACY & DEVICES TAB */}
+          {activeTab === 'privacy' && <PrivacyDevicesPanel />}
         </div>
       </div>
     </div>

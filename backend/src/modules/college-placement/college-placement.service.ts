@@ -129,7 +129,15 @@ export const collegePlacementService = {
       throw new Error('College placement not found');
     }
 
-    const updateData: any = { ...data };
+    const updateData: any = {};
+    const allowedFields: (keyof UpdateCollegePlacementDto)[] = [
+      'company', 'role', 'jobDescription', 'location', 'package',
+      'status', 'applicationDate', 'interviewDate', 'offerDate', 'notes',
+      'rounds', 'skills', 'eligibilityCriteria', 'contactPerson', 'contactEmail', 'contactPhone',
+    ];
+    for (const key of allowedFields) {
+      if (key in data && data[key] !== undefined) updateData[key] = data[key];
+    }
 
     // Handle file upload and delete old file if new one is uploaded
     if (file && file.buffer) {

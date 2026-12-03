@@ -3,10 +3,47 @@ import { AuthRequest } from '../../middleware/auth.middleware';
 import * as service from './jobs.service';
 import { sendSuccess, sendCreated } from '../../utils/response';
 import { resolveFileUrl } from '../../services/storage.service';
+import { env } from '../../config/env';
 import path from 'path';
 import fs from 'fs';
 import https from 'https';
 import http from 'http';
+
+function isAllowedResumeRemoteUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' && !(env.NODE_ENV !== 'production' && parsed.protocol === 'http:')) {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    // Block loopback, link-local metadata, and RFC1918 private IPs
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host.startsWith('169.254.') ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return env.NODE_ENV !== 'production' && (host === 'localhost' || host === '127.0.0.1') && parsed.pathname.startsWith('/uploads/');
+    }
+
+    if (host.endsWith('.supabase.co') || host === 'res.cloudinary.com') {
+      return true;
+    }
+    if (env.BACKEND_URL) {
+      try {
+        return host === new URL(env.BACKEND_URL).hostname.toLowerCase();
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
 
 
 export const create = async (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -64,6 +101,9 @@ export const downloadResume = async (req: AuthRequest, res: Response, next: Next
     const resolvedPath = resolveFileUrl(job.resumePath);
 
     if (resolvedPath.startsWith('http://') || resolvedPath.startsWith('https://')) {
+      if (!isAllowedResumeRemoteUrl(resolvedPath)) {
+        return res.status(403).json({ success: false, message: 'Forbidden resume source URL' });
+      }
       const client = resolvedPath.startsWith('https://') ? https : http;
       client.get(resolvedPath, (fileStream) => {
         fileStream.pipe(res);
@@ -72,10 +112,12 @@ export const downloadResume = async (req: AuthRequest, res: Response, next: Next
         return res.status(500).json({ success: false, message: 'Error streaming file' });
       });
     } else {
-      // Local path fallback
-      const localPath = path.isAbsolute(resolvedPath)
-        ? resolvedPath
-        : path.join(process.cwd(), resolvedPath);
+      // Local path fallback confined strictly within uploads directory
+      const uploadsRoot = path.resolve(process.cwd(), 'uploads');
+      const localPath = path.resolve(uploadsRoot, resolvedPath.replace(/^\/+uploads\/+/, ''));
+      if (!localPath.startsWith(uploadsRoot + path.sep)) {
+        return res.status(403).json({ success: false, message: 'Forbidden local resume path' });
+      }
 
       if (!fs.existsSync(localPath)) {
         return res.status(404).json({ success: false, message: 'Resume file not found on disk.' });
