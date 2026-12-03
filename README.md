@@ -303,6 +303,20 @@ Provision a free serverless PostgreSQL instance and copy your `DATABASE_URL` and
 
 ---
 
+## 📱 PWA, Smart Camera Capture, AI Assistant & Notifications Upgrade
+
+DevOS has been upgraded into an installable Progressive Web App (PWA) with mobile-first navigation while preserving the existing desktop experience:
+
+- **PWA & Mobile Navigation** ([docs/PWA_SETUP.md](./docs/PWA_SETUP.md)): Web app manifest, sized icons (`192`, `512`, maskable, Apple touch icon), safe static-only service worker (`/sw.js`), offline fallback (`/offline.html`), update banner, and safe-area mobile bottom navigation.
+- **Smart Camera Capture** ([docs/SMART_CAPTURE.md](./docs/SMART_CAPTURE.md)): Explicit camera capture + gallery upload with private vault storage, magic-byte validation, and Zod-validated AI extraction into Job, DSA, Note, Task, and Document records after user confirmation.
+- **AI Assistant & Voice** ([docs/AI_ASSISTANT.md](./docs/AI_ASSISTANT.md)): Context-aware assistant with an explicit allowlisted tool registry, confirmation cards for high-risk actions, English/Hinglish support, and push-to-talk voice input.
+- **Notifications & Web Push** ([docs/NOTIFICATIONS.md](./docs/NOTIFICATIONS.md)): In-app Notification Center + VAPID Web Push with timezone-aware quiet hours, deduplication, and minimal generic push payloads.
+- **Security, Testing & Deployment**: See [docs/SECURITY.md](./docs/SECURITY.md), [docs/DEVICE_TESTING.md](./docs/DEVICE_TESTING.md), and [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).
+
+<br />
+
+---
+
 ## 🧰 Tech Stack
 
 | Layer | Technology |
