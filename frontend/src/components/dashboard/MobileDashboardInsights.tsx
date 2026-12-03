@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Camera, CalendarCheck, Flame, Sparkles, TrendingUp, ArrowUpRight } from 'lucide-react';
+import { Camera, CalendarCheck, Flame, Sparkles, TrendingUp, ArrowUpRight, Download, Smartphone } from 'lucide-react';
 import { usePwaStore } from '../../stores/pwaStore';
+import { installOrShowInstructions } from '../../lib/pwa';
 
 export interface MobileDashStats {
   priority?: {
@@ -80,7 +81,7 @@ function SegmentedArcGauge({ score }: { score: number }) {
 }
 
 export function MobileDashboardInsights({ stats }: MobileDashboardInsightsProps) {
-  const { openCaptureModal, openAssistant } = usePwaStore();
+  const { openCaptureModal, openAssistant, isStandalone, deferredPrompt } = usePwaStore();
 
   const totalDayTasks = Math.max(1, stats.tasks.completedToday + stats.tasks.pending);
   const taskRatio = Math.round((stats.tasks.completedToday / totalDayTasks) * 65);
@@ -300,6 +301,31 @@ export function MobileDashboardInsights({ stats }: MobileDashboardInsightsProps)
             {Math.round(stats.priority.active.progress)}%
           </span>
         </Link>
+      )}
+
+      {/* Install / Download DevOS PWA Banner (mobile browser only, hidden once installed) */}
+      {!isStandalone && (
+        <div className="mobile-frosted-card rounded-[22px] p-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-full bg-amber-400/15 border border-amber-400/25 flex items-center justify-center shrink-0">
+              <Smartphone className="w-4 h-4 text-[#E5A23C]" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#F5F3EE] truncate">Get DevOS Mobile App</p>
+              <p className="text-[10px] text-stone-400 truncate">
+                {deferredPrompt ? 'One-tap install available' : 'Install for offline & push alerts'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void installOrShowInstructions()}
+            className="min-h-[44px] px-4 rounded-full bg-[#E5A23C] text-[#0D0D0C] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Download</span>
+          </button>
+        </div>
       )}
     </div>
   );

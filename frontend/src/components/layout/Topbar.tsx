@@ -4,6 +4,7 @@ import { Search, Bell, Command, Download } from 'lucide-react';
 import { useUIStore } from '../../stores/uiStore';
 import { useAuthStore } from '../../stores/authStore';
 import { usePwaStore } from '../../stores/pwaStore';
+import { installOrShowInstructions } from '../../lib/pwa';
 import { NotificationCenterDrawer } from '../notifications/NotificationCenterDrawer';
 import { Button } from '../ui/button';
 import { cn } from '../../lib/utils';
@@ -28,7 +29,7 @@ export function Topbar() {
   const { pathname }           = useLocation();
   const { openCommandPalette } = useUIStore();
   const { user }               = useAuthStore();
-  const { isStandalone, openInstallModal, setMobileNavOpen } = usePwaStore();
+  const { isStandalone, setMobileNavOpen } = usePwaStore();
   const [notifOpen, setNotifOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const page = PAGE_TITLES[pathname] ?? { title: 'DevOS', mobileTitle: 'DevOS', desc: '' };
@@ -50,12 +51,13 @@ export function Topbar() {
           {!isStandalone && (
             <button
               type="button"
-              onClick={openInstallModal}
+              onClick={() => void installOrShowInstructions()}
               title="Install DevOS App"
-              aria-label="Install DevOS App"
-              className="w-11 h-11 rounded-full bg-white/[0.06] border border-white/[0.1] text-stone-300 flex items-center justify-center active:scale-95 transition-transform"
+              aria-label="Download DevOS App"
+              className="h-11 px-3.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[#E5A23C] text-xs font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-transform"
             >
-              <Download className="w-4 h-4" />
+              <Download className="w-3.5 h-3.5" />
+              <span>Install</span>
             </button>
           )}
 

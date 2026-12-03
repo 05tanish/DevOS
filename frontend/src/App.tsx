@@ -2,12 +2,14 @@ import { BrowserRouter } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AppRouter } from './router';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { InstallAppModal } from './components/pwa/InstallAppModal';
 
 export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
         <AppRouter />
+        <InstallAppModal />
         <Toaster
           position="top-right"
           richColors
