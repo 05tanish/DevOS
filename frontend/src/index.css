@@ -378,3 +378,19 @@ code:not(pre code) {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;
 }
+
+/* ─── Native Dialog Scroll Containment & Safe Areas ─────────── */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in {
+    animation: none;
+  }
+}
