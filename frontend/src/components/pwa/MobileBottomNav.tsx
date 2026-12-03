@@ -74,7 +74,7 @@ export function MobileBottomNav() {
     <>
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-card border-t border-border pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0d0d0c]/95 backdrop-blur-xl border-t border-white/[0.08] pb-[max(0.35rem,env(safe-area-inset-bottom))]"
       >
         <div className="grid grid-cols-5 items-center h-16 px-1">
           <NavLink
@@ -82,57 +82,56 @@ export function MobileBottomNav() {
             end
             className={({ isActive }) =>
               cn(
-                'flex flex-col items-center justify-center gap-1 py-1.5 rounded-md text-[11px] font-medium transition-colors',
-                isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+                'min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-medium transition-colors',
+                isActive ? 'text-[#F5F3EE]' : 'text-stone-500 hover:text-stone-300'
               )
             }
           >
-            <LayoutDashboard className="w-5 h-5" />
+            <LayoutDashboard className="w-[18px] h-[18px]" />
             <span>Home</span>
           </NavLink>
+
+          <button
+            type="button"
+            onClick={openCaptureModal}
+            aria-label="Open Smart Camera Capture"
+            className="min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-medium text-stone-500 hover:text-stone-300 transition-colors"
+          >
+            <Camera className="w-[18px] h-[18px]" />
+            <span>Capture</span>
+          </button>
 
           <NavLink
             to="/planner"
             className={({ isActive }) =>
               cn(
-                'flex flex-col items-center justify-center gap-1 py-1.5 rounded-md text-[11px] font-medium transition-colors',
-                isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+                'min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-medium transition-colors',
+                isActive ? 'text-[#F5F3EE]' : 'text-stone-500 hover:text-stone-300'
               )
             }
           >
-            <CalendarCheck className="w-5 h-5" />
-            <span>Planner</span>
+            <CalendarCheck className="w-[18px] h-[18px]" />
+            <span>Tasks</span>
           </NavLink>
-
-          <div className="flex items-center justify-center">
-            <button
-              type="button"
-              onClick={openCaptureModal}
-              aria-label="Open Smart Camera Capture"
-              className="w-12 h-12 -mt-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-lg border-2 border-background active:scale-95 transition-transform"
-            >
-              <Camera className="w-5 h-5" />
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={openAssistant}
-            className="flex flex-col items-center justify-center gap-1 py-1.5 rounded-md text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <Sparkles className="w-5 h-5" />
-            <span>AI</span>
-          </button>
 
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}
             aria-expanded={mobileNavOpen}
             aria-controls="mobile-nav-drawer"
-            className="flex flex-col items-center justify-center gap-1 py-1.5 rounded-md text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+            className="min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-medium text-stone-500 hover:text-stone-300 transition-colors"
           >
-            <Menu className="w-5 h-5" />
-            <span>More</span>
+            <Menu className="w-[18px] h-[18px]" />
+            <span>Workspace</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={openAssistant}
+            className="min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-medium text-stone-500 hover:text-[#E5A23C] transition-colors"
+          >
+            <Sparkles className="w-[18px] h-[18px]" />
+            <span>Assistant</span>
           </button>
         </div>
       </nav>

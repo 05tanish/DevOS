@@ -7,7 +7,7 @@ import {
   ExternalLink, GraduationCap
 } from 'lucide-react';
 import { Github } from '../components/ui/BrandIcons';
-import { DashboardQuickBar } from '../components/dashboard/DashboardQuickBar';
+import { MobileDashboardInsights } from '../components/dashboard/MobileDashboardInsights';
 import { api } from '../lib/api';
 import { cn } from '../lib/utils';
 import { Badge } from '../components/ui/badge';
@@ -799,7 +799,11 @@ export function DashboardPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <>
+      <div className="md:hidden">
+        <MobileDashboardInsights stats={stats} />
+      </div>
+      <div className="hidden md:block space-y-6">
       {/* Header Panel */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-card border border-border p-4 rounded-xl shadow-sm">
         <div>
@@ -848,9 +852,6 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* DevOS Control Center Quick Actions */}
-      <DashboardQuickBar />
-
       {/* Widget Visibility Panel during Editing */}
       {isEditing && (
         <div className="bg-card border border-border/80 p-4 rounded-xl space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
@@ -898,6 +899,7 @@ export function DashboardPage() {
           ))}
         </ReactGridLayout>
       </div>
-    </div>
+      </div>
+    </>
   );
 }
