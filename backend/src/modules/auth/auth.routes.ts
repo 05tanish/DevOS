@@ -15,6 +15,7 @@ router.post('/forgot-password', authLimiter, authController.forgotPassword);
 router.post('/reset-password', authLimiter, authController.resetPassword);
 router.post('/change-password', authenticate, authController.changePassword);
 router.get('/sessions', authenticate, authController.getSessions);
+router.post('/sessions/revoke-others', authenticate, authController.revokeOtherSessions);
 router.delete('/sessions/:sessionId', authenticate, authController.revokeSession);
 
 // Extension Auth

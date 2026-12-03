@@ -1,6 +1,31 @@
 import multer from 'multer';
+import path from 'path';
 import { CloudinaryStorage } from 'multer-storage-cloudinary';
 import { cloudinary, isCloudinaryConfigured } from '../config/cloudinary';
+import { AppError } from './error.middleware';
+
+const ALLOWED_MIME_TO_EXTS: Record<string, string[]> = {
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/jpg': ['.jpg', '.jpeg'],
+  'image/png': ['.png'],
+  'image/gif': ['.gif'],
+  'image/webp': ['.webp'],
+  'application/pdf': ['.pdf'],
+  'application/msword': ['.doc'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+  'text/plain': ['.txt', '.md'],
+  'text/markdown': ['.md', '.markdown'],
+  'text/html': ['.html', '.htm'],
+};
+
+function validateUploadFile(file: Express.Multer.File, cb: multer.FileFilterCallback) {
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  const validExts = ALLOWED_MIME_TO_EXTS[file.mimetype];
+  if (!validExts || (ext && !validExts.includes(ext))) {
+    return cb(new Error(`Invalid or mismatched file type (${file.mimetype}).`));
+  }
+  return cb(null, true);
+}
 
 /**
  * Configure Cloudinary storage for multer
@@ -45,60 +70,33 @@ export const upload = multer({
   limits: {
     fileSize: 50 * 1024 * 1024, // 50MB
   },
-  fileFilter: (req, file, cb) => {
-    // Allow common file types
-    const allowedMimes = [
-      'image/jpeg',
-      'image/jpg',
-      'image/png',
-      'image/gif',
-      'image/webp',
-      'application/pdf',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'text/plain',
-      'video/mp4',
-      'video/quicktime',
-      'video/x-msvideo',
-    ];
-
-    if (allowedMimes.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(new Error(`Invalid file type: ${file.mimetype}. Allowed types: images, PDFs, documents, and videos.`));
-    }
-  },
+  fileFilter: (_req, file, cb) => validateUploadFile(file, cb),
 });
 
-// Helper for single file upload — wraps multer to catch Cloudinary errors gracefully
+// Helper for single file upload — rejects invalid/failed uploads with 400 instead of silently continuing
 export const uploadSingle = (fieldName: string) => {
   const multerMiddleware = upload.single(fieldName);
 
   return (req: any, res: any, next: any) => {
     multerMiddleware(req, res, (err: any) => {
       if (err) {
-        // If Cloudinary returned 403/401 or any upload error, log it
-        // but let the request continue without the file
-        console.warn(`⚠️  File upload failed (${err.message || err.name || 'unknown'}). Continuing without file.`);
-        // Clear any partial file data so the controller doesn't try to use it
         req.file = undefined;
-        return next();
+        return next(new AppError(err.message || 'File upload validation failed.', 400));
       }
       next();
     });
   };
 };
 
-// Helper for multiple files upload — same graceful error handling
+// Helper for multiple files upload — rejects invalid/failed uploads cleanly
 export const uploadArray = (fieldName: string, maxCount: number = 5) => {
   const multerMiddleware = upload.array(fieldName, maxCount);
 
   return (req: any, res: any, next: any) => {
     multerMiddleware(req, res, (err: any) => {
       if (err) {
-        console.warn(`⚠️  File upload failed (${err.message || err.name || 'unknown'}). Continuing without files.`);
         (req as any).files = [];
-        return next();
+        return next(new AppError(err.message || 'File upload validation failed.', 400));
       }
       next();
     });
@@ -113,30 +111,9 @@ export const uploadArray = (fieldName: string, maxCount: number = 5) => {
 const memoryUpload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 50 * 1024 * 1024, // 50MB
+    fileSize: 20 * 1024 * 1024, // 20MB
   },
-  fileFilter: (req, file, cb) => {
-    const allowedMimes = [
-      'image/jpeg',
-      'image/jpg',
-      'image/png',
-      'image/gif',
-      'image/webp',
-      'application/pdf',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'text/plain',
-      'video/mp4',
-      'video/quicktime',
-      'video/x-msvideo',
-    ];
-
-    if (allowedMimes.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(new Error(`Invalid file type: ${file.mimetype}. Allowed types: images, PDFs, documents, and videos.`));
-    }
-  },
+  fileFilter: (_req, file, cb) => validateUploadFile(file, cb),
 });
 
 export const uploadSingleMemory = (fieldName: string) => memoryUpload.single(fieldName);

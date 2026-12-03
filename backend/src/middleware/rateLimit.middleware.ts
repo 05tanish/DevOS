@@ -79,3 +79,9 @@ export const globalLimiter = createRedisLimiter({
   max: 600,
   message: 'System is experiencing high traffic. Please slow down and try again.',
 });
+
+export const aiLimiter = createRedisLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: Number(process.env.AI_RATE_LIMIT_MAX || 30),
+  message: 'AI request rate limit reached. Please wait a few minutes before retrying.',
+});

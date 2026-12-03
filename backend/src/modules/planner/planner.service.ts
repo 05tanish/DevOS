@@ -3,8 +3,30 @@ import { AppError } from '../../middleware/error.middleware';
 import { Prisma } from '@prisma/client';
 import { sendHighPriorityTaskAlert } from '../../services/telegram.service';
 
+const ALLOWED_TASK_FIELDS = [
+  'title', 'description', 'priority', 'status', 'scope', 'category',
+  'dueDate', 'reminderAt', 'isRecurring', 'recurrRule', 'estimatedTime',
+  'actualTime', 'tags', 'completedAt', 'sortOrder', 'priorityId',
+] as const;
+
+function sanitizeTaskPayload(data: Record<string, any>): Record<string, any> {
+  const clean: Record<string, any> = {};
+  for (const key of ALLOWED_TASK_FIELDS) {
+    if (key in data && data[key] !== undefined) clean[key] = data[key];
+  }
+  return clean;
+}
+
 export const createTask = async (userId: string, data: any) => {
-  const payload = { ...data, userId };
+  const clean = sanitizeTaskPayload(data || {});
+  if (clean.priorityId) {
+    const ownedPriority = await prisma.priority.findFirst({
+      where: { id: String(clean.priorityId), userId },
+      select: { id: true },
+    });
+    if (!ownedPriority) throw new AppError('Referenced priority not found.', 404);
+  }
+  const payload: Record<string, any> = { ...clean, userId };
   if (!payload.dueDate) {
     const now = new Date();
     // If before 4:00 AM, task belongs to the ongoing planner day (yesterday's date)
@@ -16,7 +38,7 @@ export const createTask = async (userId: string, data: any) => {
   if (payload.status === 'DONE' && !payload.completedAt) {
     payload.completedAt = new Date();
   }
-  const task = await prisma.task.create({ data: payload });
+  const task = await prisma.task.create({ data: payload as any });
   
   // Send Telegram alert for high/critical priority tasks
   if (data.priority === 'HIGH' || data.priority === 'CRITICAL') {
@@ -73,16 +95,23 @@ export const getTasks = async (
 export const updateTask = async (userId: string, id: string, data: any) => {
   const task = await prisma.task.findFirst({ where: { id, userId } });
   if (!task) throw new AppError('Task not found.', 404);
-  const payload = { ...data };
+  const payload = sanitizeTaskPayload(data || {});
+  if (payload.priorityId) {
+    const ownedPriority = await prisma.priority.findFirst({
+      where: { id: String(payload.priorityId), userId },
+      select: { id: true },
+    });
+    if (!ownedPriority) throw new AppError('Referenced priority not found.', 404);
+  }
   
   if (payload.status === 'DONE' && task.status !== 'DONE') {
     if (!payload.completedAt) {
       payload.completedAt = new Date();
     }
     
-    // Auto-update linked priority progress
+    // Auto-update linked priority progress (scoped strictly to userId)
     if (task.priorityId) {
-      const priority = await prisma.priority.findUnique({ where: { id: task.priorityId } });
+      const priority = await prisma.priority.findFirst({ where: { id: task.priorityId, userId } });
       if (priority) {
         // use task estimatedTime in hours, or default to priority's daily alloc
         const hoursToAdd = task.estimatedTime ? (task.estimatedTime / 60) : priority.dailyHoursAlloc;

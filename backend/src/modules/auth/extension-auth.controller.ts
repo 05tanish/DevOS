@@ -3,6 +3,7 @@ import { AuthRequest } from '../../middleware/auth.middleware';
 import { sendSuccess, sendError } from '../../utils/response';
 import prisma from '../../config/database';
 import crypto from 'crypto';
+import { hashToken } from '../../utils/jwt';
 import { logActivity } from '../../services/activity-log.service';
 
 /**
@@ -19,8 +20,9 @@ export const generateExtensionToken = async (
 
     const name = req.body.name || 'Chrome Extension';
 
-    // Generate a secure random token
+    // Generate a secure random token and store its SHA-256 hash at rest
     const token = crypto.randomBytes(48).toString('hex');
+    const tokenHash = hashToken(token);
 
     // Create new token — expires in 90 days
     const expiresAt = new Date();
@@ -29,7 +31,7 @@ export const generateExtensionToken = async (
     await prisma.extensionToken.create({
       data: {
         userId,
-        token,
+        token: tokenHash,
         name,
         expiresAt,
       },
@@ -62,8 +64,11 @@ export const verifyExtensionToken = async (
       return sendError(res, 'Token is required', 400);
     }
 
-    const record = await prisma.extensionToken.findUnique({
-      where: { token },
+    const tokenHash = hashToken(token);
+    const record = await prisma.extensionToken.findFirst({
+      where: {
+        OR: [{ token: tokenHash }, { token }],
+      },
       include: {
         user: {
           select: { id: true, email: true, role: true },

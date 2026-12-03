@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import prisma from '../../config/database';
 import { AppError } from '../../middleware/error.middleware';
 import { hashPassword } from '../../utils/hash';
@@ -38,8 +39,10 @@ export const createUser = async (data: {
     throw new AppError('A user with this email already exists.', 409);
   }
 
-  // Default password if not provided
-  const passwordText = data.password || 'DevOSPass123!';
+  if (data.password && data.password.length < 8) {
+    throw new AppError('Password must be at least 8 characters long.', 400);
+  }
+  const passwordText = data.password || crypto.randomBytes(16).toString('hex');
   const hashedPassword = await hashPassword(passwordText);
 
   const user = await prisma.user.create({

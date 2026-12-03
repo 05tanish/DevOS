@@ -25,6 +25,13 @@ export const errorHandler = (
     });
   }
 
+  if (err.message === 'Not allowed by CORS policy') {
+    return res.status(403).json({
+      success: false,
+      message: 'Origin not allowed by CORS policy.',
+    });
+  }
+
   // Prisma unique constraint violations
   if ((err as { code?: string }).code === 'P2002') {
     return res.status(409).json({

@@ -31,15 +31,9 @@ export const collegePlacementController = {
       }
 
       const placement = await collegePlacementService.create(userId, body, file);
-      console.log('✅ Placement created successfully:', placement.id);
       res.status(201).json({ success: true, data: placement });
-    } catch (error: any) {
-      console.error('❌ Error creating placement:', error);
-      res.status(500).json({ 
-        success: false, 
-        message: error.message || 'Failed to create placement',
-        error: process.env.NODE_ENV === 'development' ? error.stack : undefined
-      });
+    } catch (error) {
+      next(error);
     }
   },
 
