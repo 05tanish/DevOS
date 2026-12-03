@@ -15,6 +15,10 @@ const EXTENSION_VERSION = '1.0.0';
 
 // ─── Message Handler ───
 chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id) {
+    sendResponse({ success: false, error: 'Unauthorized sender' });
+    return false;
+  }
   (async () => {
     try {
       switch (message.type) {

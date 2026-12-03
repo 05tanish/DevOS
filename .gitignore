@@ -11,7 +11,8 @@ frontend/.env
 frontend/.env.local
 job-capture-extension/.env
 job-capture-extension/.env.local
-
+docs/*.png
+Screenshot 2026-12-03 at 10.17.29 PM.png
 # Node
 node_modules/
 frontend/node_modules/
@@ -59,6 +60,7 @@ frontend/tsconfig.tsbuildinfo
 
 # Uploads / temp files
 uploads/
+private_uploads/
 tmp/
 
 # Docker volumes
