@@ -4,28 +4,27 @@ import { env } from '../config/env';
 import { sendError } from '../utils/response';
 import { recordAuditEvent } from '../services/audit.service';
 
-export function getAllowedFrontendOrigins(): string[] {
-  const origins = new Set<string>();
-
-  if (env.FRONTEND_URL) {
+function addNormalizedOrigins(origins: Set<string>, rawValue: string | undefined) {
+  if (!rawValue) return;
+  for (const part of rawValue.split(',')) {
+    const cleaned = part.trim().replace(/^['"]|['"]$/g, '').replace(/\/+$/, '');
+    if (!cleaned) continue;
     try {
-      origins.add(new URL(env.FRONTEND_URL).origin);
+      origins.add(new URL(cleaned).origin);
     } catch {
-      origins.add(env.FRONTEND_URL.replace(/\/+$/, ''));
+      origins.add(cleaned);
     }
   }
+}
 
-  if (env.CORS_ORIGINS) {
-    for (const raw of env.CORS_ORIGINS.split(',')) {
-      const trimmed = raw.trim();
-      if (!trimmed) continue;
-      try {
-        origins.add(new URL(trimmed).origin);
-      } catch {
-        origins.add(trimmed.replace(/\/+$/, ''));
-      }
-    }
-  }
+export function getAllowedFrontendOrigins(): string[] {
+  const origins = new Set<string>([
+    // Primary production Vercel frontend origin (exact match only)
+    'https://my-planner-frontend.vercel.app',
+  ]);
+
+  addNormalizedOrigins(origins, env.FRONTEND_URL);
+  addNormalizedOrigins(origins, env.CORS_ORIGINS);
 
   if (env.NODE_ENV !== 'production') {
     origins.add('http://localhost:5173');
