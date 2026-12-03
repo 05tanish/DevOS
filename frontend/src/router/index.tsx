@@ -27,6 +27,7 @@ const DsaConceptsPage  = lazy(() => import('../pages/DsaConceptsPage'));
 const LogsPage         = lazy(() => import('../pages/LogsPage'));
 const ContactsPage     = lazy(() => import('../pages/ContactsPage'));
 const CollegePlacementPage = lazy(() => import('../pages/CollegePlacementPage').then(m => ({ default: m.CollegePlacementPage })));
+const CaptureHistoryPage = lazy(() => import('../pages/CaptureHistoryPage'));
 
 function PageLoader() {
   return (
@@ -164,6 +165,9 @@ export function AppRouter() {
         } />
         <Route path="/college-placement" element={
           <Suspense fallback={<PageLoader />}><CollegePlacementPage /></Suspense>
+        } />
+        <Route path="/captures" element={
+          <Suspense fallback={<PageLoader />}><CaptureHistoryPage /></Suspense>
         } />
       </Route>
     </Routes>

@@ -2,8 +2,33 @@ import prisma from '../../config/database';
 import { AppError } from '../../middleware/error.middleware';
 import { Prisma } from '@prisma/client';
 
-export const create = async (userId: string, data: any) =>
-  prisma.note.create({ data: { ...data, userId }, include: { tags: true, attachments: true } });
+const ALLOWED_NOTE_FIELDS = [
+  'title', 'content', 'category', 'folderPath',
+  'isPinned', 'isFavorite', 'isArchived',
+] as const;
+
+function sanitizeNotePayload(data: Record<string, any>): Record<string, any> {
+  const clean: Record<string, any> = {};
+  for (const key of ALLOWED_NOTE_FIELDS) {
+    if (key in data && data[key] !== undefined) clean[key] = data[key];
+  }
+  return clean;
+}
+
+export const create = async (userId: string, data: any) => {
+  const { tags, ...rest } = data || {};
+  const clean = sanitizeNotePayload(rest);
+  return prisma.note.create({
+    data: {
+      ...(clean as any),
+      userId,
+      ...(Array.isArray(tags) && tags.length > 0
+        ? { tags: { createMany: { data: tags.map((t: string) => ({ tag: String(t) })) } } }
+        : {}),
+    },
+    include: { tags: true, attachments: true },
+  });
+};
 
 export const list = async (userId: string, q: any) => {
   const where: Prisma.NoteWhereInput = { userId, isArchived: q.archived === 'true' };
@@ -46,15 +71,16 @@ export const update = async (userId: string, id: string, data: any) => {
   const note = await prisma.note.findFirst({ where: { id, userId } });
   if (!note) throw new AppError('Note not found.', 404);
 
-  const { tags, ...rest } = data;
+  const { tags, ...rest } = data || {};
+  const clean = sanitizeNotePayload(rest);
   return prisma.note.update({
     where: { id },
     data: {
-      ...rest,
-      ...(tags && {
+      ...clean,
+      ...(Array.isArray(tags) && {
         tags: {
           deleteMany: {},
-          createMany: { data: tags.map((t: string) => ({ tag: t })) },
+          createMany: { data: tags.map((t: string) => ({ tag: String(t) })) },
         },
       }),
     },

@@ -10,6 +10,20 @@ const router = Router();
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit (increased for screenshots)
+  fileFilter: (_req, file, cb) => {
+    const allowed = [
+      'image/png',
+      'image/jpeg',
+      'image/jpg',
+      'image/webp',
+      'application/pdf',
+    ];
+    if (allowed.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Unsupported file type. Allowed: PNG, JPEG, WebP, PDF.'));
+    }
+  },
 });
 
 // Extension import endpoint (accepts both extension token and session auth)

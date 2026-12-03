@@ -38,11 +38,28 @@ const envSchema = z.object({
   UPSTASH_REDIS_REST_URL:   z.string().optional(),
   UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
 
-  // OpenAI (optional — used for AI research features)
+  // OpenAI (optional — used for AI research & assistant features)
   OPENAI_API_KEY: z.string().optional(),
+  OPENAI_MODEL:   z.string().optional().default('gpt-4o-mini'),
 
-  // Gemini (optional — used for Vision AI job extraction)
+  // Gemini (optional — used for Vision AI capture & assistant)
   GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL:   z.string().optional().default('gemini-2.5-flash'),
+
+  // Private Storage & Capture Limits
+  PRIVATE_STORAGE_DIR:        z.string().optional().default('private_uploads'),
+  PRIVATE_SUPABASE_BUCKET:    z.string().optional(),
+  MAX_CAPTURE_BYTES:          z.string().optional().default('10485760').transform(Number),
+  MAX_USER_CAPTURE_QUOTA_BYTES: z.string().optional().default('262144000').transform(Number),
+
+  // AI & Security Controls
+  CORS_ORIGINS:       z.string().optional().default(''),
+  AI_RATE_LIMIT_MAX:  z.string().optional().default('30').transform(Number),
+
+  // Web Push (VAPID)
+  VAPID_PUBLIC_KEY:  z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT:     z.string().optional().default('mailto:admin@devos.local'),
 });
 
 const parsed = envSchema.safeParse(process.env);

@@ -232,27 +232,44 @@ async function startCapture(): Promise<void> {
   }
 }
 
+function renderResultCard(
+  container: HTMLElement,
+  variantClass: 'result-success' | 'result-warning' | 'result-error',
+  titleText: string,
+  details: string[]
+): void {
+  container.textContent = '';
+  const wrapper = document.createElement('div');
+  wrapper.className = variantClass;
+
+  const titleEl = document.createElement('div');
+  titleEl.className = 'result-title';
+  titleEl.textContent = titleText;
+  wrapper.appendChild(titleEl);
+
+  for (const line of details) {
+    const detailEl = document.createElement('div');
+    detailEl.className = 'result-detail';
+    detailEl.textContent = line;
+    wrapper.appendChild(detailEl);
+  }
+
+  container.appendChild(wrapper);
+}
+
 function handleCaptureSuccess(result?: JobImportResponse): void {
   completeAllSteps();
   const status = result?.job?.extractionStatus || 'dom_extracted';
 
   $resultSection.classList.remove('hidden');
-  $resultContent.innerHTML = `
-    <div class="result-success">
-      <div class="result-title">✓ Job Saved!</div>
-      <div class="result-detail">
-        ${result?.job?.title || 'Job'} at ${result?.job?.company || 'Unknown Company'}
-      </div>
-      <div class="result-detail">
-        Extraction: ${status.replace('_', ' ')}
-        ${result?.isDuplicate ? ' (already existed)' : ''}
-      </div>
-    </div>
-  `;
+  renderResultCard($resultContent, 'result-success', '✓ Job Saved!', [
+    `${result?.job?.title || 'Job'} at ${result?.job?.company || 'Unknown Company'}`,
+    `Extraction: ${status.replace('_', ' ')}${result?.isDuplicate ? ' (already existed)' : ''}`,
+  ]);
   resetCaptureBtn();
 }
 
-function handleNeedsReview(result?: JobImportResponse): void {
+function handleNeedsReview(_result?: JobImportResponse): void {
   setStepState('extract', 'done');
   setStepState('validate', 'error');
   setStepState('screenshot', 'done');
@@ -260,31 +277,19 @@ function handleNeedsReview(result?: JobImportResponse): void {
   setStepState('save', 'done');
 
   $resultSection.classList.remove('hidden');
-  $resultContent.innerHTML = `
-    <div class="result-warning">
-      <div class="result-title">⚠ Saved — Needs Review</div>
-      <div class="result-detail">
-        Extraction was incomplete. Your screenshot has been saved.
-      </div>
-      <div class="result-detail">
-        Complete the job details from the DevOS Job Tracker.
-      </div>
-    </div>
-  `;
+  renderResultCard($resultContent, 'result-warning', '⚠ Saved — Needs Review', [
+    'Extraction was incomplete. Your screenshot has been saved.',
+    'Complete the job details from the DevOS Job Tracker.',
+  ]);
   resetCaptureBtn();
 }
 
 function handleCaptureError(error: string): void {
   $resultSection.classList.remove('hidden');
-  $resultContent.innerHTML = `
-    <div class="result-error">
-      <div class="result-title">❌ Capture Failed</div>
-      <div class="result-detail">${error}</div>
-      <div class="result-detail">
-        The capture may have been saved locally for retry.
-      </div>
-    </div>
-  `;
+  renderResultCard($resultContent, 'result-error', '❌ Capture Failed', [
+    error,
+    'The capture may have been saved locally for retry.',
+  ]);
   resetCaptureBtn();
 }
 
@@ -416,12 +421,9 @@ $saveContactBtn.addEventListener('click', async () => {
     
     $contactResultSection.classList.remove('hidden');
     if (res.success) {
-      $contactResultContent.innerHTML = `
-        <div class="result-success">
-          <div class="result-title">✓ Contact Saved!</div>
-          <div class="result-detail">${name} at ${company || 'Unknown Company'}</div>
-        </div>
-      `;
+      renderResultCard($contactResultContent, 'result-success', '✓ Contact Saved!', [
+        `${name} at ${company || 'Unknown Company'}`,
+      ]);
       // Update contacts list in background
       loadContacts();
     } else {
@@ -429,12 +431,9 @@ $saveContactBtn.addEventListener('click', async () => {
     }
   } catch (err: any) {
     $contactResultSection.classList.remove('hidden');
-    $contactResultContent.innerHTML = `
-      <div class="result-error">
-        <div class="result-title">❌ Failed to save</div>
-        <div class="result-detail">${err.message || 'Unknown error'}</div>
-      </div>
-    `;
+    renderResultCard($contactResultContent, 'result-error', '❌ Failed to save', [
+      err.message || 'Unknown error',
+    ]);
   } finally {
     $saveContactBtn.disabled = false;
     $saveContactBtnText.textContent = 'Save Contact';

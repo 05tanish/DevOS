@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0a0b" />
+    <title>DevOS — Offline</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background-color: #0a0a0b;
+        color: #ededed;
+        font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 420px;
+        background-color: #161618;
+        border: 1px solid #28282b;
+        border-radius: 12px;
+        padding: 28px;
+        text-align: center;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 10px;
+        border-radius: 9999px;
+        background-color: #252527;
+        border: 1px solid #313133;
+        color: #f59e0b;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 16px;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 9999px;
+        background-color: #f59e0b;
+      }
+      .dot.online {
+        background-color: #22c55e;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        font-weight: 700;
+      }
+      p {
+        margin: 0 0 20px;
+        font-size: 14px;
+        line-height: 1.6;
+        color: #939397;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 40px;
+        border: 0;
+        border-radius: 8px;
+        background-color: #2563eb;
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn:hover {
+        background-color: #1d4ed8;
+      }
+      .note {
+        margin-top: 16px;
+        margin-bottom: 0;
+        font-size: 12px;
+        color: #71717a;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="badge" id="status-badge">
+        <span class="dot" id="status-dot"></span>
+        <span id="status-text">You are offline</span>
+      </div>
+      <h1>Connection unavailable</h1>
+      <p>
+        DevOS could not reach the network. For your privacy and security, authenticated workspace data and private files are never stored in a shared offline cache.
+      </p>
+      <button class="btn" type="button" id="retry-btn">Try again</button>
+      <p class="note">Your data remains safely stored on the DevOS server.</p>
+    </main>
+    <script>
+      const btn = document.getElementById('retry-btn');
+      const dot = document.getElementById('status-dot');
+      const statusText = document.getElementById('status-text');
+
+      function updateStatus() {
+        if (navigator.onLine) {
+          dot.classList.add('online');
+          statusText.textContent = 'Connection restored';
+        } else {
+          dot.classList.remove('online');
+          statusText.textContent = 'You are offline';
+        }
+      }
+
+      btn.addEventListener('click', () => window.location.reload());
+      window.addEventListener('online', () => {
+        updateStatus();
+        setTimeout(() => window.location.reload(), 400);
+      });
+      window.addEventListener('offline', updateStatus);
+      updateStatus();
+    </script>
+  </body>
+</html>

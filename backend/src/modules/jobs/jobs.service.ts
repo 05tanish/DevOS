@@ -1,10 +1,64 @@
 import prisma from '../../config/database';
 import { AppError } from '../../middleware/error.middleware';
 import { uploadFile, deleteFile, resolveFileUrl } from '../../services/storage.service';
+import { detectFileSignature } from '../../services/private-storage.service';
 
+const ALLOWED_JOB_FIELDS = [
+  'company',
+  'role',
+  'jobUrl',
+  'status',
+  'appliedDate',
+  'location',
+  'salary',
+  'notes',
+  'description',
+  'employmentType',
+  'experienceMin',
+  'experienceMax',
+  'salaryMin',
+  'salaryMax',
+  'skills',
+  'education',
+  'source',
+  'sourceUrl',
+  'contactId',
+  'resumeId',
+  'extractionStatus',
+] as const;
 
-export const create = async (userId: string, data: any) =>
-  prisma.job.create({ data: { ...data, userId } });
+function sanitizeJobPayload(data: Record<string, any>): Record<string, any> {
+  const sanitized: Record<string, any> = {};
+  for (const key of ALLOWED_JOB_FIELDS) {
+    if (key in data && data[key] !== undefined) {
+      sanitized[key] = data[key];
+    }
+  }
+  return sanitized;
+}
+
+async function assertJobRelationsOwned(userId: string, payload: Record<string, any>) {
+  if (payload.contactId) {
+    const contact = await prisma.contact.findFirst({
+      where: { id: String(payload.contactId), userId },
+      select: { id: true },
+    });
+    if (!contact) throw new AppError('Referenced contact not found.', 404);
+  }
+  if (payload.resumeId) {
+    const resume = await prisma.resume.findFirst({
+      where: { id: String(payload.resumeId), userId },
+      select: { id: true },
+    });
+    if (!resume) throw new AppError('Referenced resume not found.', 404);
+  }
+}
+
+export const create = async (userId: string, data: any) => {
+  const clean = sanitizeJobPayload(data || {});
+  await assertJobRelationsOwned(userId, clean);
+  return prisma.job.create({ data: { ...(clean as any), userId } });
+};
 
 export const list = async (userId: string, q: any) => {
   const where: any = { userId };
@@ -80,7 +134,9 @@ export const getOne = async (userId: string, id: string) => {
 export const update = async (userId: string, id: string, data: any) => {
   const job = await prisma.job.findFirst({ where: { id, userId } });
   if (!job) throw new AppError('Job not found.', 404);
-  return prisma.job.update({ where: { id }, data });
+  const clean = sanitizeJobPayload(data || {});
+  await assertJobRelationsOwned(userId, clean);
+  return prisma.job.update({ where: { id }, data: clean });
 };
 
 export const remove = async (userId: string, id: string) => {
@@ -103,9 +159,15 @@ export const uploadJobResume = async (userId: string, jobId: string, file: Expre
   const job = await prisma.job.findFirst({ where: { id: jobId, userId } });
   if (!job) throw new AppError('Job application not found.', 404);
 
-  // Validation: Only PDF files allowed
-  if (file.mimetype !== 'application/pdf' && !file.originalname.toLowerCase().endsWith('.pdf')) {
-    throw new AppError('Only PDF files are allowed for resumes.', 400);
+  // Validation: Only genuine PDF files allowed (MIME + extension + magic bytes)
+  const detected = detectFileSignature(file.buffer);
+  if (
+    !detected ||
+    detected.mimeType !== 'application/pdf' ||
+    file.mimetype !== 'application/pdf' ||
+    !file.originalname.toLowerCase().endsWith('.pdf')
+  ) {
+    throw new AppError('Only valid PDF files are allowed for resumes.', 400);
   }
 
   // Validation: Maximum size 5MB

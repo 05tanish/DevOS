@@ -50,7 +50,16 @@ export async function importJob(
 ) {
   const { job, metadata } = data;
 
-  // ─── 1. Duplicate Check ───
+  // ─── 1. Duplicate Check & Contact Ownership Check ───
+  if (data.contactId) {
+    const ownedContact = await prisma.contact.findFirst({
+      where: { id: data.contactId, userId },
+      select: { id: true },
+    });
+    if (!ownedContact) {
+      data.contactId = undefined;
+    }
+  }
   const duplicate = await checkDuplicate(userId, metadata.sourceUrl, job.company, job.title, job.location);
   if (duplicate) {
     return {

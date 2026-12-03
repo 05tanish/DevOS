@@ -49,7 +49,7 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        'flex flex-col h-screen border-r border-border transition-all duration-200 shrink-0',
+        'hidden md:flex flex-col h-[100dvh] border-r border-border transition-all duration-200 shrink-0',
         'bg-card',           // solid card color — no transparency
         sidebarCollapsed ? 'w-14' : 'w-56'
       )}

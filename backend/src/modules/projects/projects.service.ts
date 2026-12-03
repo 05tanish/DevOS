@@ -141,7 +141,9 @@ export const projectService = {
 
     return prisma.projectFeature.create({
       data: {
-        ...featureData,
+        name: featureData.name,
+        description: featureData.description,
+        status: featureData.status || 'PENDING',
         projectId,
         order: count
       }
@@ -160,9 +162,15 @@ export const projectService = {
 
     if (!feature) throw new Error('Feature not found');
 
+    const updateData: any = {};
+    if (data.name !== undefined) updateData.name = data.name;
+    if (data.description !== undefined) updateData.description = data.description;
+    if (data.status !== undefined) updateData.status = data.status;
+    if (data.order !== undefined) updateData.order = data.order;
+
     return prisma.projectFeature.update({
       where: { id: featureId },
-      data
+      data: updateData
     });
   },
 
