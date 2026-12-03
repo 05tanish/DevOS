@@ -7,6 +7,7 @@ import {
   ExternalLink, GraduationCap
 } from 'lucide-react';
 import { Github } from '../components/ui/BrandIcons';
+import { DashboardQuickBar } from '../components/dashboard/DashboardQuickBar';
 import { api } from '../lib/api';
 import { cn } from '../lib/utils';
 import { Badge } from '../components/ui/badge';
@@ -846,6 +847,9 @@ export function DashboardPage() {
           )}
         </div>
       </div>
+
+      {/* DevOS Control Center Quick Actions */}
+      <DashboardQuickBar />
 
       {/* Widget Visibility Panel during Editing */}
       {isEditing && (
