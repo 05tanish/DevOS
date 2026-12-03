@@ -15,9 +15,11 @@ RUN npx prisma generate
 
 # Copy the rest of the source code and compile TS
 COPY . .
-RUN npm run build
+RUN npm run build && mkdir -p /app/uploads /app/private_uploads && chown -R node:node /app
+
+USER node
 
 EXPOSE 8080
 
-# Run prisma migration/push on start and then start the server
-CMD ["sh", "-c", "npx prisma db push && node dist/server.js"]
+# Run prisma migrations safely on start and then start the server
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]
