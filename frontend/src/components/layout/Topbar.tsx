@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Search, Bell, Command } from 'lucide-react';
+import { Search, Bell, Command, Download } from 'lucide-react';
 import { useUIStore } from '../../stores/uiStore';
 import { useAuthStore } from '../../stores/authStore';
+import { usePwaStore } from '../../stores/pwaStore';
+import { NotificationCenterDrawer } from '../notifications/NotificationCenterDrawer';
 import { Button } from '../ui/button';
 import { cn } from '../../lib/utils';
 
@@ -25,10 +28,13 @@ export function Topbar() {
   const { pathname }           = useLocation();
   const { openCommandPalette } = useUIStore();
   const { user }               = useAuthStore();
+  const { isStandalone, openInstallModal } = usePwaStore();
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const page = PAGE_TITLES[pathname] ?? { title: 'DevOS', desc: '' };
 
   return (
-    <header className="h-14 border-b border-border flex items-center justify-between px-5 bg-background shrink-0">
+    <header className="h-14 border-b border-border flex items-center justify-between px-5 bg-background shrink-0 pt-[env(safe-area-inset-top)]">
       {/* Left: page title */}
       <div className="flex flex-col">
         <h1 className="text-sm font-semibold text-foreground leading-tight">{page.title}</h1>
@@ -39,6 +45,21 @@ export function Topbar() {
 
       {/* Right: actions */}
       <div className="flex items-center gap-2">
+        {/* Mobile-only Install PWA shortcut */}
+        {!isStandalone && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={openInstallModal}
+            className="text-muted-foreground hover:text-foreground hover:bg-secondary md:hidden"
+            title="Install DevOS App"
+            aria-label="Install DevOS App"
+          >
+            <Download className="w-4 h-4" />
+          </Button>
+        )}
+
         {/* Command palette trigger */}
         <button
           onClick={openCommandPalette}
@@ -58,17 +79,25 @@ export function Topbar() {
 
         {/* Notification bell */}
         <Button
+          type="button"
           variant="ghost"
           size="icon"
+          onClick={() => setNotifOpen(true)}
           className="relative text-muted-foreground hover:text-foreground hover:bg-secondary"
           title="Notifications"
+          aria-label="Notifications"
         >
           <Bell className="w-4 h-4" />
+          {unreadCount > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
+          )}
         </Button>
 
         {/* User avatar (small) */}
         <div
-          className="w-7 h-7 rounded-full bg-primary/15 border border-primary/25 flex items-center justify-center cursor-pointer"
+          className="w-7 h-7 rounded-full bg-primary/15 border border-primary/25 flex items-center justify-center cursor-pointer shrink-0"
           title={user?.profile?.name || user?.email}
         >
           <span className="text-[10px] font-bold text-primary uppercase">
@@ -76,6 +105,12 @@ export function Topbar() {
           </span>
         </div>
       </div>
+
+      <NotificationCenterDrawer
+        open={notifOpen}
+        onClose={() => setNotifOpen(false)}
+        onUnreadCountChange={setUnreadCount}
+      />
     </header>
   );
 }
