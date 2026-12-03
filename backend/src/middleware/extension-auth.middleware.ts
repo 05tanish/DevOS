@@ -2,6 +2,7 @@ import { Response, NextFunction } from 'express';
 import { Request } from 'express';
 import { sendError } from '../utils/response';
 import prisma from '../config/database';
+import { hashToken } from '../utils/jwt';
 
 /**
  * Middleware that authenticates requests from the Chrome Extension
@@ -18,8 +19,11 @@ export const extensionOrSessionAuth = async (
 
   if (extensionToken) {
     try {
-      const record = await prisma.extensionToken.findUnique({
-        where: { token: extensionToken },
+      const tokenHash = hashToken(extensionToken);
+      const record = await prisma.extensionToken.findFirst({
+        where: {
+          OR: [{ token: tokenHash }, { token: extensionToken }],
+        },
         include: {
           user: { select: { id: true, email: true, role: true } },
         },

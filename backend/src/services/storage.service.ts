@@ -54,8 +54,25 @@ console.log(
 );
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-function uniqueFilename(originalname: string): string {
-  const ext = originalname.split('.').pop() ?? 'bin';
+const SAFE_MIME_EXTENSIONS: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+  'application/pdf': 'pdf',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'text/plain': 'txt',
+};
+
+function sanitizeFolderName(folder: string): string {
+  const cleaned = folder.replace(/[^a-zA-Z0-9_-]/g, '');
+  return cleaned || 'misc';
+}
+
+function uniqueFilename(_originalname: string, mimetype?: string): string {
+  const ext = (mimetype && SAFE_MIME_EXTENSIONS[mimetype]) || 'bin';
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}.${ext}`;
 }
 
@@ -75,8 +92,9 @@ async function uploadToSupabase(
   if (!supabase) return null;
 
   const bucket = env.SUPABASE_STORAGE_BUCKET ?? 'devos-files';
-  const filename = uniqueFilename(file.originalname);
-  const fullPath = `${folder}/${filename}`;
+  const safeFolder = sanitizeFolderName(folder);
+  const filename = uniqueFilename(file.originalname, file.mimetype);
+  const fullPath = `${safeFolder}/${filename}`;
 
   try {
     const { error } = await supabase.storage
@@ -141,11 +159,16 @@ async function uploadToLocal(
   file: Express.Multer.File,
   folder: string,
 ): Promise<string> {
-  const filename = uniqueFilename(file.originalname);
-  const uploadDir = path.join(process.cwd(), 'uploads', folder);
+  const safeFolder = sanitizeFolderName(folder);
+  const filename = uniqueFilename(file.originalname, file.mimetype);
+  const uploadsRoot = path.resolve(process.cwd(), 'uploads');
+  const uploadDir = path.resolve(uploadsRoot, safeFolder);
+  if (!uploadDir.startsWith(uploadsRoot + path.sep)) {
+    throw new Error('Invalid upload folder');
+  }
   if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
   fs.writeFileSync(path.join(uploadDir, filename), file.buffer);
-  const url = `${getBackendBase()}/uploads/${folder}/${filename}`;
+  const url = `${getBackendBase()}/uploads/${safeFolder}/${filename}`;
   console.log(`✅ [Local] Saved → ${url}`);
   return url;
 }
@@ -209,9 +232,10 @@ export const deleteFile = async (fileUrl: string): Promise<void> => {
   try {
     const backendBase = getBackendBase();
     if (fileUrl.startsWith(backendBase)) {
-      const relativePath = fileUrl.replace(backendBase, '');
-      const localPath = path.join(process.cwd(), relativePath);
-      if (fs.existsSync(localPath)) {
+      const relativePath = fileUrl.replace(backendBase, '').replace(/^\/+/, '');
+      const uploadsRoot = path.resolve(process.cwd(), 'uploads');
+      const localPath = path.resolve(process.cwd(), relativePath);
+      if (localPath.startsWith(uploadsRoot + path.sep) && fs.existsSync(localPath)) {
         fs.unlinkSync(localPath);
         console.log(`🗑️  [Local] Deleted: ${localPath}`);
       }

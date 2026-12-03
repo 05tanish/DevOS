@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/auth.middleware';
+import { aiLimiter } from '../../middleware/rateLimit.middleware';
 import {
   summarizeNote,
   generateMockInterview,
@@ -11,6 +12,7 @@ import {
 const router = Router();
 
 router.use(authenticate);
+router.use(aiLimiter);
 
 router.post('/summarize-note', summarizeNote);
 router.post('/mock-interview', generateMockInterview);

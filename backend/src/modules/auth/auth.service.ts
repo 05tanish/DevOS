@@ -1,7 +1,7 @@
 import prisma from '../../config/database';
 import { getAllowedEmails } from '../../config/env';
 import { hashPassword, comparePassword } from '../../utils/hash';
-import { signToken, generateRandomToken } from '../../utils/jwt';
+import { signToken, generateRandomToken, hashToken } from '../../utils/jwt';
 import { AppError } from '../../middleware/error.middleware';
 import { addDays } from 'date-fns';
 import * as redis from '../../services/redis.service';
@@ -32,12 +32,13 @@ export const register = async (
 
   const hashedPassword = await hashPassword(dto.password);
   const emailVerifyToken = generateRandomToken();
+  const hashedVerifyToken = hashToken(emailVerifyToken);
 
   const user = await prisma.user.create({
     data: {
       email,
       password: hashedPassword,
-      emailVerifyToken,
+      emailVerifyToken: hashedVerifyToken,
       emailVerifyExpiry: addDays(new Date(), 1),
       profile: {
         create: { name: dto.name },
@@ -50,9 +51,10 @@ export const register = async (
 };
 
 export const verifyEmail = async (token: string) => {
+  const tokenHash = hashToken(token);
   const user = await prisma.user.findFirst({
     where: {
-      emailVerifyToken: token,
+      OR: [{ emailVerifyToken: tokenHash }, { emailVerifyToken: token }],
       emailVerifyExpiry: { gt: new Date() },
     },
   });
@@ -144,7 +146,7 @@ export const forgotPassword = async (dto: ForgotPasswordDto) => {
   await prisma.user.update({
     where: { id: user.id },
     data: {
-      passwordResetToken: resetToken,
+      passwordResetToken: hashToken(resetToken),
       passwordResetExpiry: addDays(new Date(), 0.04), // ~1 hour
     },
   });
@@ -153,9 +155,10 @@ export const forgotPassword = async (dto: ForgotPasswordDto) => {
 };
 
 export const resetPassword = async (dto: ResetPasswordDto) => {
+  const tokenHash = hashToken(dto.token);
   const user = await prisma.user.findFirst({
     where: {
-      passwordResetToken: dto.token,
+      OR: [{ passwordResetToken: tokenHash }, { passwordResetToken: dto.token }],
       passwordResetExpiry: { gt: new Date() },
     },
   });
@@ -211,5 +214,24 @@ export const getSessions = async (userId: string) => {
 export const revokeSession = async (userId: string, sessionId: string) => {
   const session = await prisma.session.findFirst({ where: { id: sessionId, userId } });
   if (!session) throw new AppError('Session not found.', 404);
+  await redis.deleteSession(session.token);
   await prisma.session.delete({ where: { id: sessionId } });
+};
+
+export const revokeOtherSessions = async (userId: string, currentToken?: string) => {
+  const others = await prisma.session.findMany({
+    where: {
+      userId,
+      ...(currentToken ? { token: { not: currentToken } } : {}),
+    },
+    select: { id: true, token: true },
+  });
+  await Promise.all(others.map((s) => redis.deleteSession(s.token)));
+  await prisma.session.deleteMany({
+    where: {
+      userId,
+      ...(currentToken ? { token: { not: currentToken } } : {}),
+    },
+  });
+  return { revoked: others.length };
 };
