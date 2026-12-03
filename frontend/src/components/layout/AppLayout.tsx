@@ -6,7 +6,6 @@ import { CommandPalette } from './CommandPalette';
 import { NetworkStatusBanner } from '../pwa/NetworkStatusBanner';
 import { SwUpdateBanner } from '../pwa/SwUpdateBanner';
 import { MobileBottomNav } from '../pwa/MobileBottomNav';
-import { InstallAppModal } from '../pwa/InstallAppModal';
 import { CaptureModal } from '../capture/CaptureModal';
 import { AssistantDrawer } from '../assistant/AssistantDrawer';
 import { usePwaStore } from '../../stores/pwaStore';
@@ -44,7 +43,6 @@ export function AppLayout({ children }: AppLayoutProps) {
         </main>
       </div>
       <MobileBottomNav />
-      <InstallAppModal />
       <CaptureModal />
       <AssistantDrawer />
       <CommandPalette />

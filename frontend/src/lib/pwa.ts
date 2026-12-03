@@ -99,3 +99,12 @@ export async function triggerNativeInstall(): Promise<'accepted' | 'dismissed' |
   }
   return choice.outcome;
 }
+
+export async function installOrShowInstructions(): Promise<void> {
+  const store = usePwaStore.getState();
+  if (store.deferredPrompt) {
+    const outcome = await triggerNativeInstall();
+    if (outcome === 'accepted') return;
+  }
+  store.openInstallModal();
+}

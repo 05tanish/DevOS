@@ -9,6 +9,7 @@ import {
 import { Github } from '../ui/BrandIcons';
 import { cn } from '../../lib/utils';
 import { usePwaStore } from '../../stores/pwaStore';
+import { installOrShowInstructions } from '../../lib/pwa';
 import { useAuthStore } from '../../stores/authStore';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
@@ -41,7 +42,6 @@ export function MobileBottomNav() {
     setMobileNavOpen,
     openCaptureModal,
     openAssistant,
-    openInstallModal,
     isStandalone,
   } = usePwaStore();
 
@@ -209,7 +209,7 @@ export function MobileBottomNav() {
                 type="button"
                 onClick={() => {
                   setMobileNavOpen(false);
-                  openInstallModal();
+                  void installOrShowInstructions();
                 }}
                 className="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-xs font-medium bg-primary/15 text-primary border border-primary/25 hover:bg-primary/20 transition-colors"
               >

@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Eye, EyeOff, Lock, Mail, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, Loader2, Download } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../stores/authStore';
+import { usePwaStore } from '../../stores/pwaStore';
+import { installOrShowInstructions } from '../../lib/pwa';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
@@ -11,6 +13,7 @@ import { Label } from '../../components/ui/label';
 export function LoginPage() {
   const navigate = useNavigate();
   const { setAuth } = useAuthStore();
+  const { isStandalone } = usePwaStore();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -116,6 +119,19 @@ export function LoginPage() {
         <p className="text-center text-xs text-muted-foreground mt-4">
           DevOS is invite-only. Contact your admin if you need access.
         </p>
+
+        {!isStandalone && (
+          <div className="mt-5 flex justify-center md:hidden">
+            <button
+              type="button"
+              onClick={() => void installOrShowInstructions()}
+              className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-card border border-border text-xs font-medium text-foreground hover:bg-secondary active:scale-95 transition-all shadow-sm"
+            >
+              <Download className="w-4 h-4 text-primary" />
+              <span>Download DevOS App</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
