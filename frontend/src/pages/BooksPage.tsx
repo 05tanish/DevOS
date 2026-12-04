@@ -364,7 +364,7 @@ export function BooksPage() {
                   )}
 
                   {/* Actions overlay */}
-                  <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="absolute top-2 right-2 flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                     <button onClick={() => handleOpenEditModal(book)} className="p-1.5 bg-card/90 rounded border border-border text-muted-foreground hover:text-foreground shadow-sm">
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
@@ -458,12 +458,12 @@ export function BooksPage() {
 
       {/* Log Book Modal */}
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingBook ? 'Edit Book Details' : 'Log Reference Book'}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4 pt-2">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">
                   Book Title <span className="text-red-500 font-bold ml-0.5">*</span>
@@ -476,7 +476,7 @@ export function BooksPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">Category</label>
                 <select
@@ -504,7 +504,7 @@ export function BooksPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">Current Page</label>
                 <Input type="number" min="0" value={currentPage} onChange={e => setCurrentPage(Number(e.target.value))} />
@@ -515,7 +515,7 @@ export function BooksPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">Cover Image URL (Optional)</label>
                 <Input type="url" value={coverUrl} onChange={e => setCoverUrl(e.target.value)} placeholder="https://..." />
@@ -565,9 +565,9 @@ export function BooksPage() {
               />
             </div>
 
-            <DialogFooter className="pt-2">
-              <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={saving} className="bg-primary text-primary-foreground">
+            <DialogFooter className="pt-2 flex-col-reverse sm:flex-row gap-2">
+              <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setIsOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={saving} className="bg-primary text-primary-foreground w-full sm:w-auto">
                 {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}
                 {editingBook ? 'Save Changes' : 'Log Book'}
               </Button>
@@ -610,10 +610,10 @@ export function BooksPage() {
           </div>
 
           {/* Reader Workspace */}
-          <div className="flex-1 flex overflow-hidden bg-secondary/15">
+          <div className="flex-1 flex flex-col md:flex-row overflow-hidden bg-secondary/15">
             {/* Search sidebar for TXT files */}
             {activeBook.fileUrl?.toLowerCase().endsWith('.txt') && (
-              <div className="w-80 border-r border-border bg-card flex flex-col h-full shrink-0">
+              <div className="w-full md:w-80 max-h-52 md:max-h-none border-b md:border-b-0 md:border-r border-border bg-card flex flex-col md:h-full shrink-0">
                 <div className="p-4 border-b border-border">
                   <h4 className="font-semibold text-foreground text-xs uppercase tracking-wider mb-2">Search Inside Book</h4>
                   <form onSubmit={handleTxtSearch} className="flex gap-2">
@@ -649,7 +649,7 @@ export function BooksPage() {
             )}
 
             {/* Main view frame */}
-            <div className="flex-1 p-6 flex flex-col justify-between items-center overflow-hidden">
+            <div className="flex-1 p-3 sm:p-6 flex flex-col justify-between items-center overflow-hidden">
               {readerLoading ? (
                 <div className="flex flex-col items-center justify-center h-full gap-2">
                   <Loader2 className="w-8 h-8 text-primary animate-spin" />

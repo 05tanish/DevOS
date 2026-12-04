@@ -221,14 +221,14 @@ export default function ProjectsPage() {
   if (loading) return <div className="flex items-center justify-center h-64 text-muted-foreground">Loading...</div>;
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
+    <div className="container mx-auto p-4 md:p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Project Hub</h1>
-          <p className="text-muted-foreground">Manage your coding projects</p>
+          <h1 className="text-2xl sm:text-3xl font-bold">Project Hub</h1>
+          <p className="text-muted-foreground text-sm">Manage your coding projects</p>
         </div>
-        <Button onClick={openCreate}><Plus className="w-4 h-4 mr-2" />New Project</Button>
+        <Button onClick={openCreate} className="w-full sm:w-auto"><Plus className="w-4 h-4 mr-2" />New Project</Button>
       </div>
 
       {/* Stats */}
@@ -257,12 +257,12 @@ export default function ProjectsPage() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
-          <TabsTrigger value="all">All</TabsTrigger>
-          <TabsTrigger value="active">Active</TabsTrigger>
-          <TabsTrigger value="completed">Completed</TabsTrigger>
-          <TabsTrigger value="on_hold">On Hold</TabsTrigger>
-          <TabsTrigger value="idea">Ideas</TabsTrigger>
+        <TabsList className="w-full sm:w-auto overflow-x-auto no-scrollbar flex-nowrap justify-start">
+          <TabsTrigger value="all" className="shrink-0">All</TabsTrigger>
+          <TabsTrigger value="active" className="shrink-0">Active</TabsTrigger>
+          <TabsTrigger value="completed" className="shrink-0">Completed</TabsTrigger>
+          <TabsTrigger value="on_hold" className="shrink-0">On Hold</TabsTrigger>
+          <TabsTrigger value="idea" className="shrink-0">Ideas</TabsTrigger>
         </TabsList>
 
         <TabsContent value={activeTab} className="mt-6">
@@ -312,7 +312,7 @@ export default function ProjectsPage() {
 
                     <div className="flex items-center justify-between pt-2 border-t">
                       <span className={`text-xs font-medium ${priorityColor[p.priority]}`}>{p.priority}</span>
-                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
+                      <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
                         {p.githubUrl && (
                           <a href={p.githubUrl} target="_blank" rel="noopener noreferrer">
                             <Button size="sm" variant="ghost" className="h-7 w-7 p-0"><Github className="w-3 h-3" /></Button>
@@ -341,7 +341,7 @@ export default function ProjectsPage() {
 
       {/* Create/Edit Dialog */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit Project' : 'Create Project'}</DialogTitle>
             <DialogDescription>Fill in the project details</DialogDescription>
@@ -357,7 +357,7 @@ export default function ProjectsPage() {
               <Label>Description</Label>
               <Textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} rows={2} placeholder="What does this project do?" />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>Status</Label>
                 <Select value={form.status} onValueChange={v => setForm({ ...form, status: v })}>
@@ -377,7 +377,7 @@ export default function ProjectsPage() {
               <Label>Tech Stack (comma-separated)</Label>
               <Input value={form.techStack} onChange={e => setForm({ ...form, techStack: e.target.value })} placeholder="React, Node.js, PostgreSQL" />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>GitHub URL</Label>
                 <Input value={form.githubUrl} onChange={e => setForm({ ...form, githubUrl: e.target.value })} placeholder="https://github.com/..." />
@@ -391,9 +391,9 @@ export default function ProjectsPage() {
               <Label>Notes</Label>
               <Textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} rows={2} placeholder="Additional notes..." />
             </div>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>Cancel</Button>
-              <Button type="submit">{editing ? 'Save Changes' : 'Create'}</Button>
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+              <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setFormOpen(false)}>Cancel</Button>
+              <Button type="submit" className="w-full sm:w-auto">{editing ? 'Save Changes' : 'Create'}</Button>
             </div>
           </form>
         </DialogContent>
@@ -401,14 +401,14 @@ export default function ProjectsPage() {
 
       {/* Delete Confirmation */}
       <Dialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Delete Project?</DialogTitle>
             <DialogDescription>This will permanently delete the project and all its features. This cannot be undone.</DialogDescription>
           </DialogHeader>
-          <div className="flex gap-2 justify-end">
-            <Button variant="outline" onClick={() => setDeleteId(null)}>Cancel</Button>
-            <Button variant="destructive" onClick={handleDelete}>Delete</Button>
+          <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
+            <Button variant="outline" className="w-full sm:w-auto" onClick={() => setDeleteId(null)}>Cancel</Button>
+            <Button variant="destructive" className="w-full sm:w-auto" onClick={handleDelete}>Delete</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -421,18 +421,18 @@ export default function ProjectsPage() {
           setAiReadme('');
         }
       }}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto">
           {detailProject && (
             <>
               <DialogHeader>
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div>
                     <DialogTitle className="text-xl">{detailProject.name}</DialogTitle>
                     {detailProject.description && (
                       <DialogDescription className="mt-1">{detailProject.description}</DialogDescription>
                     )}
                   </div>
-                  <div className="flex gap-2 shrink-0">
+                  <div className="flex flex-wrap gap-2 shrink-0">
                     <Button 
                       size="sm" 
                       onClick={() => handleAiReadme(detailProject)}
@@ -538,7 +538,7 @@ export default function ProjectsPage() {
                         <Badge variant="outline" className="text-xs hidden group-hover/feat:flex">{f.status}</Badge>
                         <Button
                           size="sm" variant="ghost"
-                          className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive opacity-0 group-hover/feat:opacity-100"
+                          className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive opacity-100 md:opacity-0 md:group-hover/feat:opacity-100"
                           onClick={() => deleteFeature(f.id)}
                         >
                           <Trash2 className="w-3 h-3" />

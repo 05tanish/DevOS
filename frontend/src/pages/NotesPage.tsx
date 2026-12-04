@@ -4,7 +4,7 @@ import '@uiw/react-md-editor/markdown-editor.css';
 import '@uiw/react-markdown-preview/markdown.css';
 import {
   FileText, Search, Plus, Star, Pin, Archive, Trash2, Folder, Tag, Save,
-  ArrowLeft, Loader2, Upload, Filter, Sparkles
+  ArrowLeft, Loader2, Upload, Filter, Sparkles, Eye, Edit3
 } from 'lucide-react';
 import { api } from '../lib/api';
 import type { Note } from '../types';
@@ -23,6 +23,18 @@ export function NotesPage() {
   const [loading, setLoading] = useState(true);
   const [importing, setImporting] = useState(false);
   const [aiSummarizing, setAiSummarizing] = useState(false);
+  const [mobilePreviewMode, setMobilePreviewMode] = useState<'edit' | 'preview'>('edit');
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = (e: MediaQueryListEvent) => setIsMobileViewport(e.matches);
+    setIsMobileViewport(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   // Selected note
   const [selectedNote, setSelectedNote] = useState<Note | null>(null);
@@ -420,23 +432,47 @@ export function NotesPage() {
         {selectedNote ? (
           <>
             {/* Editor Topbar */}
-            <div className="p-3 border-b border-border flex items-center justify-between gap-3 bg-secondary/20">
-              {/* Back button for mobile view */}
-              <Button size="icon" variant="ghost" className="h-8 w-8 md:hidden" onClick={() => setSelectedNote(null)}>
-                <ArrowLeft className="w-4 h-4" />
-              </Button>
+            <div className="p-3 border-b border-border flex flex-wrap items-center justify-between gap-2 bg-secondary/20">
+              <div className="flex items-center gap-2 flex-1 min-w-[180px]">
+                {/* Back button for mobile view */}
+                <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 md:hidden" onClick={() => setSelectedNote(null)}>
+                  <ArrowLeft className="w-4 h-4" />
+                </Button>
 
-              <div className="flex-1 max-w-xs md:max-w-md">
-                <Input
-                  value={title}
-                  onChange={e => setTitle(e.target.value)}
-                  className="bg-transparent border-none focus-visible:ring-0 text-sm font-semibold text-foreground px-1 h-8"
-                  placeholder="Note Title"
-                />
+                <div className="flex-1 min-w-0 md:max-w-md">
+                  <Input
+                    value={title}
+                    onChange={e => setTitle(e.target.value)}
+                    className="bg-transparent border-none focus-visible:ring-0 text-sm font-semibold text-foreground px-1 h-8"
+                    placeholder="Note Title"
+                  />
+                </div>
               </div>
 
               {/* Action buttons */}
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1 w-full sm:w-auto justify-end">
+                <div className="flex md:hidden items-center bg-secondary/80 rounded-md p-0.5 mr-auto">
+                  <button
+                    type="button"
+                    onClick={() => setMobilePreviewMode('edit')}
+                    className={cn(
+                      'px-2 py-1 text-[11px] font-medium rounded flex items-center gap-1',
+                      mobilePreviewMode === 'edit' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'
+                    )}
+                  >
+                    <Edit3 className="w-3 h-3" /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobilePreviewMode('preview')}
+                    className={cn(
+                      'px-2 py-1 text-[11px] font-medium rounded flex items-center gap-1',
+                      mobilePreviewMode === 'preview' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'
+                    )}
+                  >
+                    <Eye className="w-3 h-3" /> Preview
+                  </button>
+                </div>
                 <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={handleTogglePin} title="Pin Note">
                   <Pin className={cn("w-4 h-4", selectedNote.isPinned && "text-primary fill-primary")} />
                 </Button>
@@ -449,16 +485,17 @@ export function NotesPage() {
                 <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={handleDelete} title="Delete Note">
                   <Trash2 className="w-4 h-4" />
                 </Button>
-                <div className="w-px h-6 bg-border mx-1" />
+                <div className="hidden sm:block w-px h-6 bg-border mx-1" />
                 <Button
                   size="sm"
                   variant="outline"
                   disabled={aiSummarizing}
                   onClick={handleAiSummarize}
-                  className="h-8 px-3 gap-1.5 bg-gradient-to-r from-violet-500/10 to-purple-500/10 border-violet-500/30 hover:border-violet-500/50 text-violet-300 hover:text-violet-200"
+                  className="h-8 px-2.5 sm:px-3 gap-1.5 bg-gradient-to-r from-violet-500/10 to-purple-500/10 border-violet-500/30 hover:border-violet-500/50 text-violet-300 hover:text-violet-200"
                 >
                   {aiSummarizing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                  {aiSummarizing ? 'Summarizing...' : 'AI Summary'}
+                  <span className="hidden sm:inline">{aiSummarizing ? 'Summarizing...' : 'AI Summary'}</span>
+                  <span className="sm:hidden">{aiSummarizing ? '...' : 'AI'}</span>
                 </Button>
                 <Button size="sm" onClick={handleSave} className="bg-primary text-primary-foreground h-8 px-3">
                   <Save className="w-3.5 h-3.5 mr-1.5" /> Save
@@ -533,7 +570,7 @@ export function NotesPage() {
               <MDEditor
                 value={content}
                 onChange={setContent}
-                preview="live"
+                preview={isMobileViewport ? mobilePreviewMode : 'live'}
                 height="100%"
                 className="border-none rounded-none !h-full"
               />

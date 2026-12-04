@@ -9,9 +9,10 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install
 
-# Copy Prisma schema and generate client
+# Copy Prisma schemas and generate isolated clients
 COPY prisma ./prisma/
-RUN npx prisma generate
+COPY prisma-health ./prisma-health/
+RUN npx prisma generate && npx prisma generate --schema=prisma-health/schema.prisma
 
 # Copy the rest of the source code and compile TS
 COPY . .

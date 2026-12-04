@@ -113,7 +113,7 @@ export function GitHubPage() {
           <h2 className="text-xl font-semibold text-foreground">GitHub Tracker</h2>
           <p className="text-sm text-muted-foreground mt-0.5">Log commits manually or sync automatically from your GitHub public activity</p>
         </div>
-        <Button onClick={handleAutoSync} disabled={syncing} variant="outline" className="border-primary/40 text-primary hover:bg-primary/10 shrink-0">
+        <Button onClick={handleAutoSync} disabled={syncing} variant="outline" className="border-primary/40 text-primary hover:bg-primary/10 shrink-0 w-full sm:w-auto">
           {syncing ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Github className="w-4 h-4 mr-2" />}
           {syncing ? 'Syncing...' : 'Auto-Sync from GitHub'}
         </Button>
@@ -260,8 +260,8 @@ export function GitHubPage() {
                   key={act.id}
                   className="bg-card border border-border rounded-xl p-4 space-y-3 hover:border-primary/30 transition-colors group relative"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
+                  <div className="flex items-start sm:items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
                       <span className="text-xs font-semibold text-foreground">
                         {new Date(act.date).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'long', day: 'numeric' })}
                       </span>
@@ -272,7 +272,7 @@ export function GitHubPage() {
 
                     <button
                       onClick={() => handleEditSelect(act)}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity p-1.5 hover:bg-secondary rounded text-muted-foreground hover:text-foreground shrink-0"
+                      className="opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity p-1.5 hover:bg-secondary rounded text-muted-foreground hover:text-foreground shrink-0"
                       title="Load details to edit form"
                     >
                       <Edit2 className="w-3.5 h-3.5" />

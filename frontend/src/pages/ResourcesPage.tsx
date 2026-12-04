@@ -177,9 +177,9 @@ export function ResourcesPage() {
   };
 
   return (
-    <div className="flex flex-col md:flex-row h-[calc(100vh-80px)] gap-6 overflow-hidden">
+    <div className="flex flex-col md:flex-row min-h-[calc(100dvh-10rem)] md:h-[calc(100vh-80px)] gap-6 md:overflow-hidden">
       {/* Sidebar - Folders */}
-      <div className="w-full md:w-60 bg-card border border-border rounded-xl p-4 flex flex-col gap-4 shrink-0 overflow-y-auto">
+      <div className="w-full md:w-60 bg-card border border-border rounded-xl p-4 flex flex-col gap-4 shrink-0 md:overflow-y-auto">
         <div className="flex items-center justify-between border-b border-border pb-2">
           <h3 className="font-semibold text-foreground text-xs uppercase tracking-wider">Folders</h3>
           <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-foreground" onClick={() => setIsFolderOpen(true)}>
@@ -223,7 +223,7 @@ export function ResourcesPage() {
               </button>
               <button
                 onClick={() => handleDeleteFolder(f.id)}
-                className="opacity-0 group-hover:opacity-100 transition-opacity p-1 text-muted-foreground hover:text-destructive shrink-0 mr-1.5"
+                className="opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity p-1 text-muted-foreground hover:text-destructive shrink-0 mr-1.5"
                 title="Delete folder"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -234,7 +234,7 @@ export function ResourcesPage() {
       </div>
 
       {/* Main vault area */}
-      <div className="flex-1 flex flex-col gap-4 overflow-hidden">
+      <div className="flex-1 flex flex-col gap-4 md:overflow-hidden">
         {/* Header toolbar */}
         <div className="flex flex-col sm:flex-row gap-3 items-center bg-card border border-border p-4 rounded-xl shrink-0">
           <div className="relative w-full sm:flex-1">
@@ -360,7 +360,7 @@ export function ResourcesPage() {
 
       {/* Add Folder Modal */}
       <Dialog open={isFolderOpen} onOpenChange={setIsFolderOpen}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Create Resource Folder</DialogTitle>
           </DialogHeader>
@@ -371,9 +371,9 @@ export function ResourcesPage() {
               </label>
               <Input value={folderName} onChange={e => setFolderName(e.target.value)} placeholder="e.g. System Design Cheat sheets" required />
             </div>
-            <DialogFooter className="pt-2">
-              <Button type="button" variant="ghost" onClick={() => setIsFolderOpen(false)}>Cancel</Button>
-              <Button type="submit" className="bg-primary text-primary-foreground">Create Folder</Button>
+            <DialogFooter className="pt-2 flex-col-reverse sm:flex-row gap-2">
+              <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setIsFolderOpen(false)}>Cancel</Button>
+              <Button type="submit" className="bg-primary text-primary-foreground w-full sm:w-auto">Create Folder</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -381,7 +381,7 @@ export function ResourcesPage() {
 
       {/* Add Resource Modal */}
       <Dialog open={isResourceOpen} onOpenChange={setIsResourceOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingResource ? 'Edit Resource bookmark' : 'Add Resource bookmark'}</DialogTitle>
           </DialogHeader>
@@ -393,7 +393,7 @@ export function ResourcesPage() {
               <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Clean Code Architecture Guide" required />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">Type</label>
                 <select
@@ -422,7 +422,7 @@ export function ResourcesPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">Status</label>
                 <select
@@ -458,9 +458,9 @@ export function ResourcesPage() {
               />
             </div>
 
-            <DialogFooter className="pt-2">
-              <Button type="button" variant="ghost" onClick={() => setIsResourceOpen(false)}>Cancel</Button>
-              <Button type="submit" className="bg-primary text-primary-foreground">
+            <DialogFooter className="pt-2 flex-col-reverse sm:flex-row gap-2">
+              <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setIsResourceOpen(false)}>Cancel</Button>
+              <Button type="submit" className="bg-primary text-primary-foreground w-full sm:w-auto">
                 {editingResource ? 'Save Changes' : 'Save bookmark'}
               </Button>
             </DialogFooter>

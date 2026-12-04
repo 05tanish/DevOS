@@ -30,6 +30,7 @@ const PAGE_TITLES: Record<string, { title: string; mobileTitle?: string; desc: s
   '/analytics': { title: 'Analytics',      mobileTitle: 'Analytics',          desc: 'Insights into your productivity'       },
   '/graph':     { title: 'Knowledge Graph',mobileTitle: 'Knowledge Graph',    desc: 'Visualize connections in your notes'   },
   '/logs':      { title: 'Audit Logs',     mobileTitle: 'Audit Logs',         desc: 'System security & activity log'        },
+  '/life':      { title: 'DEVOS LIFE',     mobileTitle: 'DevOS Life',         desc: 'Health, nutrition & wellbeing'         },
   '/settings':  { title: 'Settings',       mobileTitle: 'Settings',           desc: 'Profile, notifications & security'     },
 };
 

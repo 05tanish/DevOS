@@ -1,9 +1,13 @@
 import { z } from 'zod';
 
 const envSchema = z.object({
-  // Database — Supabase PostgreSQL
+  // Database — Supabase / Neon PostgreSQL (Productivity)
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   DIRECT_URL:   z.string().optional(),
+
+  // Separate Health Database (DEVOS LIFE — strictly isolated from DATABASE_URL)
+  HEALTH_DATABASE_URL: z.string().optional(),
+  HEALTH_DIRECT_URL:   z.string().optional(),
 
   // Auth
   JWT_SECRET:     z.string().min(32, 'JWT_SECRET must be at least 32 characters'),

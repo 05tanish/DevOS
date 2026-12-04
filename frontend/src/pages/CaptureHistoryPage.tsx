@@ -95,12 +95,12 @@ export default function CaptureHistoryPage() {
             Private smart camera scans and extracted workspace drafts
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={loadCaptures} className="gap-1.5">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <Button type="button" variant="outline" size="sm" onClick={loadCaptures} className="gap-1.5 flex-1 sm:flex-initial">
             <RefreshCw className="w-3.5 h-3.5" />
             Refresh
           </Button>
-          <Button type="button" size="sm" onClick={openCaptureModal} className="gap-1.5">
+          <Button type="button" size="sm" onClick={openCaptureModal} className="gap-1.5 flex-1 sm:flex-initial">
             <Camera className="w-3.5 h-3.5" />
             New Capture
           </Button>
@@ -135,7 +135,7 @@ export default function CaptureHistoryPage() {
                     {new Date(item.createdAt).toLocaleString()} · {item.detectedCategory || item.category}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-secondary border border-border">
+                <span className="inline-flex shrink-0 items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-secondary border border-border">
                   {item.status === 'SAVED' && <CheckCircle2 className="w-3 h-3 text-emerald-400" />}
                   {item.status === 'FAILED' && <AlertCircle className="w-3 h-3 text-amber-400" />}
                   {(item.status === 'DRAFT' || item.status === 'PROCESSING') && <Clock className="w-3 h-3 text-primary" />}
@@ -184,11 +184,11 @@ export default function CaptureHistoryPage() {
           }}
         >
           <div
-            className="bg-card border border-border rounded-xl max-w-2xl w-full p-4 space-y-3"
+            className="bg-card border border-border rounded-xl max-w-2xl w-full max-h-[90dvh] overflow-y-auto p-4 space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold text-foreground">{previewSrc.title}</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-foreground truncate">{previewSrc.title}</p>
               <Button
                 type="button"
                 size="sm"
