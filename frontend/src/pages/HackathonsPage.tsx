@@ -171,14 +171,14 @@ export default function HackathonsPage() {
   };
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
+    <div className="container mx-auto p-4 md:p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Hackathon Hub</h1>
-          <p className="text-muted-foreground">Track your hackathon journey</p>
+          <h1 className="text-2xl sm:text-3xl font-bold">Hackathon Hub</h1>
+          <p className="text-muted-foreground text-sm">Track your hackathon journey</p>
         </div>
-        <Button onClick={openCreate}><Plus className="w-4 h-4 mr-2" />Add Hackathon</Button>
+        <Button onClick={openCreate} className="w-full sm:w-auto"><Plus className="w-4 h-4 mr-2" />Add Hackathon</Button>
       </div>
 
       {/* Stats */}
@@ -259,7 +259,7 @@ export default function HackathonsPage() {
                   </div>
                 )}
                 <div
-                  className="flex gap-1 pt-2 border-t opacity-0 group-hover:opacity-100 transition-opacity"
+                  className="flex gap-1 pt-2 border-t opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
                   onClick={e => e.stopPropagation()}
                 >
                   <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => openEdit(h)}>
@@ -277,7 +277,7 @@ export default function HackathonsPage() {
 
       {/* Create/Edit Dialog */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit Hackathon' : 'Add Hackathon'}</DialogTitle>
             <DialogDescription>Track a hackathon with all details</DialogDescription>
@@ -289,7 +289,7 @@ export default function HackathonsPage() {
               </Label>
               <Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Hack The North 2026" required />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>
                   Status <span className="text-red-500 font-bold ml-0.5">*</span>
@@ -308,7 +308,7 @@ export default function HackathonsPage() {
               <Label>Project Idea</Label>
               <Textarea value={form.idea} onChange={e => setForm({ ...form, idea: e.target.value })} rows={2} placeholder="AI-powered code review assistant" />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>Team Members (comma-separated)</Label>
                 <Input value={form.teamMembers} onChange={e => setForm({ ...form, teamMembers: e.target.value })} placeholder="Alice, Bob, Charlie" />
@@ -322,7 +322,7 @@ export default function HackathonsPage() {
               <Label>Tech Stack (comma-separated)</Label>
               <Input value={form.techStack} onChange={e => setForm({ ...form, techStack: e.target.value })} placeholder="React, Node.js, OpenAI" />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>Prize</Label>
                 <Input value={form.prize} onChange={e => setForm({ ...form, prize: e.target.value })} placeholder="1st Place, Runner-up" />
@@ -332,7 +332,7 @@ export default function HackathonsPage() {
                 <Input value={form.prizePool} onChange={e => setForm({ ...form, prizePool: e.target.value })} placeholder="$10,000" />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>Registration Link</Label>
                 <Input value={form.registrationLink} onChange={e => setForm({ ...form, registrationLink: e.target.value })} placeholder="https://devpost.com/..." />
@@ -342,7 +342,7 @@ export default function HackathonsPage() {
                 <Input value={form.githubUrl} onChange={e => setForm({ ...form, githubUrl: e.target.value })} placeholder="https://github.com/..." />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>Demo URL</Label>
                 <Input value={form.demoUrl} onChange={e => setForm({ ...form, demoUrl: e.target.value })} placeholder="https://demo.myapp.com" />
@@ -360,9 +360,9 @@ export default function HackathonsPage() {
               <Label>Notes</Label>
               <Textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} rows={2} placeholder="Any additional notes..." />
             </div>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>Cancel</Button>
-              <Button type="submit">{editing ? 'Save Changes' : 'Add Hackathon'}</Button>
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+              <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setFormOpen(false)}>Cancel</Button>
+              <Button type="submit" className="w-full sm:w-auto">{editing ? 'Save Changes' : 'Add Hackathon'}</Button>
             </div>
           </form>
         </DialogContent>
@@ -370,27 +370,27 @@ export default function HackathonsPage() {
 
       {/* Delete Confirmation */}
       <Dialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Delete Hackathon?</DialogTitle>
             <DialogDescription>This action cannot be undone.</DialogDescription>
           </DialogHeader>
-          <div className="flex gap-2 justify-end">
-            <Button variant="outline" onClick={() => setDeleteId(null)}>Cancel</Button>
-            <Button variant="destructive" onClick={handleDelete}>Delete</Button>
+          <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
+            <Button variant="outline" className="w-full sm:w-auto" onClick={() => setDeleteId(null)}>Cancel</Button>
+            <Button variant="destructive" className="w-full sm:w-auto" onClick={handleDelete}>Delete</Button>
           </div>
         </DialogContent>
       </Dialog>
 
       {/* Detail Dialog */}
       <Dialog open={!!detailItem} onOpenChange={() => setDetailItem(null)}>
-        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-xl max-h-[90dvh] overflow-y-auto">
           {detailItem && (
             <>
               <DialogHeader>
-                <div className="flex items-start justify-between gap-2">
-                  <DialogTitle className="text-xl">{detailItem.name}</DialogTitle>
-                  <div className="flex gap-1 shrink-0">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                  <DialogTitle className="text-lg sm:text-xl">{detailItem.name}</DialogTitle>
+                  <div className="flex flex-wrap gap-1.5 shrink-0">
                     <Button size="sm" variant="outline" onClick={() => { setDetailItem(null); openEdit(detailItem); }}>
                       <Edit2 className="w-3 h-3 mr-1" />Edit
                     </Button>

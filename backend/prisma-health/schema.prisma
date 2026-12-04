@@ -1,0 +1,181 @@
+// prisma-health/schema.prisma
+// Strictly isolated database schema for DEVOS LIFE ("Vital") personal health & lifestyle module.
+// Connects ONLY to HEALTH_DATABASE_URL — never to the main productivity DATABASE_URL.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/@prisma/health-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("HEALTH_DATABASE_URL")
+}
+
+enum MealType {
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+  CUSTOM
+}
+
+enum WorkoutStatus {
+  NOT_STARTED
+  COMPLETED
+  SKIPPED
+}
+
+enum DataSource {
+  MANUAL
+  ESTIMATED
+  AI_ESTIMATED
+  ANDROID_HEALTH_CONNECT
+  ANDROID_USAGE_STATS
+  APPLE_HEALTHKIT
+  APPLE_SCREEN_TIME
+}
+
+model HealthProfile {
+  id                      String   @id @default(cuid())
+  devosUserId             String   @unique
+  calorieGoal             Int      @default(2000)
+  waterGoalMl             Int      @default(2500)
+  stepsGoal               Int      @default(8000)
+  workoutGoalMin          Int      @default(30)
+  screenTimeLimitMin      Int      @default(240)
+  aiFoodEstimationConsent Boolean  @default(false)
+  timezone                String   @default("UTC")
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
+model FoodEntry {
+  id           String     @id @default(cuid())
+  devosUserId  String
+  entryDate    String
+  mealType     MealType   @default(CUSTOM)
+  name         String
+  portionLabel String?
+  servings     Float      @default(1)
+  calories     Float
+  proteinG     Float      @default(0)
+  carbsG       Float      @default(0)
+  fatG         Float      @default(0)
+  fiberG       Float      @default(0)
+  notes        String?
+  isEstimate   Boolean    @default(true)
+  source       DataSource @default(MANUAL)
+  clientId     String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([devosUserId, clientId])
+  @@index([devosUserId, entryDate])
+}
+
+model WaterEntry {
+  id          String     @id @default(cuid())
+  devosUserId String
+  entryDate   String
+  amountMl    Int
+  loggedAt    DateTime   @default(now())
+  notes       String?
+  source      DataSource @default(MANUAL)
+  clientId    String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@unique([devosUserId, clientId])
+  @@index([devosUserId, entryDate])
+}
+
+model ActivityLog {
+  id             String     @id @default(cuid())
+  devosUserId    String
+  entryDate      String
+  steps          Int        @default(0)
+  walkingMinutes Int        @default(0)
+  activeMinutes  Int        @default(0)
+  distanceKm     Float      @default(0)
+  caloriesBurned Int        @default(0)
+  source         DataSource @default(MANUAL)
+  isEstimate     Boolean    @default(false)
+  notes          String?
+  clientId       String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@unique([devosUserId, entryDate])
+  @@unique([devosUserId, clientId])
+  @@index([devosUserId, entryDate])
+}
+
+model WorkoutSession {
+  id             String        @id @default(cuid())
+  devosUserId    String
+  entryDate      String
+  title          String
+  workoutType    String        @default("GENERAL")
+  status         WorkoutStatus @default(NOT_STARTED)
+  durationMin    Int           @default(30)
+  caloriesBurned Int?
+  completedAt    DateTime?
+  skippedReason  String?
+  notes          String?
+  source         DataSource    @default(MANUAL)
+  clientId       String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([devosUserId, clientId])
+  @@index([devosUserId, entryDate])
+}
+
+model ScreenTimeLog {
+  id                 String     @id @default(cuid())
+  devosUserId        String
+  entryDate          String
+  totalMinutes       Int
+  productiveMinutes  Int        @default(0)
+  distractionMinutes Int        @default(0)
+  pickupCount        Int?
+  topAppCategory     String?
+  notes              String?
+  source             DataSource @default(MANUAL)
+  isEstimate         Boolean    @default(true)
+  clientId           String?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  @@unique([devosUserId, entryDate])
+  @@unique([devosUserId, clientId])
+  @@index([devosUserId, entryDate])
+}
+
+model HealthIntegrationStatus {
+  id               String    @id @default(cuid())
+  devosUserId      String
+  provider         String
+  platform         String
+  permissionStatus String    @default("NOT_REQUESTED")
+  lastSyncedAt     DateTime?
+  lastSyncSummary  String?
+  metadataJson     String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([devosUserId, provider])
+}
+
+// Privacy-minimized audit log — records ONLY metadata (never food names, calories, notes, etc.)
+model HealthAuditEvent {
+  id           String   @id @default(cuid())
+  devosUserId  String
+  action       String
+  resourceType String
+  status       String   @default("SUCCESS")
+  createdAt    DateTime @default(now())
+
+  @@index([devosUserId, createdAt])
+}
