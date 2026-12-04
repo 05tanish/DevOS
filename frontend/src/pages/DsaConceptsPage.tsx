@@ -279,7 +279,7 @@ export function DsaConceptsPage() {
             <p className="text-sm text-muted-foreground">Quick reference for essential coding patterns &amp; tricks</p>
           </div>
         </div>
-        <Button onClick={openCreateForm} className="gap-2 shrink-0">
+        <Button onClick={openCreateForm} className="gap-2 shrink-0 w-full md:w-auto">
           <Plus className="w-4 h-4" /> Add Concept
         </Button>
       </div>
@@ -319,7 +319,7 @@ export function DsaConceptsPage() {
           </div>
           <div className="flex gap-2">
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="w-[150px]">
+              <SelectTrigger className="flex-1 sm:w-[150px] sm:flex-initial">
                 <ArrowUpDown className="w-3.5 h-3.5 mr-1.5 shrink-0" />
                 <SelectValue />
               </SelectTrigger>
@@ -353,7 +353,7 @@ export function DsaConceptsPage() {
         {showFilters && (
           <div className="flex flex-wrap gap-2 p-3 rounded-lg border bg-card/50">
             <Select value={filterCategory} onValueChange={setFilterCategory}>
-              <SelectTrigger className="w-[160px]">
+              <SelectTrigger className="w-full sm:w-[160px]">
                 <SelectValue placeholder="Category" />
               </SelectTrigger>
               <SelectContent>
@@ -365,7 +365,7 @@ export function DsaConceptsPage() {
             </Select>
 
             <Select value={filterDifficulty} onValueChange={setFilterDifficulty}>
-              <SelectTrigger className="w-[130px]">
+              <SelectTrigger className="w-full sm:w-[130px]">
                 <SelectValue placeholder="Difficulty" />
               </SelectTrigger>
               <SelectContent>
@@ -378,7 +378,7 @@ export function DsaConceptsPage() {
 
             {availableTags.length > 0 && (
               <Select value={filterTag} onValueChange={setFilterTag}>
-                <SelectTrigger className="w-[140px]">
+                <SelectTrigger className="w-full sm:w-[140px]">
                   <SelectValue placeholder="Tag" />
                 </SelectTrigger>
                 <SelectContent>
@@ -453,7 +453,7 @@ export function DsaConceptsPage() {
 
       {/* ── Create/Edit Dialog ──────────────────────────────────────────── */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit Concept' : 'Add New Concept'}</DialogTitle>
             <DialogDescription>
@@ -640,9 +640,9 @@ export function DsaConceptsPage() {
             </label>
           </div>
 
-          <DialogFooter className="mt-4">
-            <Button variant="outline" onClick={() => setFormOpen(false)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving} className="gap-2">
+          <DialogFooter className="mt-4 flex-col-reverse sm:flex-row gap-2">
+            <Button variant="outline" className="w-full sm:w-auto" onClick={() => setFormOpen(false)}>Cancel</Button>
+            <Button onClick={handleSave} disabled={saving} className="gap-2 w-full sm:w-auto">
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               {editing ? 'Update' : 'Create'}
             </Button>
@@ -652,7 +652,7 @@ export function DsaConceptsPage() {
 
       {/* ── View Dialog ─────────────────────────────────────────────── */}
       <Dialog open={viewOpen} onOpenChange={v => { setViewOpen(v); if (!v) setViewing(null); }}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto">
           {viewing && (
             <>
               <DialogHeader>
@@ -812,16 +812,16 @@ export function DsaConceptsPage() {
 
       {/* ── Delete Confirmation Dialog ──────────────────────────────── */}
       <Dialog open={!!deleteConfirmId} onOpenChange={v => !v && setDeleteConfirmId(null)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Delete Concept</DialogTitle>
             <DialogDescription>
               Are you sure you want to delete this concept? This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteConfirmId(null)}>Cancel</Button>
-            <Button variant="destructive" onClick={() => deleteConfirmId && handleDelete(deleteConfirmId)}>
+          <DialogFooter className="flex-col-reverse sm:flex-row gap-2">
+            <Button variant="outline" className="w-full sm:w-auto" onClick={() => setDeleteConfirmId(null)}>Cancel</Button>
+            <Button variant="destructive" className="w-full sm:w-auto" onClick={() => deleteConfirmId && handleDelete(deleteConfirmId)}>
               Delete
             </Button>
           </DialogFooter>
@@ -907,7 +907,7 @@ function ConceptCard({
         {concept.codeSnippet && (
           <div className="relative">
             <pre className={cn(
-              'bg-zinc-900 text-zinc-300 rounded-md p-2.5 text-[11px] font-mono overflow-hidden border border-zinc-800 whitespace-pre-wrap',
+              'bg-zinc-900 text-zinc-300 rounded-md p-2.5 text-[11px] font-mono overflow-x-auto border border-zinc-800 whitespace-pre-wrap',
               !expanded && 'max-h-[80px]'
             )}>
               {concept.codeSnippet}

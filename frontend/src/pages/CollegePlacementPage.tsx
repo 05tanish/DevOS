@@ -207,17 +207,17 @@ export function CollegePlacementPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background p-6">
+    <div className="min-h-screen bg-background p-4 md:p-6">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-foreground">
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
               College Placement
             </h1>
-            <p className="text-muted-foreground mt-1">Track your campus placement applications</p>
+            <p className="text-muted-foreground mt-1 text-sm">Track your campus placement applications</p>
           </div>
-          <Button onClick={() => handleOpenModal()} className="gap-2">
+          <Button onClick={() => handleOpenModal()} className="gap-2 w-full sm:w-auto">
             <Plus className="w-4 h-4" />
             Add Application
           </Button>
@@ -346,9 +346,9 @@ export function CollegePlacementPage() {
                 )}
 
                 {placement.resumeFileUrl && (
-                  <div className="flex items-center gap-2 pt-4 border-t border-border">
-                    <FileText className="w-4 h-4 text-primary" />
-                    <span className="text-sm text-muted-foreground flex-1">{placement.resumeFileName}</span>
+                  <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-border">
+                    <FileText className="w-4 h-4 text-primary shrink-0" />
+                    <span className="text-sm text-muted-foreground flex-1 min-w-0 truncate">{placement.resumeFileName}</span>
                     <Button
                       variant="outline"
                       size="sm"
@@ -382,14 +382,14 @@ export function CollegePlacementPage() {
 
       {/* Add/Edit Modal */}
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {editingPlacement ? 'Edit Placement' : 'Add Placement Application'}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-sm font-medium mb-1 block">
                   Company <span className="text-red-500 font-bold ml-0.5">*</span>
@@ -404,7 +404,7 @@ export function CollegePlacementPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-sm font-medium mb-1 block">Location</label>
                 <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g., Bangalore" />
@@ -415,7 +415,7 @@ export function CollegePlacementPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-sm font-medium mb-1 block">Status</label>
                 <select
@@ -434,7 +434,7 @@ export function CollegePlacementPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-sm font-medium mb-1 block">Interview Date</label>
                 <Input type="date" value={interviewDate} onChange={(e) => setInterviewDate(e.target.value)} />
@@ -475,16 +475,16 @@ export function CollegePlacementPage() {
               </div>
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
-            <Button onClick={handleSave}>Save</Button>
+          <DialogFooter className="flex-col-reverse sm:flex-row gap-2">
+            <Button variant="outline" className="w-full sm:w-auto" onClick={() => setIsOpen(false)}>Cancel</Button>
+            <Button className="w-full sm:w-auto" onClick={handleSave}>Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* PDF Preview Modal */}
       <Dialog open={!!previewPdfUrl} onOpenChange={() => setPreviewPdfUrl(null)}>
-        <DialogContent className="max-w-4xl h-[80vh]">
+        <DialogContent className="max-w-4xl h-[85dvh] md:h-[80vh] flex flex-col">
           <DialogHeader>
             <DialogTitle>Resume Preview</DialogTitle>
           </DialogHeader>

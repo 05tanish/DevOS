@@ -44,6 +44,7 @@ import collegePlacementRouter from './modules/college-placement/college-placemen
 import captureRouter from './modules/capture/capture.routes';
 import notificationsRouter from './modules/notifications/notifications.routes';
 import assistantRouter from './modules/assistant/assistant.routes';
+import lifeRouter from './modules/life/life.routes';
 
 const app = express();
 app.disable('x-powered-by');
@@ -149,6 +150,7 @@ app.use('/api/college-placement', collegePlacementRouter);
 app.use('/api/capture', captureRouter);
 app.use('/api/notifications', notificationsRouter);
 app.use('/api/assistant', assistantRouter);
+app.use('/api/life', lifeRouter);
 
 // Global Error Handler
 app.use(errorHandler);

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Plus, Search, CheckCircle2, Clock, Pause, Play,
-  Trash2, Copy, Edit2, ListOrdered,
+  Trash2, Copy, Edit2, ListOrdered, Calendar,
   GripVertical, Loader2, RefreshCw
 } from 'lucide-react';
 import {
@@ -20,7 +20,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter
 } from '../components/ui/dialog';
 import { toast } from 'sonner';
 
@@ -47,10 +47,11 @@ interface CardProps {
   onTogglePause: (p: Priority) => void;
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
+  onViewDetail: (p: Priority) => void;
 }
 
 function SortablePriorityCard({
-  priority, onEdit, onComplete, onTogglePause, onDuplicate, onDelete
+  priority, onEdit, onComplete, onTogglePause, onDuplicate, onDelete, onViewDetail
 }: CardProps) {
   const {
     attributes, listeners, setNodeRef, transform, transition, isDragging
@@ -86,9 +87,9 @@ function SortablePriorityCard({
           >
             <GripVertical className="w-4 h-4" />
           </button>
-          <div className="min-w-0">
+          <div className="min-w-0 cursor-pointer" onClick={() => onViewDetail(priority)}>
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm font-bold text-foreground truncate">{priority.title}</h3>
+              <h3 className="text-sm font-bold text-foreground truncate hover:text-primary transition-colors">{priority.title}</h3>
               {priority.isActive && (
                 <Badge className="bg-primary/20 text-primary border-primary/30 text-[9px] font-bold uppercase tracking-wider">
                   Active
@@ -128,11 +129,11 @@ function SortablePriorityCard({
 
       {/* Description */}
       {priority.description && (
-        <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">{priority.description}</p>
+        <p onClick={() => onViewDetail(priority)} className="text-xs text-muted-foreground line-clamp-2 leading-relaxed cursor-pointer">{priority.description}</p>
       )}
 
       {/* Progress Bar */}
-      <div className="space-y-1">
+      <div className="space-y-1 cursor-pointer" onClick={() => onViewDetail(priority)}>
         <div className="flex justify-between text-[11px] text-muted-foreground font-medium">
           <span>{priority.hoursCompleted}h / {priority.estimatedTotalHours}h completed</span>
           <span className="font-bold text-foreground">{priority.progress}%</span>
@@ -146,7 +147,7 @@ function SortablePriorityCard({
       </div>
 
       {/* Time Allocation & Calculation Breakdown */}
-      <div className="grid grid-cols-4 gap-2 pt-2 border-t border-border/20 text-center">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-border/20 text-center">
         <div className="bg-secondary/30 rounded-lg p-2">
           <span className="text-[10px] text-muted-foreground block">Daily Alloc</span>
           <span className="text-xs font-bold text-foreground">{priority.dailyHoursAlloc}h/day</span>
@@ -166,16 +167,16 @@ function SortablePriorityCard({
       </div>
 
       {/* Action Toolbar */}
-      <div className="flex items-center justify-between pt-2 border-t border-border/10 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/10 text-xs">
         <span className="text-[10px] text-muted-foreground font-mono">Queue #{priority.queuePosition + 1}</span>
 
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {priority.status !== 'COMPLETED' && (
             <>
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 px-2 text-[11px] hover:bg-emerald-500/10 hover:text-emerald-400"
+                className="h-8 sm:h-7 px-2 text-[11px] hover:bg-emerald-500/10 hover:text-emerald-400"
                 onClick={() => onComplete(priority.id)}
                 title="Mark Complete"
               >
@@ -184,7 +185,7 @@ function SortablePriorityCard({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 px-2 text-[11px]"
+                className="h-8 sm:h-7 px-2 text-[11px]"
                 onClick={() => onTogglePause(priority)}
                 title={priority.status === 'PAUSED' ? 'Resume' : 'Pause'}
               >
@@ -196,7 +197,7 @@ function SortablePriorityCard({
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 px-2 text-[11px]"
+            className="h-8 sm:h-7 px-2 text-[11px]"
             onClick={() => onEdit(priority)}
             title="Edit Priority"
           >
@@ -206,7 +207,7 @@ function SortablePriorityCard({
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 px-2 text-[11px]"
+            className="h-8 sm:h-7 px-2 text-[11px]"
             onClick={() => onDuplicate(priority.id)}
             title="Duplicate Priority"
           >
@@ -216,7 +217,7 @@ function SortablePriorityCard({
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 px-2 text-[11px] hover:bg-destructive/10 hover:text-destructive"
+            className="h-8 sm:h-7 px-2 text-[11px] hover:bg-destructive/10 hover:text-destructive"
             onClick={() => onDelete(priority.id)}
             title="Delete Priority"
           >
@@ -243,6 +244,7 @@ export default function PriorityPage() {
   // Modal State
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingPriority, setEditingPriority] = useState<Priority | null>(null);
+  const [detailPriority, setDetailPriority] = useState<Priority | null>(null);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -430,7 +432,7 @@ export default function PriorityPage() {
           </p>
         </div>
 
-        <Button onClick={openCreateDialog} className="bg-primary text-primary-foreground font-semibold text-xs h-9">
+        <Button onClick={openCreateDialog} className="bg-primary text-primary-foreground font-semibold text-xs h-10 sm:h-9 w-full sm:w-auto">
           <Plus className="w-4 h-4 mr-1.5" /> Add New Priority
         </Button>
       </div>
@@ -486,12 +488,12 @@ export default function PriorityPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:flex-wrap w-full sm:w-auto">
           {/* Level Filter */}
           <select
             value={levelFilter}
             onChange={(e) => setLevelFilter(e.target.value)}
-            className="h-9 px-2.5 bg-secondary border border-border rounded-md text-xs text-foreground focus:outline-none"
+            className="h-9 px-2.5 bg-secondary border border-border rounded-md text-xs text-foreground focus:outline-none w-full sm:w-auto"
           >
             <option value="ALL">All Levels</option>
             <option value="CRITICAL">Critical</option>
@@ -504,7 +506,7 @@ export default function PriorityPage() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 px-2.5 bg-secondary border border-border rounded-md text-xs text-foreground focus:outline-none"
+            className="h-9 px-2.5 bg-secondary border border-border rounded-md text-xs text-foreground focus:outline-none w-full sm:w-auto"
           >
             <option value="ALL">All Statuses</option>
             <option value="IN_PROGRESS">Active</option>
@@ -517,7 +519,7 @@ export default function PriorityPage() {
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value)}
-            className="h-9 px-2.5 bg-secondary border border-border rounded-md text-xs text-foreground focus:outline-none"
+            className="h-9 px-2.5 bg-secondary border border-border rounded-md text-xs text-foreground focus:outline-none w-full sm:w-auto"
           >
             <option value="queueOrder">Queue Order</option>
             <option value="deadline">Deadline</option>
@@ -526,8 +528,9 @@ export default function PriorityPage() {
             <option value="createdAt">Created Date</option>
           </select>
 
-          <Button variant="outline" size="sm" onClick={fetchAll} className="h-9 px-2.5 text-xs">
-            <RefreshCw className="w-3.5 h-3.5" />
+          <Button variant="outline" size="sm" onClick={fetchAll} className="h-9 px-2.5 text-xs w-full sm:w-auto">
+            <RefreshCw className="w-3.5 h-3.5 mr-1 sm:mr-0" />
+            <span className="sm:hidden">Refresh</span>
           </Button>
         </div>
       </div>
@@ -568,6 +571,7 @@ export default function PriorityPage() {
                       onTogglePause={handleTogglePause}
                       onDuplicate={handleDuplicate}
                       onDelete={handleDelete}
+                      onViewDetail={setDetailPriority}
                     />
                   ))
                 )}
@@ -603,6 +607,7 @@ export default function PriorityPage() {
                         onTogglePause={handleTogglePause}
                         onDuplicate={handleDuplicate}
                         onDelete={handleDelete}
+                        onViewDetail={setDetailPriority}
                       />
                     ))
                   )}
@@ -677,7 +682,7 @@ export default function PriorityPage() {
 
       {/* Create / Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="bg-card border border-border max-w-lg">
+        <DialogContent className="bg-card border border-border max-w-lg max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingPriority ? 'Edit Priority' : 'Create New Priority'}</DialogTitle>
           </DialogHeader>
@@ -706,7 +711,7 @@ export default function PriorityPage() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-muted-foreground">Category</label>
                 <Input
@@ -734,7 +739,7 @@ export default function PriorityPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-muted-foreground">
                   Est. Total Hours <span className="text-red-500 font-bold">*</span>
@@ -802,15 +807,154 @@ export default function PriorityPage() {
               </div>
             )}
 
-            <DialogFooter className="pt-2">
-              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)} className="text-xs">
+            <DialogFooter className="pt-2 flex-col-reverse sm:flex-row gap-2">
+              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)} className="text-xs w-full sm:w-auto">
                 Cancel
               </Button>
-              <Button type="submit" className="bg-primary text-primary-foreground text-xs font-semibold">
+              <Button type="submit" className="bg-primary text-primary-foreground text-xs font-semibold w-full sm:w-auto">
                 {editingPriority ? 'Save Changes' : 'Queue Priority'}
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Priority Detail Dialog */}
+      <Dialog open={!!detailPriority} onOpenChange={(o) => !o && setDetailPriority(null)}>
+        <DialogContent className="bg-card border border-border max-w-lg max-h-[90dvh] overflow-y-auto">
+          {detailPriority && (() => {
+            const remHours = detailPriority.remainingHours ?? Math.max(detailPriority.estimatedTotalHours - detailPriority.hoursCompleted, 0);
+            const remDays = detailPriority.remainingDays ?? (detailPriority.dailyHoursAlloc > 0 ? Math.ceil(remHours / detailPriority.dailyHoursAlloc) : 0);
+            const remWeeks = detailPriority.remainingWeeks ?? (remDays > 0 ? +(remDays / 7).toFixed(1) : 0);
+            return (
+              <>
+                <DialogHeader>
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    <Badge className={cn('text-[10px] uppercase font-bold border', LEVEL_COLORS[detailPriority.priorityLevel])}>
+                      {detailPriority.priorityLevel}
+                    </Badge>
+                    <Badge className={cn('text-[10px] uppercase font-bold border', STATUS_COLORS[detailPriority.status])}>
+                      {detailPriority.status.replace('_', ' ')}
+                    </Badge>
+                    {detailPriority.isActive && (
+                      <Badge className="bg-primary/20 text-primary border-primary/30 text-[10px] uppercase font-bold">
+                        Active
+                      </Badge>
+                    )}
+                  </div>
+                  <DialogTitle className="text-lg leading-snug">{detailPriority.title}</DialogTitle>
+                  <DialogDescription>
+                    {detailPriority.category ? `${detailPriority.category} · ` : ''}Queue #{detailPriority.queuePosition + 1}
+                  </DialogDescription>
+                </DialogHeader>
+
+                <div className="space-y-4 py-1">
+                  {detailPriority.description && (
+                    <p className="text-sm text-muted-foreground whitespace-pre-wrap bg-secondary/30 p-3 rounded-lg">
+                      {detailPriority.description}
+                    </p>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-xs text-muted-foreground font-medium">
+                      <span>{detailPriority.hoursCompleted}h / {detailPriority.estimatedTotalHours}h completed</span>
+                      <span className="font-bold text-foreground">{detailPriority.progress}%</span>
+                    </div>
+                    <div className="h-2.5 bg-secondary rounded-full overflow-hidden">
+                      <div
+                        className={cn('h-full rounded-full transition-all', detailPriority.status === 'COMPLETED' ? 'bg-emerald-400' : 'bg-primary')}
+                        style={{ width: `${detailPriority.progress}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5 text-center">
+                    <div className="bg-secondary/40 rounded-lg p-2.5">
+                      <span className="text-[11px] text-muted-foreground block">Daily Alloc</span>
+                      <span className="text-sm font-bold">{detailPriority.dailyHoursAlloc}h/day</span>
+                    </div>
+                    <div className="bg-secondary/40 rounded-lg p-2.5">
+                      <span className="text-[11px] text-muted-foreground block">Remaining</span>
+                      <span className="text-sm font-bold">{remHours}h</span>
+                    </div>
+                    <div className="bg-secondary/40 rounded-lg p-2.5">
+                      <span className="text-[11px] text-muted-foreground block">Est. Days</span>
+                      <span className="text-sm font-bold">{remDays} days</span>
+                    </div>
+                    <div className="bg-secondary/40 rounded-lg p-2.5">
+                      <span className="text-[11px] text-muted-foreground block">Est. Weeks</span>
+                      <span className="text-sm font-bold text-purple-400">{remWeeks} wks</span>
+                    </div>
+                  </div>
+
+                  {detailPriority.deadline && (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground bg-secondary/20 px-3 py-2 rounded-lg">
+                      <Calendar className="w-4 h-4 text-primary" />
+                      <span>Deadline: {new Date(detailPriority.deadline).toLocaleDateString()}</span>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-border">
+                    {detailPriority.status !== 'COMPLETED' && (
+                      <>
+                        <Button
+                          size="sm"
+                          className="flex-1 min-w-[120px] bg-emerald-600 hover:bg-emerald-500 text-white"
+                          onClick={() => {
+                            handleComplete(detailPriority.id);
+                            setDetailPriority(null);
+                          }}
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" /> Complete
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            handleTogglePause(detailPriority);
+                            setDetailPriority(null);
+                          }}
+                        >
+                          {detailPriority.status === 'PAUSED' ? <><Play className="w-3.5 h-3.5 mr-1.5 text-emerald-400" /> Resume</> : <><Pause className="w-3.5 h-3.5 mr-1.5 text-amber-400" /> Pause</>}
+                        </Button>
+                      </>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const target = detailPriority;
+                        setDetailPriority(null);
+                        openEditDialog(target);
+                      }}
+                    >
+                      <Edit2 className="w-3.5 h-3.5 mr-1.5" /> Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        handleDuplicate(detailPriority.id);
+                        setDetailPriority(null);
+                      }}
+                    >
+                      <Copy className="w-3.5 h-3.5 mr-1.5" /> Duplicate
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => {
+                        handleDelete(detailPriority.id);
+                        setDetailPriority(null);
+                      }}
+                    >
+                      <Trash2 className="w-3.5 h-3.5 mr-1.5" /> Delete
+                    </Button>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>

@@ -399,7 +399,7 @@ export function DSAPage() {
               <span className="text-[10px] text-muted-foreground">Rank: #{profileStats.leetcode.ranking?.toLocaleString() || '?'}</span>
             </div>
 
-            <div className="grid grid-cols-4 gap-2 text-center">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
               <div className="bg-secondary border border-border/50 p-2 rounded">
                 <p className="text-sm font-bold text-foreground">{profileStats.leetcode.totalSolved}</p>
                 <p className="text-[9px] text-muted-foreground">Solved</p>
@@ -491,7 +491,7 @@ export function DSAPage() {
             </div>
 
             {/* Difficulty breakdown */}
-            <div className="grid grid-cols-4 gap-1.5 text-center">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center">
               <div className="bg-secondary/40 rounded p-1">
                 <span className="text-[9px] text-sky-400 uppercase font-semibold">Basic</span>
                 <p className="text-xs font-bold text-foreground">{profileStats.gfg.byDifficulty?.basic ?? 0}</p>
@@ -551,7 +551,7 @@ export function DSAPage() {
             className="pl-9 bg-secondary/30"
           />
         </div>
-        <div className="grid grid-cols-3 gap-2 w-full md:w-auto shrink-0">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full md:w-auto shrink-0">
           <select
             value={difficultyFilter}
             onChange={(e) => setDifficultyFilter(e.target.value)}
@@ -597,8 +597,114 @@ export function DSAPage() {
           )}
         </div>
       ) : (
-        <div className="overflow-x-auto bg-card border border-border rounded-lg">
-          <table className="w-full text-left border-collapse">
+        <>
+          {/* Mobile Problem Cards (<768px) */}
+          <div className="md:hidden space-y-3">
+            {problems.map((p) => {
+              const diffColor = {
+                EASY: 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20',
+                MEDIUM: 'text-amber-400 bg-amber-400/10 border-amber-400/20',
+                HARD: 'text-rose-400 bg-rose-400/10 border-rose-400/20'
+              }[p.difficulty];
+              const activeRevision = p.revisions?.find(r => !r.completedAt);
+              const hasOneTimeRevision = p.tags?.includes('one-time-revision');
+              const hasBeforePlacement = p.tags?.includes('before-placement');
+              const hasQuickReview = p.tags?.includes('quick-review');
+
+              return (
+                <div key={p.id} className="bg-card border border-border rounded-xl p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h4 className="font-semibold text-sm text-foreground leading-snug">{p.name}</h4>
+                      <div className="flex flex-wrap items-center gap-2 mt-1">
+                        <span className="text-[11px] text-muted-foreground">{p.platform}</span>
+                        {p.problemUrl && (
+                          <a href={p.problemUrl} target="_blank" rel="noreferrer" className="text-[11px] text-primary hover:underline flex items-center gap-0.5">
+                            Problem <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                        )}
+                        {p.solutionUrl && (
+                          <a href={p.solutionUrl} target="_blank" rel="noreferrer" className="text-[11px] text-muted-foreground hover:underline flex items-center gap-0.5">
+                            Solution <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                    <Badge variant="outline" className={`${diffColor} shrink-0 text-[10px]`}>{p.difficulty}</Badge>
+                  </div>
+
+                  {p.topics && p.topics.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {p.topics.slice(0, 4).map(t => (
+                        <Badge key={t} variant="secondary" className="text-[10px] py-0.5 bg-secondary/80">
+                          {t.replace('_', ' ')}
+                        </Badge>
+                      ))}
+                      {p.topics.length > 4 && (
+                        <Badge variant="secondary" className="text-[10px] py-0.5">+{p.topics.length - 4}</Badge>
+                      )}
+                    </div>
+                  )}
+
+                  {(hasOneTimeRevision || hasBeforePlacement || hasQuickReview) && (
+                    <div className="flex flex-wrap items-center gap-2.5 text-[10px]">
+                      {hasOneTimeRevision && (
+                        <span className="flex items-center gap-1 text-blue-400">
+                          <RefreshCw className="w-3 h-3" /> Revision
+                        </span>
+                      )}
+                      {hasBeforePlacement && (
+                        <span className="flex items-center gap-1 text-rose-400">
+                          <Target className="w-3 h-3" /> Placement
+                        </span>
+                      )}
+                      {hasQuickReview && (
+                        <span className="flex items-center gap-1 text-emerald-400">
+                          <Eye className="w-3 h-3" /> Quick
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between pt-2 border-t border-border/50 gap-2">
+                    {activeRevision ? (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs text-amber-400 flex items-center gap-1">
+                          <AlertCircle className="w-3 h-3" /> Due {new Date(activeRevision.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleCompleteRevision(activeRevision.id)}
+                          className="h-7 px-2 hover:bg-emerald-500/10 text-emerald-400"
+                          title="Complete Revision"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-emerald-400 flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Completed
+                      </span>
+                    )}
+
+                    <div className="flex items-center gap-1">
+                      <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-secondary" onClick={() => handleOpenEditModal(p)}>
+                        <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-destructive/15 hover:text-destructive" onClick={() => handleDelete(p.id)}>
+                        <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Problems table (>=768px unchanged) */}
+          <div className="hidden md:block overflow-x-auto bg-card border border-border rounded-lg">
+            <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-border bg-secondary/20">
                 <th className="p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Problem</th>
@@ -710,7 +816,7 @@ export function DSAPage() {
                       )}
                     </td>
                     <td className="p-4 text-right">
-                      <div className="flex items-center justify-end gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center justify-end gap-1.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                         <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-secondary" onClick={() => handleOpenEditModal(p)}>
                           <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
                         </Button>
@@ -724,12 +830,13 @@ export function DSAPage() {
               })}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
 
       {/* Modal Form */}
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingProblem ? 'Edit DSA Problem' : 'Add New DSA Problem'}</DialogTitle>
           </DialogHeader>

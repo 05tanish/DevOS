@@ -477,11 +477,11 @@ export function JobsPage() {
           </h2>
           <p className="text-sm text-muted-foreground mt-0.5">Track applications and attach company-specific custom resumes securely</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap sm:flex-nowrap gap-2">
           <Button
             variant={resumeTab ? 'default' : 'outline'}
             onClick={() => setResumeTab(v => !v)}
-            className={cn('sm:w-auto', resumeTab && 'bg-primary text-primary-foreground')}
+            className={cn('flex-1 sm:flex-initial sm:w-auto', resumeTab && 'bg-primary text-primary-foreground')}
           >
             <FileText className="w-4 h-4 mr-2" />
             Resume Vault
@@ -489,7 +489,7 @@ export function JobsPage() {
               <Badge className="ml-2 bg-primary/20 text-primary border-primary/30 text-[10px] px-1.5">{resumes.length}</Badge>
             )}
           </Button>
-          <Button onClick={handleAddJobClick} className="w-full sm:w-auto bg-primary text-primary-foreground">
+          <Button onClick={handleAddJobClick} className="flex-1 sm:flex-initial sm:w-auto bg-primary text-primary-foreground">
             <Plus className="w-4 h-4 mr-2" /> Log Application
           </Button>
         </div>
@@ -956,7 +956,7 @@ export function JobsPage() {
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <h4 className="text-xs font-bold text-foreground leading-snug">{job.company}</h4>
-                          <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-0.5 shrink-0">
+                          <div className="opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity flex gap-1 shrink-0">
                             <button onClick={() => handleOpenEditModal(job)} className="p-0.5 hover:bg-secondary rounded text-muted-foreground hover:text-foreground" title="Edit details & resume">
                               <Edit2 className="w-3 h-3" />
                             </button>
@@ -1037,7 +1037,7 @@ export function JobsPage() {
                                 </span>
                               )}
                             </div>
-                            <div className="flex items-center justify-end gap-1 pt-0.5">
+                            <div className="flex flex-wrap items-center justify-end gap-1 pt-0.5">
                               <button
                                 onClick={() => openPdfPreview(job.resumePath || '', `${job.company} - ${job.resumeFileName || 'Resume'}`)}
                                 className="px-1.5 py-0.5 text-[9px] font-medium bg-primary/10 text-primary hover:bg-primary/20 rounded flex items-center gap-1 transition-colors"
@@ -1083,7 +1083,7 @@ export function JobsPage() {
                                 </span>
                               )}
                             </div>
-                            <div className="flex items-center justify-end gap-1 pt-0.5">
+                            <div className="flex flex-wrap items-center justify-end gap-1 pt-0.5">
                               <button
                                 onClick={() => openPdfPreview(job.resume!.fileUrl, job.resume!.name)}
                                 className="px-1.5 py-0.5 text-[9px] font-medium bg-primary/10 text-primary hover:bg-primary/20 rounded flex items-center gap-1 transition-colors"
@@ -1159,12 +1159,12 @@ export function JobsPage() {
 
       {/* Log / Edit Job Application Modal */}
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingJob ? `Edit Application — ${editingJob.company}` : 'Log Job Application'}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4 pt-2">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">
                   Company Name <span className="text-red-500 font-bold ml-0.5">*</span>
@@ -1179,7 +1179,7 @@ export function JobsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">Status</label>
                 <select
@@ -1198,7 +1198,7 @@ export function JobsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">Location (Optional)</label>
                 <Input value={location} onChange={e => setLocation(e.target.value)} placeholder="e.g. Mountain View, CA" />
@@ -1357,17 +1357,17 @@ export function JobsPage() {
 
       {/* ─── ONLINE PDF PREVIEW MODAL ─── */}
       <Dialog open={!!previewPdfUrl} onOpenChange={() => setPreviewPdfUrl(null)}>
-        <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-4">
+        <DialogContent className="max-w-4xl max-h-[92dvh] flex flex-col p-4">
           <DialogHeader className="flex flex-row items-center justify-between pb-2 border-b border-border">
-            <DialogTitle className="flex items-center gap-2 text-sm font-bold">
-              <FileText className="w-4 h-4 text-primary" />
-              <span>{previewPdfTitle || 'Resume PDF Preview'}</span>
+            <DialogTitle className="flex items-center gap-2 text-sm font-bold truncate">
+              <FileText className="w-4 h-4 text-primary shrink-0" />
+              <span className="truncate">{previewPdfTitle || 'Resume PDF Preview'}</span>
             </DialogTitle>
           </DialogHeader>
-          <div className="flex-1 w-full min-h-[600px] bg-secondary/20 rounded-lg overflow-hidden border border-border mt-2">
+          <div className="flex-1 w-full h-[65dvh] md:min-h-[600px] bg-secondary/20 rounded-lg overflow-hidden border border-border mt-2">
             <iframe
               src={previewPdfUrl || ''}
-              className="w-full h-[72vh] border-0"
+              className="w-full h-full md:h-[72vh] border-0"
               title="Resume PDF Preview"
             />
           </div>
@@ -1376,7 +1376,7 @@ export function JobsPage() {
 
       {/* Status Selection Modal */}
       <Dialog open={showStatusPrompt} onOpenChange={setShowStatusPrompt}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>How do you want to save this job?</DialogTitle>
           </DialogHeader>

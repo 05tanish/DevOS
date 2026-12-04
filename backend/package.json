@@ -4,13 +4,15 @@
   "private": true,
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "prisma generate && tsc",
+    "build": "prisma generate && prisma generate --schema=prisma-health/schema.prisma && tsc",
     "start": "node dist/server.js",
     "test": "tsx --test tests/*.test.ts",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "health:generate": "prisma generate --schema=prisma-health/schema.prisma",
+    "health:push": "prisma db push --schema=prisma-health/schema.prisma"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
