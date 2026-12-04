@@ -113,6 +113,7 @@ export interface Task {
   recurrRule?: string;
   estimatedTime?: number;
   actualTime?: number;
+  priorityId?: string;
   sortOrder: number;
   createdAt: string;
   updatedAt: string;

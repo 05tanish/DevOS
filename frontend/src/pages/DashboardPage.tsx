@@ -706,6 +706,15 @@ export function DashboardPage() {
     loadDashboard();
   }, []);
 
+  const refreshStatsOnly = async () => {
+    try {
+      const statsRes = await api.get('/dashboard/stats');
+      if (statsRes.data?.data) setStats(statsRes.data.data);
+    } catch {
+      // ignore silent refresh failure
+    }
+  };
+
   const handleLayoutChange = (newLayout: any) => {
     setLayout(newLayout);
   };
@@ -801,7 +810,7 @@ export function DashboardPage() {
   return (
     <>
       <div className="md:hidden">
-        <MobileDashboardInsights stats={stats} />
+        <MobileDashboardInsights stats={stats} onRefreshStats={refreshStatsOnly} />
       </div>
       <div className="hidden md:block space-y-6">
       {/* Header Panel */}

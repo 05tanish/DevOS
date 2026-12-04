@@ -15,13 +15,32 @@ import { Input } from '../components/ui/input';
 import { toast } from 'sonner';
 import { cn } from '../lib/utils';
 
+type SettingsTab = 'profile' | 'password' | 'users' | 'extension' | 'notifications' | 'privacy';
+
+const VALID_SETTINGS_TABS: SettingsTab[] = [
+  'profile', 'password', 'users', 'extension', 'notifications', 'privacy',
+];
+
 export function SettingsPage() {
   const { user, setUser } = useAuthStore();
   const [searchParams] = useSearchParams();
-  const initialTab = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState<'profile' | 'password' | 'users' | 'extension' | 'notifications' | 'privacy'>(
-    initialTab === 'notifications' || initialTab === 'privacy' ? initialTab : 'profile'
-  );
+  const tabParam = searchParams.get('tab') as SettingsTab | null;
+  const resolvedInitialTab: SettingsTab =
+    tabParam && VALID_SETTINGS_TABS.includes(tabParam) ? tabParam : 'profile';
+  const [activeTab, setActiveTab] = useState<SettingsTab>(resolvedInitialTab);
+
+  useEffect(() => {
+    const nextTab = searchParams.get('tab') as SettingsTab | null;
+    if (nextTab && VALID_SETTINGS_TABS.includes(nextTab)) {
+      setActiveTab(nextTab);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (activeTab === 'users' && user?.role === 'ADMIN' && usersList.length === 0) {
+      void loadUsers();
+    }
+  }, [activeTab, user?.role]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
