@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Plus, Search, Calendar, CheckCircle2, Circle,
   Trash2, Edit2, Loader2, ArrowRight, ChevronLeft, ChevronRight,
@@ -25,6 +26,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { MobilePlannerTimeline } from '../components/planner/MobilePlannerTimeline';
+import { MobileTaskSheet, type PriorityOption } from '../components/planner/MobileTaskSheet';
 
 /**
  * Returns the current date shifted by the 4:00 AM reset boundary.
@@ -46,9 +48,28 @@ function toLocalDateString(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+function toLocalDateTimeInput(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function PlannerPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   // Date navigation (used when scope === DAILY) — defaults to active planner day (4 AM reset)
   const [selectedDate, setSelectedDate] = useState<string>(toLocalDateString(getPlannerDate()));
@@ -109,7 +130,22 @@ export function PlannerPage() {
   const [scope, setScope] = useState<TaskScope>('DAILY');
   const [category, setCategory] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [reminderAt, setReminderAt] = useState('');
   const [estimatedHours, setEstimatedHours] = useState('1');
+  const [priorityId, setPriorityId] = useState('');
+  const [priorities, setPriorities] = useState<PriorityOption[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    api.get('/priorities?limit=50')
+      .then((res) => {
+        const list = res.data?.data?.priorities || [];
+        setPriorities(
+          list.map((p: any) => ({ id: p.id, title: p.title, isActive: p.isActive }))
+        );
+      })
+      .catch(() => undefined);
+  }, []);
 
   const fetchTasks = async () => {
     try {
@@ -144,9 +180,20 @@ export function PlannerPage() {
     setScope(selectedScope === 'ALL' ? 'DAILY' : selectedScope as TaskScope);
     setCategory('');
     setDueDate(selectedDate);
+    setReminderAt('');
     setEstimatedHours('1');
+    setPriorityId('');
     setIsOpen(true);
   };
+
+  useEffect(() => {
+    if (searchParams.get('action') === 'new') {
+      handleOpenAddModal();
+      const next = new URLSearchParams(searchParams);
+      next.delete('action');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams]);
 
   const handleOpenEditModal = (t: Task) => {
     setEditingTask(t);
@@ -157,30 +204,45 @@ export function PlannerPage() {
     setScope(t.scope);
     setCategory(t.category || '');
     setDueDate(t.dueDate ? new Date(t.dueDate).toISOString().split('T')[0] : '');
+    setReminderAt(toLocalDateTimeInput(t.reminderAt));
     setEstimatedHours(t.estimatedTime ? (t.estimatedTime / 60).toString() : '');
+    setPriorityId(t.priorityId || '');
     setIsOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return toast.error('Task title is required');
+    if (!title.trim()) {
+      toast.error('Task title is required');
+      return;
+    }
+    if (submitting) return;
 
     const parsedHours = parseFloat(estimatedHours);
     const estimatedTimeInMinutes = (!isNaN(parsedHours) && parsedHours > 0)
       ? Math.round(parsedHours * 60)
       : undefined;
 
+    const resolvedDueIso = dueDate
+      ? (/^\d{4}-\d{2}-\d{2}$/.test(dueDate)
+          ? new Date(`${dueDate}T12:00:00`).toISOString()
+          : new Date(dueDate).toISOString())
+      : undefined;
+
     const payload = {
-      title,
-      description: description || undefined,
+      title: title.trim(),
+      description: description.trim() || undefined,
       priority,
       status,
       scope,
-      category: category || undefined,
-      dueDate: dueDate ? new Date(dueDate).toISOString() : undefined,
+      category: category.trim() || undefined,
+      dueDate: resolvedDueIso,
+      reminderAt: reminderAt ? new Date(reminderAt).toISOString() : undefined,
       estimatedTime: estimatedTimeInMinutes,
+      priorityId: priorityId || undefined,
     };
 
+    setSubmitting(true);
     try {
       if (editingTask) {
         await api.patch(`/planner/${editingTask.id}`, payload);
@@ -190,9 +252,11 @@ export function PlannerPage() {
         toast.success('Task created');
       }
       setIsOpen(false);
-      fetchTasks();
+      await fetchTasks();
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to save task');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -279,21 +343,23 @@ export function PlannerPage() {
     });
   };
 
-  const handleToggleStatus = async (task: Task) => {
-    const nextStatusMap: Record<TaskStatus, TaskStatus> = {
-      TODO: 'IN_PROGRESS',
-      IN_PROGRESS: 'DONE',
-      DONE: 'TODO',
-      CANCELLED: 'TODO',
-    };
-    const nextStatus = nextStatusMap[task.status];
+  const handleSetTaskStatus = async (task: Task, nextStatus: TaskStatus) => {
+    const prevTasks = tasks;
+    setTasks((cur) => cur.map((t) => (t.id === task.id ? { ...t, status: nextStatus } : t)));
     try {
       await api.patch(`/planner/${task.id}`, { status: nextStatus });
-      toast.success(`Task status changed to ${nextStatus.replace('_', ' ')}`);
-      fetchTasks();
-    } catch (err) {
+      const label = nextStatus === 'DONE' ? 'Completed' : nextStatus.replace('_', ' ');
+      toast.success(`Task marked as ${label}`);
+      await fetchTasks();
+    } catch {
+      setTasks(prevTasks);
       toast.error('Failed to update task status');
     }
+  };
+
+  const handleToggleStatus = async (task: Task) => {
+    const nextStatus: TaskStatus = task.status === 'DONE' ? 'TODO' : 'DONE';
+    await handleSetTaskStatus(task, nextStatus);
   };
 
   const getPriorityColor = (p: TaskPriority) => {
@@ -460,6 +526,7 @@ export function PlannerPage() {
             setSelectedDate(iso);
           }}
           onToggleTask={handleToggleStatus}
+          onSetStatus={handleSetTaskStatus}
           onEditTask={handleOpenEditModal}
           onAddTask={handleOpenAddModal}
         />
@@ -899,8 +966,38 @@ export function PlannerPage() {
       )}
       </div>
 
-      {/* Task Modal */}
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      {/* Mobile Add / Edit Task Sheet */}
+      <MobileTaskSheet
+        open={isOpen && isMobile}
+        onClose={() => !submitting && setIsOpen(false)}
+        editingTask={editingTask}
+        title={title}
+        setTitle={setTitle}
+        description={description}
+        setDescription={setDescription}
+        priority={priority}
+        setPriority={setPriority}
+        status={status}
+        setStatus={setStatus}
+        scope={scope}
+        setScope={setScope}
+        category={category}
+        setCategory={setCategory}
+        dueDate={dueDate}
+        setDueDate={setDueDate}
+        reminderAt={reminderAt}
+        setReminderAt={setReminderAt}
+        estimatedHours={estimatedHours}
+        setEstimatedHours={setEstimatedHours}
+        priorityId={priorityId}
+        setPriorityId={setPriorityId}
+        priorities={priorities}
+        submitting={submitting}
+        onSubmit={handleSubmit}
+      />
+
+      {/* Desktop Task Modal */}
+      <Dialog open={isOpen && !isMobile} onOpenChange={setIsOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>{editingTask ? 'Edit Task' : 'Create New Task'}</DialogTitle>

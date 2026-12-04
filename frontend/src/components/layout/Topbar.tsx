@@ -6,22 +6,30 @@ import { useAuthStore } from '../../stores/authStore';
 import { usePwaStore } from '../../stores/pwaStore';
 import { installOrShowInstructions } from '../../lib/pwa';
 import { NotificationCenterDrawer } from '../notifications/NotificationCenterDrawer';
+import { MobileProfileSheet } from './MobileProfileSheet';
 import { Button } from '../ui/button';
 import { cn } from '../../lib/utils';
 
 const PAGE_TITLES: Record<string, { title: string; mobileTitle?: string; desc: string }> = {
   '/':          { title: 'Dashboard',      mobileTitle: 'Insights',           desc: 'Personalized performance analysis'     },
   '/planner':   { title: 'Daily Planner',  mobileTitle: 'Your Upcoming Task', desc: 'Data-driven recommendations for you'   },
+  '/priority':  { title: 'Priority Engine',mobileTitle: 'Priorities',         desc: 'Active goals & hour allocations'       },
   '/dsa':       { title: 'DSA Tracker',    mobileTitle: 'DSA Mastery',        desc: 'Solve problems, track revisions'       },
+  '/dsa-concepts': { title: 'DSA Concepts', mobileTitle: 'DSA Patterns',      desc: 'Templates & concept library'           },
   '/notes':     { title: 'Notes',          mobileTitle: 'Knowledge Vault',    desc: 'Capture & organize your notes'         },
   '/captures':  { title: 'Smart Captures', mobileTitle: 'Smart Captures',     desc: 'Camera & OCR intake history'           },
   '/resources': { title: 'Resource Vault', mobileTitle: 'Resource Vault',     desc: 'Bookmarks, PDFs & references'          },
   '/placement': { title: 'Placement Prep', mobileTitle: 'Placement Prep',     desc: 'CS fundamentals & interview prep'      },
+  '/college-placement': { title: 'Campus Drives', mobileTitle: 'Campus Drives', desc: 'College placement tracking'          },
+  '/contacts':  { title: 'Contacts',       mobileTitle: 'Network & Contacts', desc: 'Referrals, HRs & mentors'              },
   '/jobs':      { title: 'Job Tracker',    mobileTitle: 'Job Tracker',        desc: 'Track applications & follow-ups'       },
+  '/projects':  { title: 'Projects',       mobileTitle: 'Projects',           desc: 'Milestones & build progress'           },
+  '/hackathons':{ title: 'Hackathons',     mobileTitle: 'Hackathons',         desc: 'Events, teams & submissions'           },
   '/books':     { title: 'Book Library',   mobileTitle: 'Reading List',       desc: 'Read, annotate & track your books'     },
   '/github':    { title: 'GitHub Activity',mobileTitle: 'GitHub Activity',    desc: 'Commits, streaks & project log'        },
   '/analytics': { title: 'Analytics',      mobileTitle: 'Analytics',          desc: 'Insights into your productivity'       },
   '/graph':     { title: 'Knowledge Graph',mobileTitle: 'Knowledge Graph',    desc: 'Visualize connections in your notes'   },
+  '/logs':      { title: 'Audit Logs',     mobileTitle: 'Audit Logs',         desc: 'System security & activity log'        },
   '/settings':  { title: 'Settings',       mobileTitle: 'Settings',           desc: 'Profile, notifications & security'     },
 };
 
@@ -29,8 +37,9 @@ export function Topbar() {
   const { pathname }           = useLocation();
   const { openCommandPalette } = useUIStore();
   const { user }               = useAuthStore();
-  const { isStandalone, setMobileNavOpen } = usePwaStore();
+  const { isStandalone }       = usePwaStore();
   const [notifOpen, setNotifOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const page = PAGE_TITLES[pathname] ?? { title: 'DevOS', mobileTitle: 'DevOS', desc: '' };
 
@@ -78,9 +87,9 @@ export function Topbar() {
 
           <button
             type="button"
-            onClick={() => setMobileNavOpen(true)}
-            title={user?.profile?.name || user?.email || 'Workspace menu'}
-            aria-label="Open workspace navigation"
+            onClick={() => setProfileOpen(true)}
+            title={user?.profile?.name || user?.email || 'Profile & Settings'}
+            aria-label="Open profile and account menu"
             className="w-11 h-11 rounded-full bg-gradient-to-br from-amber-500/30 via-stone-700/60 to-stone-900 border border-white/[0.18] flex items-center justify-center shrink-0 active:scale-95 transition-transform"
           >
             <span className="text-xs font-bold text-[#F5F3EE] uppercase">
@@ -153,6 +162,10 @@ export function Topbar() {
         open={notifOpen}
         onClose={() => setNotifOpen(false)}
         onUnreadCountChange={setUnreadCount}
+      />
+      <MobileProfileSheet
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
       />
     </>
   );

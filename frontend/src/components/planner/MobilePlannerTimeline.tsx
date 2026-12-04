@@ -1,18 +1,23 @@
+import { useState } from 'react';
 import {
+  Bell,
   Briefcase,
   CalendarCheck,
   Check,
   Code2,
   FolderKanban,
   GraduationCap,
+  Play,
   Plus,
   Repeat,
   Sparkles,
   Target,
 } from 'lucide-react';
-import type { Task } from '../../types';
+import type { Task, TaskStatus } from '../../types';
 import { cn } from '../../lib/utils';
 import { usePwaStore } from '../../stores/pwaStore';
+
+type MobileFilter = 'ALL' | 'PENDING' | 'IN_PROGRESS' | 'DONE';
 
 interface MobilePlannerTimelineProps {
   tasks: Task[];
@@ -20,6 +25,7 @@ interface MobilePlannerTimelineProps {
   selectedDate: string;
   onSelectDate: (isoDate: string) => void;
   onToggleTask: (task: Task) => void;
+  onSetStatus: (task: Task, status: TaskStatus) => void;
   onEditTask: (task: Task) => void;
   onAddTask: () => void;
 }
@@ -33,7 +39,7 @@ function formatIso(d: Date): string {
 
 function getWeekDaysAround(centerIso: string) {
   const base = new Date(`${centerIso}T12:00:00`);
-  const dayOfWeek = base.getDay(); // 0=Sun..6=Sat
+  const dayOfWeek = base.getDay();
   const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
   const monday = new Date(base);
   monday.setDate(base.getDate() + mondayOffset);
@@ -103,22 +109,52 @@ export function MobilePlannerTimeline({
   selectedDate,
   onSelectDate,
   onToggleTask,
+  onSetStatus,
   onEditTask,
   onAddTask,
 }: MobilePlannerTimelineProps) {
   const { openAssistant } = usePwaStore();
-  const weekDays = getWeekDaysAround(selectedDate);
-  const pendingTasks = tasks.filter((t) => t.status !== 'DONE' && t.status !== 'CANCELLED');
-  const firstPriorityTask = pendingTasks[0];
+  const [filter, setFilter] = useState<MobileFilter>('ALL');
 
-  const recommendationCopy = firstPriorityTask
-    ? `Start with "${firstPriorityTask.title}" (${firstPriorityTask.estimatedTime || 45}m estimated). ${pendingTasks.length} pending item${pendingTasks.length === 1 ? '' : 's'} left today.`
-    : 'Your timeline for this day is clear. Add a focused task or ask DevOS AI to plan tomorrow.';
+  const weekDays = getWeekDaysAround(selectedDate);
+  const pendingCount = tasks.filter((t) => t.status === 'TODO' || t.status === 'IN_PROGRESS').length;
+  const inProgressCount = tasks.filter((t) => t.status === 'IN_PROGRESS').length;
+  const completedCount = tasks.filter((t) => t.status === 'DONE').length;
+
+  const visibleTasks = tasks.filter((t) => {
+    if (filter === 'PENDING') return t.status === 'TODO' || t.status === 'IN_PROGRESS';
+    if (filter === 'IN_PROGRESS') return t.status === 'IN_PROGRESS';
+    if (filter === 'DONE') return t.status === 'DONE';
+    return true;
+  });
+
+  const firstPending = tasks.find((t) => t.status !== 'DONE' && t.status !== 'CANCELLED');
+  const recommendationCopy = firstPending
+    ? `Next priority: "${firstPending.title}" (${firstPending.estimatedTime || 45}m estimated). Tap to ask DevOS AI for help.`
+    : 'Your timeline for this day is clear. Tap + Add Task to plan a focused block.';
+
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
 
   return (
     <div className="space-y-4 pb-20">
-      {/* 7-Day Horizontal Date Strip matching Reference Screen 3 */}
-      <div className="grid grid-cols-7 gap-1 pt-0.5">
+      {/* Top Action Strip: Date summary + Quick New Task CTA */}
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-stone-400">
+          {completedCount}/{tasks.length} completed
+        </p>
+        <button
+          type="button"
+          onClick={onAddTask}
+          className="min-h-[40px] px-3.5 rounded-full bg-[#E5A23C] text-[#0D0D0C] text-xs font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-transform"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>Add Task</span>
+        </button>
+      </div>
+
+      {/* 7-Day Horizontal Date Strip */}
+      <div className="grid grid-cols-7 gap-1">
         {weekDays.map((day) => {
           const isSelected = day.iso === selectedDate;
           return (
@@ -151,6 +187,33 @@ export function MobilePlannerTimeline({
         })}
       </div>
 
+      {/* Status Filter Pills */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        {(
+          [
+            { key: 'ALL', label: `All (${tasks.length})` },
+            { key: 'PENDING', label: `Active (${pendingCount})` },
+            { key: 'IN_PROGRESS', label: `In Progress (${inProgressCount})` },
+            { key: 'DONE', label: `Completed (${completedCount})` },
+          ] as { key: MobileFilter; label: string }[]
+        ).map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setFilter(tab.key)}
+            aria-pressed={filter === tab.key}
+            className={cn(
+              'min-h-[38px] px-3 rounded-full text-xs font-medium border whitespace-nowrap transition-all',
+              filter === tab.key
+                ? 'bg-amber-500/20 border-amber-400/50 text-[#E5A23C]'
+                : 'bg-white/[0.04] border-white/[0.08] text-stone-400'
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {/* AI Recommendation Card */}
       <button
         type="button"
@@ -171,38 +234,48 @@ export function MobilePlannerTimeline({
         <div className="mobile-frosted-card rounded-[20px] p-8 text-center text-xs text-stone-400">
           Loading your schedule...
         </div>
-      ) : tasks.length === 0 ? (
+      ) : visibleTasks.length === 0 ? (
         <div className="mobile-frosted-card rounded-[22px] p-7 text-center space-y-3">
-          <p className="font-editorial-serif italic text-2xl text-[#F5F3EE]">No tasks for this day</p>
-          <p className="text-xs text-stone-400">Tap the + button below to schedule a focused block.</p>
+          <p className="font-editorial-serif italic text-2xl text-[#F5F3EE]">
+            {tasks.length === 0 ? 'No tasks for this day' : 'No matching tasks'}
+          </p>
+          <p className="text-xs text-stone-400">
+            {tasks.length === 0
+              ? 'Tap Add Task to create a task with priority, reminder, and estimate.'
+              : 'Switch the status filter above or create a new task.'}
+          </p>
         </div>
       ) : (
         <div className="relative pl-1">
-          {/* Vertical Spine line connecting timeline nodes */}
           <div
             className="absolute left-[58px] top-6 bottom-6 w-px bg-white/[0.1]"
             aria-hidden="true"
           />
 
           <div className="space-y-4">
-            {tasks.map((task, idx) => {
+            {visibleTasks.map((task, idx) => {
               const isDone = task.status === 'DONE';
               const isInProgress = task.status === 'IN_PROGRESS';
+              const isOverdue =
+                !isDone &&
+                task.status !== 'CANCELLED' &&
+                Boolean(task.dueDate) &&
+                new Date(task.dueDate as string) < startOfToday;
               const slotTime = formatSlotTime(task, idx);
               const { Icon, ring, iconColor } = getCategoryMedallion(task.category);
-              const durationText = task.estimatedTime ? `(${task.estimatedTime} min)` : '';
+              const durationText = task.estimatedTime ? `(${task.estimatedTime}m)` : '';
 
               return (
-                <div key={task.id} className="relative flex items-center gap-3 min-h-[60px]">
+                <div key={task.id} className="relative flex items-start gap-3 min-h-[64px]">
                   {/* Left Time Label */}
-                  <span className="w-10 text-[11px] text-stone-400 tabular-nums shrink-0 text-right">
+                  <span className="w-10 pt-2.5 text-[11px] text-stone-400 tabular-nums shrink-0 text-right">
                     {slotTime}
                   </span>
 
                   {/* Circular Category Medallion */}
                   <div
                     className={cn(
-                      'relative z-10 w-10 h-10 rounded-full border flex items-center justify-center shrink-0 shadow-inner',
+                      'relative z-10 mt-0.5 w-10 h-10 rounded-full border flex items-center justify-center shrink-0 shadow-inner',
                       ring
                     )}
                     aria-hidden="true"
@@ -210,51 +283,86 @@ export function MobilePlannerTimeline({
                     <Icon className={cn('w-4 h-4', iconColor)} />
                   </div>
 
-                  {/* Center Task Details (tappable to edit) */}
-                  <button
-                    type="button"
-                    onClick={() => onEditTask(task)}
-                    className="flex-1 min-w-0 text-left py-1.5 pr-1 focus-visible:rounded-lg"
-                  >
-                    <div className="flex items-center gap-1.5 text-[11px] text-stone-400">
-                      <span className="tabular-nums">{slotTime}</span>
-                      {durationText && <span>{durationText}</span>}
-                      {task.isRecurring && <Repeat className="w-3 h-3 text-stone-400" />}
-                    </div>
-                    <p
-                      className={cn(
-                        'text-[14px] font-medium truncate mt-0.5',
-                        isDone ? 'text-stone-400 line-through' : 'text-[#F5F3EE]'
-                      )}
+                  {/* Center Task Details */}
+                  <div className="flex-1 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => onEditTask(task)}
+                      className="w-full text-left py-1 pr-1 focus-visible:rounded-lg"
                     >
-                      {task.title}
-                    </p>
-                    <div className="flex items-center gap-2 mt-0.5 text-[10px] text-stone-400">
-                      {task.category && <span>{task.category}</span>}
-                      {task.priority !== 'LOW' && (
-                        <span
-                          className={cn(
-                            task.priority === 'URGENT'
-                              ? 'text-rose-400'
-                              : task.priority === 'HIGH'
-                              ? 'text-[#E5A23C]'
-                              : 'text-stone-400'
-                          )}
-                        >
-                          · {task.priority.toLowerCase()}
-                        </span>
-                      )}
-                    </div>
-                  </button>
+                      <div className="flex items-center gap-1.5 text-[11px] text-stone-400 flex-wrap">
+                        <span className="tabular-nums">{slotTime}</span>
+                        {durationText && <span>{durationText}</span>}
+                        {task.reminderAt && <Bell className="w-3 h-3 text-[#E5A23C]" />}
+                        {task.isRecurring && <Repeat className="w-3 h-3 text-stone-400" />}
+                        {isDone && (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-semibold">
+                            Completed
+                          </span>
+                        )}
+                        {isInProgress && (
+                          <span className="px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300 border border-violet-400/30 text-[10px] font-semibold">
+                            In Progress
+                          </span>
+                        )}
+                        {isOverdue && (
+                          <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[10px] font-semibold">
+                            Overdue
+                          </span>
+                        )}
+                      </div>
+                      <p
+                        className={cn(
+                          'text-[14px] font-medium mt-0.5 leading-snug break-words',
+                          isDone ? 'text-stone-400 line-through' : 'text-[#F5F3EE]'
+                        )}
+                      >
+                        {task.title}
+                      </p>
+                      <div className="flex items-center gap-2 mt-0.5 text-[10px] text-stone-400">
+                        {task.category && <span>{task.category}</span>}
+                        {task.priority !== 'LOW' && (
+                          <span
+                            className={cn(
+                              task.priority === 'URGENT'
+                                ? 'text-rose-400'
+                                : task.priority === 'HIGH'
+                                ? 'text-[#E5A23C]'
+                                : 'text-stone-400'
+                            )}
+                          >
+                            · {task.priority.toLowerCase()}
+                          </span>
+                        )}
+                      </div>
+                    </button>
 
-                  {/* Right Accessible 44x44px Touch Checkbox matching Screen 3 */}
+                    {/* Explicit "Start / In Progress" toggle separate from completion */}
+                    {!isDone && task.status !== 'CANCELLED' && (
+                      <button
+                        type="button"
+                        onClick={() => onSetStatus(task, isInProgress ? 'TODO' : 'IN_PROGRESS')}
+                        className={cn(
+                          'mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-medium border transition-colors',
+                          isInProgress
+                            ? 'bg-violet-500/20 border-violet-400/40 text-violet-200'
+                            : 'bg-white/[0.04] border-white/[0.08] text-stone-400 hover:text-stone-200'
+                        )}
+                      >
+                        <Play className="w-2.5 h-2.5" />
+                        <span>{isInProgress ? 'Working on it' : 'Mark In Progress'}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Right Accessible 44x44px Completion Checkbox (toggles DONE / Completed vs TODO) */}
                   <button
                     type="button"
                     onClick={() => onToggleTask(task)}
                     aria-label={
                       isDone
-                        ? `Mark "${task.title}" to-do`
-                        : `Advance status for "${task.title}"`
+                        ? `Mark "${task.title}" incomplete`
+                        : `Mark "${task.title}" completed`
                     }
                     className="w-11 h-11 flex items-center justify-center shrink-0 rounded-xl active:scale-95 transition-transform"
                   >
@@ -263,8 +371,6 @@ export function MobilePlannerTimeline({
                         'w-6 h-6 rounded-[7px] border flex items-center justify-center transition-colors',
                         isDone
                           ? 'bg-[#6DB36A] border-[#7FD17C] text-[#0D0D0C]'
-                          : isInProgress
-                          ? 'bg-violet-500/75 border-violet-400 text-white'
                           : 'bg-white/[0.04] border-white/[0.16] text-transparent'
                       )}
                     >
@@ -278,7 +384,7 @@ export function MobilePlannerTimeline({
         </div>
       )}
 
-      {/* Floating Warm-Glow Circular "+" Button matching Screen 3 */}
+      {/* Floating Warm-Glow Circular "+" Button */}
       <button
         type="button"
         onClick={onAddTask}
