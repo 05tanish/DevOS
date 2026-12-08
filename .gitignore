@@ -8,6 +8,7 @@
 .env.*.local
 backend/.env
 frontend/.env
+/docs
 frontend/.env.local
 job-capture-extension/.env
 job-capture-extension/.env.local
