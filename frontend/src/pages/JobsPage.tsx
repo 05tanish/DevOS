@@ -12,10 +12,11 @@ import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter
 } from '../components/ui/dialog';
 import { cn } from '../lib/utils';
 import { JobReviewModal } from '../components/job-review-modal';
+import { usePdfBlobUrl } from '../hooks/usePdfBlobUrl';
 
 interface Resume {
   id: string; name: string; fileUrl: string; fileName: string;
@@ -45,6 +46,7 @@ export function JobsPage() {
   // PDF Preview Modal State
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
   const [previewPdfTitle, setPreviewPdfTitle] = useState<string>('');
+  const { resolvedUrl: resolvedPdfUrl, loading: loadingPdfPreview } = usePdfBlobUrl(previewPdfUrl);
 
   // Job Review Modal State
   const [reviewingJob, setReviewingJob] = useState<Job | null>(null);
@@ -1162,6 +1164,9 @@ export function JobsPage() {
         <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingJob ? `Edit Application — ${editingJob.company}` : 'Log Job Application'}</DialogTitle>
+            <DialogDescription className="sr-only">
+              Enter or edit job application details, status, and resume link.
+            </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4 pt-2">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1363,13 +1368,23 @@ export function JobsPage() {
               <FileText className="w-4 h-4 text-primary shrink-0" />
               <span className="truncate">{previewPdfTitle || 'Resume PDF Preview'}</span>
             </DialogTitle>
+            <DialogDescription className="sr-only">
+              Inline PDF document preview.
+            </DialogDescription>
           </DialogHeader>
           <div className="flex-1 w-full h-[65dvh] md:min-h-[600px] bg-secondary/20 rounded-lg overflow-hidden border border-border mt-2">
-            <iframe
-              src={previewPdfUrl || ''}
-              className="w-full h-full md:h-[72vh] border-0"
-              title="Resume PDF Preview"
-            />
+            {loadingPdfPreview || !resolvedPdfUrl ? (
+              <div className="flex items-center justify-center h-full gap-2 text-xs text-muted-foreground">
+                <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                <span>Loading PDF preview...</span>
+              </div>
+            ) : (
+              <iframe
+                src={resolvedPdfUrl}
+                className="w-full h-full md:h-[72vh] border-0"
+                title="Resume PDF Preview"
+              />
+            )}
           </div>
         </DialogContent>
       </Dialog>
@@ -1379,6 +1394,9 @@ export function JobsPage() {
         <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>How do you want to save this job?</DialogTitle>
+            <DialogDescription className="sr-only">
+              Choose whether to save this job to your wishlist or log it as applied.
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-4">
             <button

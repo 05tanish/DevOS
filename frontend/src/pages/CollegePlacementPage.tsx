@@ -11,9 +11,10 @@ import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter
 } from '../components/ui/dialog';
 import { cn } from '../lib/utils';
+import { usePdfBlobUrl } from '../hooks/usePdfBlobUrl';
 
 export function CollegePlacementPage() {
   const [placements, setPlacements] = useState<CollegePlacement[]>([]);
@@ -28,6 +29,7 @@ export function CollegePlacementPage() {
 
   // PDF Preview
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
+  const { resolvedUrl: resolvedPdfUrl, loading: loadingPdfPreview } = usePdfBlobUrl(previewPdfUrl);
 
   // Form fields
   const [company, setCompany] = useState('');
@@ -387,6 +389,9 @@ export function CollegePlacementPage() {
             <DialogTitle>
               {editingPlacement ? 'Edit Placement' : 'Add Placement Application'}
             </DialogTitle>
+            <DialogDescription className="sr-only">
+              Enter or edit campus placement application details and resume.
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -487,15 +492,23 @@ export function CollegePlacementPage() {
         <DialogContent className="max-w-4xl h-[85dvh] md:h-[80vh] flex flex-col">
           <DialogHeader>
             <DialogTitle>Resume Preview</DialogTitle>
+            <DialogDescription className="sr-only">
+              Inline placement resume PDF preview.
+            </DialogDescription>
           </DialogHeader>
           <div className="flex-1 h-full">
-            {previewPdfUrl && (
+            {previewPdfUrl && (loadingPdfPreview || !resolvedPdfUrl ? (
+              <div className="flex items-center justify-center h-full gap-2 text-xs text-muted-foreground">
+                <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                <span>Loading PDF preview...</span>
+              </div>
+            ) : (
               <iframe
-                src={previewPdfUrl}
+                src={resolvedPdfUrl}
                 className="w-full h-full border-0 rounded"
                 title="Resume Preview"
               />
-            )}
+            ))}
           </div>
         </DialogContent>
       </Dialog>

@@ -399,6 +399,9 @@ export default function HackathonsPage() {
                     </Button>
                   </div>
                 </div>
+                <DialogDescription className="sr-only">
+                  Hackathon details, deadline, idea, and notes.
+                </DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
                 <div className="flex flex-wrap gap-2">

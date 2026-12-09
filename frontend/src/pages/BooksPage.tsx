@@ -12,9 +12,10 @@ import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter
 } from '../components/ui/dialog';
 import { cn } from '../lib/utils';
+import { usePdfBlobUrl } from '../hooks/usePdfBlobUrl';
 
 export function BooksPage() {
   const [books, setBooks] = useState<Book[]>([]);
@@ -39,6 +40,12 @@ export function BooksPage() {
   const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>('md');
   const [readerError, setReaderError] = useState<string | null>(null);
   const [readerLoading, setReaderLoading] = useState(false);
+
+  const activePdfUrl =
+    isReaderOpen && activeBook?.fileUrl?.toLowerCase().endsWith('.pdf')
+      ? activeBook.fileUrl
+      : null;
+  const { resolvedUrl: resolvedBookPdfUrl, loading: loadingBookPdf } = usePdfBlobUrl(activePdfUrl);
 
   // Form Fields
   const [title, setTitle] = useState('');
@@ -461,6 +468,9 @@ export function BooksPage() {
         <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingBook ? 'Edit Book Details' : 'Log Reference Book'}</DialogTitle>
+            <DialogDescription className="sr-only">
+              Enter or edit reference book details and file upload.
+            </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4 pt-2">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -663,11 +673,18 @@ export function BooksPage() {
                   <a href={activeBook.fileUrl} download className="mt-2 text-xs text-primary hover:underline">Download file instead</a>
                 </div>
               ) : activeBook.fileUrl?.toLowerCase().endsWith('.pdf') ? (
-                <iframe
-                  src={activeBook.fileUrl || ''}
-                  className="w-full h-full max-w-5xl bg-white rounded-xl shadow-2xl border border-border/80"
-                  title={activeBook.title}
-                />
+                loadingBookPdf || !resolvedBookPdfUrl ? (
+                  <div className="flex flex-col items-center justify-center h-full gap-2">
+                    <Loader2 className="w-8 h-8 text-primary animate-spin" />
+                    <p className="text-xs text-muted-foreground">Loading PDF...</p>
+                  </div>
+                ) : (
+                  <iframe
+                    src={resolvedBookPdfUrl}
+                    className="w-full h-full max-w-5xl bg-white rounded-xl shadow-2xl border border-border/80"
+                    title={activeBook.title}
+                  />
+                )
               ) : activeBook.fileUrl?.toLowerCase().endsWith('.txt') ? (
                 <div className="w-full max-w-3xl flex flex-col h-full justify-between bg-card border border-border rounded-xl shadow-xl overflow-hidden">
                   {/* Font controls bar */}

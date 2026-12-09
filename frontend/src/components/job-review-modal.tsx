@@ -4,7 +4,7 @@ import { api } from '../lib/api';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { toast } from 'sonner';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import type { Job } from '../types';
 
 interface JobReviewModalProps {
@@ -71,6 +71,9 @@ export function JobReviewModal({ job, open, onClose, onSaved }: JobReviewModalPr
             <AlertTriangle className="w-5 h-5 text-amber-400" />
             Review Captured Job
           </DialogTitle>
+          <DialogDescription className="sr-only">
+            Review and edit fields extracted from the captured job screenshot.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col md:flex-row gap-0 h-[70vh]">

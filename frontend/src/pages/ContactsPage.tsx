@@ -9,7 +9,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter
 } from '../components/ui/dialog';
 
 interface Contact {
@@ -365,6 +365,9 @@ export function ContactsPage() {
             <DialogTitle>
               {editingContact ? 'Edit Contact' : 'Add Contact'}
             </DialogTitle>
+            <DialogDescription className="sr-only">
+              Enter or update contact details and links.
+            </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-4">

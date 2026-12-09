@@ -10,7 +10,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { toast } from 'sonner';
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter
 } from '../components/ui/dialog';
 import { cn } from '../lib/utils';
 
@@ -363,6 +363,9 @@ export function ResourcesPage() {
         <DialogContent className="max-w-sm max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Create Resource Folder</DialogTitle>
+            <DialogDescription className="sr-only">
+              Enter a name for the new resource folder.
+            </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleFolderSubmit} className="space-y-4 pt-2">
             <div className="space-y-1">
@@ -384,6 +387,9 @@ export function ResourcesPage() {
         <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingResource ? 'Edit Resource bookmark' : 'Add Resource bookmark'}</DialogTitle>
+            <DialogDescription className="sr-only">
+              Enter or update resource bookmark title, URL, type, and folder.
+            </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleResourceSubmit} className="space-y-4 pt-2">
             <div className="space-y-1">

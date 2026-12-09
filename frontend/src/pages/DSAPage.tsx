@@ -14,7 +14,7 @@ import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter
 } from '../components/ui/dialog';
 
 // Special filter modes for DSA
@@ -839,6 +839,9 @@ export function DSAPage() {
         <DialogContent className="max-w-xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingProblem ? 'Edit DSA Problem' : 'Add New DSA Problem'}</DialogTitle>
+            <DialogDescription className="sr-only">
+              Enter or edit DSA problem details, platform, topic, and revision notes.
+            </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4 pt-2">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

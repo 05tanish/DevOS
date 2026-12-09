@@ -685,6 +685,9 @@ export default function PriorityPage() {
         <DialogContent className="bg-card border border-border max-w-lg max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingPriority ? 'Edit Priority' : 'Create New Priority'}</DialogTitle>
+            <DialogDescription className="sr-only">
+              Configure priority title, target hours, daily allocation, and deadline.
+            </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-4 py-2">
