@@ -37,17 +37,21 @@ export function getAllowedFrontendOrigins(): string[] {
   return Array.from(origins);
 }
 
+function isDevNetworkOrigin(origin: string): boolean {
+  if (env.NODE_ENV === 'production') return false;
+  return /^http:\/\/(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$/.test(
+    origin
+  );
+}
+
 export function isAllowedCorsOrigin(origin: string | undefined): boolean {
   if (!origin) return true; // non-browser / server-to-server / same-origin
 
   const allowed = getAllowedFrontendOrigins();
   if (allowed.includes(origin)) return true;
 
-  // In non-production, allow any localhost port for Vite dev fallback
-  if (
-    env.NODE_ENV !== 'production' &&
-    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
-  ) {
+  // In non-production, allow localhost and private LAN IPv4 origins for local mobile testing
+  if (isDevNetworkOrigin(origin)) {
     return true;
   }
 
@@ -104,13 +108,10 @@ export const csrfOriginGuard = (req: Request, res: Response, next: NextFunction)
   }
 
   const allowedFrontend = getAllowedFrontendOrigins();
-  const isDevLocalhost =
-    env.NODE_ENV !== 'production' &&
-    requestOrigin !== null &&
-    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(requestOrigin);
+  const isDevLocal = requestOrigin !== null && isDevNetworkOrigin(requestOrigin);
 
   // Reject chrome-extension:// or unknown origins attempting to ride ambient cookies
-  if (!requestOrigin || (!allowedFrontend.includes(requestOrigin) && !isDevLocalhost)) {
+  if (!requestOrigin || (!allowedFrontend.includes(requestOrigin) && !isDevLocal)) {
     if (req.user?.userId) {
       void recordAuditEvent({
         userId: req.user.userId,
