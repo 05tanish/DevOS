@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Plus, Search, ExternalLink, Calendar, DollarSign, MapPin,
   Trash2, Edit2, Loader2, FileText, Upload, Star, X, Eye, Download, RefreshCw,
-  Camera, AlertTriangle, Briefcase, Link2, CheckCircle2
+  Camera, AlertTriangle, Briefcase, CheckCircle2, Mail, Link2
 } from 'lucide-react';
 import { api } from '../lib/api';
 import type { Job, JobStatus } from '../types';
@@ -12,11 +13,12 @@ import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
 import {
-  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle
 } from '../components/ui/dialog';
 import { cn } from '../lib/utils';
 import { JobReviewModal } from '../components/job-review-modal';
 import { usePdfBlobUrl } from '../hooks/usePdfBlobUrl';
+import { JobFormDialog, type JobFormSubmitPayload } from '../components/jobs/JobFormDialog';
 
 interface Resume {
   id: string; name: string; fileUrl: string; fileName: string;
@@ -226,25 +228,16 @@ export function JobsPage() {
     document.body.removeChild(link);
   };
 
-  // Search
+  // Search & Highlight
+  const [searchParams] = useSearchParams();
+  const highlightJobId = searchParams.get('highlightJobId');
   const [search, setSearch] = useState('');
 
   // Modals
   const [isOpen, setIsOpen] = useState(false);
   const [editingJob, setEditingJob] = useState<Job | null>(null);
+  const [initialStatusForCreate, setInitialStatusForCreate] = useState<JobStatus>('APPLIED');
   const [showStatusPrompt, setShowStatusPrompt] = useState(false);
-
-  // Form Fields
-  const [company, setCompany] = useState('');
-  const [role, setRole] = useState('');
-  const [jobUrl, setJobUrl] = useState('');
-  const [status, setStatus] = useState<JobStatus>('APPLIED');
-  const [appliedDate, setAppliedDate] = useState('');
-  const [location, setLocation] = useState('');
-  const [salary, setSalary] = useState('');
-  const [notes, setNotes] = useState('');
-  const [contactId, setContactId] = useState<string>('');
-  const [resumeId, setResumeId] = useState<string>('');
 
   // Contacts list for linking
   const [contacts, setContacts] = useState<Array<{ id: string; name: string; company?: string; role?: string }>>([]);
@@ -272,19 +265,17 @@ export function JobsPage() {
     fetchJobs().finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    if (!highlightJobId || loading || jobs.length === 0) return;
+    const el = document.getElementById(`job-card-${highlightJobId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+    }
+  }, [highlightJobId, loading, jobs]);
+
   const handleOpenAddModal = (initialStatus: JobStatus = 'APPLIED') => {
     setEditingJob(null);
-    setCompany('');
-    setRole('');
-    setJobUrl('');
-    setStatus(initialStatus);
-    setAppliedDate(new Date().toISOString().split('T')[0]);
-    setLocation('');
-    setSalary('');
-    setNotes('');
-    setContactId('');
-    const defaultResume = resumes.find(r => r.isDefault);
-    setResumeId(defaultResume ? defaultResume.id : '');
+    setInitialStatusForCreate(initialStatus);
     setShowStatusPrompt(false);
     setIsOpen(true);
   };
@@ -300,37 +291,10 @@ export function JobsPage() {
 
   const handleOpenEditModal = (j: Job) => {
     setEditingJob(j);
-    setCompany(j.company);
-    setRole(j.role);
-    setJobUrl(j.jobUrl || '');
-    setStatus(j.status);
-    setAppliedDate(new Date(j.appliedDate).toISOString().split('T')[0]);
-    setLocation(j.location || '');
-    setSalary(j.salary || '');
-    setNotes(j.notes || '');
-    setContactId((j as any).contactId || '');
-    setResumeId(j.resumeId || '');
     setIsOpen(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!company.trim()) return toast.error('Company name is required');
-    if (!role.trim()) return toast.error('Role name is required');
-
-    const payload = {
-      company,
-      role,
-      jobUrl: jobUrl || undefined,
-      status,
-      appliedDate: new Date(appliedDate).toISOString(),
-      location: location || undefined,
-      salary: salary || undefined,
-      notes: notes || undefined,
-      contactId: contactId || undefined,
-      resumeId: resumeId || null,
-    };
-
+  const handleSaveJobPayload = async (payload: JobFormSubmitPayload) => {
     try {
       if (editingJob) {
         await api.patch(`/jobs/${editingJob.id}`, payload);
@@ -480,6 +444,12 @@ export function JobsPage() {
           <p className="text-sm text-muted-foreground mt-0.5">Track applications and attach company-specific custom resumes securely</p>
         </div>
         <div className="flex flex-wrap sm:flex-nowrap gap-2">
+          <Button variant="outline" asChild className="flex-1 sm:flex-initial sm:w-auto">
+            <Link to="/email-enquiries">
+              <Mail className="w-4 h-4 mr-2" />
+              Email Enquiries
+            </Link>
+          </Button>
           <Button
             variant={resumeTab ? 'default' : 'outline'}
             onClick={() => setResumeTab(v => !v)}
@@ -952,8 +922,12 @@ export function JobsPage() {
                 <div className="flex-1 space-y-3 overflow-y-auto max-h-[65vh] pr-1 min-h-[200px] scrollbar-thin">
                   {colJobs.map(job => (
                     <div
+                      id={`job-card-${job.id}`}
                       key={job.id}
-                      className="bg-card border border-border rounded-lg p-3.5 flex flex-col gap-2.5 hover:border-muted-foreground/30 transition-all group relative"
+                      className={cn(
+                        "bg-card border rounded-lg p-3.5 flex flex-col gap-2.5 hover:border-muted-foreground/30 transition-all group relative",
+                        highlightJobId === job.id ? "border-primary ring-2 ring-primary/40" : "border-border"
+                      )}
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
@@ -969,6 +943,20 @@ export function JobsPage() {
                         </div>
                         <p className="text-[11px] text-muted-foreground mt-0.5 leading-normal">{job.role}</p>
                       </div>
+
+                      {/* Linked Email Enquiry Badge */}
+                      {job.sourceEnquiry && (
+                        <div>
+                          <Link
+                            to={`/email-enquiries?enquiryId=${job.sourceEnquiry.id}`}
+                            className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-300 border border-violet-500/25 hover:bg-violet-500/20 transition-colors"
+                            title="View original Email Enquiry"
+                          >
+                            <Mail className="w-2.5 h-2.5" />
+                            <span>From Email Enquiry</span>
+                          </Link>
+                        </div>
+                      )}
 
                       {/* Extraction Status Badge */}
                       {job.extractionStatus && job.extractionStatus !== 'MANUAL' && (
@@ -1160,205 +1148,20 @@ export function JobsPage() {
       )}
 
       {/* Log / Edit Job Application Modal */}
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingJob ? `Edit Application — ${editingJob.company}` : 'Log Job Application'}</DialogTitle>
-            <DialogDescription className="sr-only">
-              Enter or edit job application details, status, and resume link.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4 pt-2">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-muted-foreground">
-                  Company Name <span className="text-red-500 font-bold ml-0.5">*</span>
-                </label>
-                <Input value={company} onChange={e => setCompany(e.target.value)} placeholder="e.g. Google" required />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-muted-foreground">
-                  Role / Position <span className="text-red-500 font-bold ml-0.5">*</span>
-                </label>
-                <Input value={role} onChange={e => setRole(e.target.value)} placeholder="e.g. Backend Engineer" required />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-muted-foreground">Status</label>
-                <select
-                  value={status}
-                  onChange={e => setStatus(e.target.value as JobStatus)}
-                  className="w-full h-10 px-3 bg-secondary border border-border rounded-md text-sm text-foreground focus:outline-none"
-                >
-                  {JOB_STATUSES.map(st => (
-                    <option key={st} value={st}>{st.replace('_', ' ')}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-muted-foreground">Applied Date</label>
-                <Input type="date" value={appliedDate} onChange={e => setAppliedDate(e.target.value)} />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-muted-foreground">Location (Optional)</label>
-                <Input value={location} onChange={e => setLocation(e.target.value)} placeholder="e.g. Mountain View, CA" />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-muted-foreground">Salary / Package (Optional)</label>
-                <Input value={salary} onChange={e => setSalary(e.target.value)} placeholder="e.g. $140,000 / year" />
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Link Contact (Optional)</label>
-              <select
-                value={contactId}
-                onChange={e => setContactId(e.target.value)}
-                className="w-full h-10 px-3 bg-secondary border border-border rounded-md text-sm text-foreground focus:outline-none"
-              >
-                <option value="">No contact linked</option>
-                {contacts.map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} {c.company ? `(${c.company})` : ''} {c.role ? `- ${c.role}` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Application URL (Optional)</label>
-              <Input type="url" value={jobUrl} onChange={e => setJobUrl(e.target.value)} placeholder="https://careers.google.com/..." />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Notes / Status Logs</label>
-              <textarea
-                value={notes}
-                onChange={e => setNotes(e.target.value)}
-                placeholder="e.g. Applied via referral, completed recruiter screen..."
-                rows={3}
-                className="w-full p-3 bg-secondary border border-border rounded-md text-sm text-foreground focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Select from General Resume Vault (Optional)</label>
-              <select
-                value={resumeId}
-                onChange={e => setResumeId(e.target.value)}
-                className="w-full h-10 px-3 bg-secondary border border-border rounded-md text-sm text-foreground focus:outline-none"
-              >
-                <option value="">No general resume selected</option>
-                {resumes.map(r => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} {r.isDefault ? '(Default)' : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* ─── PER-JOB RESUME ATTACHMENT IN MODAL ─── */}
-            {editingJob && (
-              <div className="space-y-2 border-t border-border/50 pt-3">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <FileText className="w-4 h-4 text-primary" />
-                    <span>Job Resume Attachment</span>
-                  </label>
-                  <span className="text-[10px] text-muted-foreground">PDF only, max 5MB</span>
-                </div>
-
-                {editingJob.resumePath ? (
-                  <div className="bg-secondary/40 border border-primary/30 rounded-lg p-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-lg">📄</span>
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-foreground truncate">{editingJob.resumeFileName || 'google_backend_resume.pdf'}</p>
-                          <p className="text-[10px] text-muted-foreground">
-                            {editingJob.resumeSize ? (editingJob.resumeSize / 1024 / 1024).toFixed(2) + ' MB · ' : ''}
-                            {editingJob.resumeUploadedAt ? 'Uploaded ' + new Date(editingJob.resumeUploadedAt).toLocaleDateString() : ''}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 pt-1">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => openPdfPreview(editingJob.resumePath || '', `${editingJob.company} Resume`)}
-                        className="flex-1 text-xs h-8 border-primary/30 hover:bg-primary/10 text-primary"
-                      >
-                        <Eye className="w-3.5 h-3.5 mr-1" /> Preview
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleJobResumeDownload(editingJob)}
-                        className="flex-1 text-xs h-8"
-                      >
-                        <Download className="w-3.5 h-3.5 mr-1" /> Download
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => triggerReplaceJobResume(editingJob.id)}
-                        className="flex-1 text-xs h-8 text-amber-400 border-amber-400/30 hover:bg-amber-400/10"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5 mr-1" /> Replace
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleJobResumeDelete(editingJob.id)}
-                        className="text-xs h-8 text-destructive border-destructive/30 hover:bg-destructive/10"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="border border-dashed border-border rounded-lg p-4 text-center space-y-2">
-                    <p className="text-xs text-muted-foreground">No specific resume attached to this job application yet.</p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => triggerReplaceJobResume(editingJob.id)}
-                      disabled={uploadingJobResumeId === editingJob.id}
-                      className="text-xs border-primary/30 text-primary hover:bg-primary/10"
-                    >
-                      {uploadingJobResumeId === editingJob.id ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />
-                      ) : (
-                        <Upload className="w-3.5 h-3.5 mr-1" />
-                      )}
-                      Upload PDF Resume
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <DialogFooter className="pt-2">
-              <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Cancel</Button>
-              <Button type="submit" className="bg-primary text-primary-foreground">
-                {editingJob ? 'Save Changes' : 'Log Application'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <JobFormDialog
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        editingJob={editingJob}
+        initialValues={editingJob ? null : { status: initialStatusForCreate }}
+        contacts={contacts}
+        resumes={resumes}
+        onSubmitPayload={handleSaveJobPayload}
+        uploadingJobResumeId={uploadingJobResumeId}
+        onPreviewPdf={openPdfPreview}
+        onDownloadResume={handleJobResumeDownload}
+        onReplaceResume={triggerReplaceJobResume}
+        onDeleteResume={handleJobResumeDelete}
+      />
 
       {/* ─── ONLINE PDF PREVIEW MODAL ─── */}
       <Dialog open={!!previewPdfUrl} onOpenChange={() => setPreviewPdfUrl(null)}>

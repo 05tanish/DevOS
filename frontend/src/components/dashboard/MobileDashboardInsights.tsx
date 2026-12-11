@@ -12,6 +12,7 @@ import {
   Download,
   Flame,
   FolderKanban,
+  Mail,
   Plus,
   Smartphone,
   Sparkles,
@@ -47,6 +48,12 @@ export interface MobileDashStats {
   };
   learning: { minutesToday: number };
   jobs: Record<string, number>;
+  totalJobApplications?: number;
+  emailEnquiries?: {
+    total: number;
+    repliesReceived: number;
+    followUpsRequired: number;
+  };
   notes: { pinned: number; total: number };
   reminders?: { active: number };
 }
@@ -228,10 +235,15 @@ export function MobileDashboardInsights({ stats, onRefreshStats }: MobileDashboa
     })
     .slice(0, 4);
 
-  const totalJobs = Object.values(stats.jobs || {}).reduce((sum, n) => sum + (Number(n) || 0), 0);
+  const totalJobs =
+    stats.totalJobApplications ??
+    Object.values(stats.jobs || {}).reduce((sum, n) => sum + (Number(n) || 0), 0);
   const activeJobCount =
     (stats.jobs?.APPLIED || 0) + (stats.jobs?.OA || 0) + (stats.jobs?.INTERVIEW || 0);
   const interviewCount = stats.jobs?.INTERVIEW || 0;
+  const totalEnquiries = stats.emailEnquiries?.total || 0;
+  const repliesReceived = stats.emailEnquiries?.repliesReceived || 0;
+  const followUpsRequired = stats.emailEnquiries?.followUpsRequired || 0;
 
   const recommendationText = stats.priority?.active
     ? `Focus on "${stats.priority.active.title}" (${Math.round(stats.priority.active.progress)}% complete) with ${stats.tasks.pending} pending task${stats.tasks.pending === 1 ? '' : 's'}.`
@@ -429,7 +441,7 @@ export function MobileDashboardInsights({ stats, onRefreshStats }: MobileDashboa
           className="mobile-frosted-card rounded-[22px] p-4 space-y-2 active:scale-[0.99] transition-transform"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[12px] font-medium text-stone-300">Job Tracker</span>
+            <span className="text-[12px] font-medium text-stone-300">Job Applications</span>
             <Briefcase className="w-4 h-4 text-[#E5A23C]" />
           </div>
           <p className="text-2xl font-bold text-[#F5F3EE] tabular-nums">{totalJobs}</p>
@@ -440,6 +452,36 @@ export function MobileDashboardInsights({ stats, onRefreshStats }: MobileDashboa
           </p>
         </Link>
       </div>
+
+      {/* Separate Email Enquiries Summary Card */}
+      <Link
+        to="/email-enquiries"
+        className="block mobile-frosted-card rounded-[22px] p-4 space-y-3 active:scale-[0.99] transition-transform"
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Mail className="w-4 h-4 text-sky-300" />
+            <span className="text-xs font-semibold text-[#F5F3EE] uppercase tracking-wider">
+              Email Enquiries
+            </span>
+          </div>
+          <ChevronRight className="w-4 h-4 text-stone-400" />
+        </div>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] py-2 px-1">
+            <p className="text-lg font-bold text-[#F5F3EE] tabular-nums">{totalEnquiries}</p>
+            <p className="text-[10px] text-stone-400">Total Enquiries</p>
+          </div>
+          <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] py-2 px-1">
+            <p className="text-lg font-bold text-emerald-400 tabular-nums">{repliesReceived}</p>
+            <p className="text-[10px] text-stone-400">Replies</p>
+          </div>
+          <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] py-2 px-1">
+            <p className="text-lg font-bold text-amber-400 tabular-nums">{followUpsRequired}</p>
+            <p className="text-[10px] text-stone-400">Follow-ups</p>
+          </div>
+        </div>
+      </Link>
 
       {/* Row 5: Important Projects & Active Priority Goal */}
       {(stats.priority?.active || projects.length > 0) && (

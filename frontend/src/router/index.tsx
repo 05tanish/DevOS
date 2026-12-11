@@ -14,6 +14,7 @@ const DSAPage         = lazy(() => import('../pages/DSAPage').then(m => ({ defau
 const NotesPage       = lazy(() => import('../pages/NotesPage').then(m => ({ default: m.NotesPage })));
 const PlannerPage     = lazy(() => import('../pages/PlannerPage').then(m => ({ default: m.PlannerPage })));
 const JobsPage        = lazy(() => import('../pages/JobsPage').then(m => ({ default: m.JobsPage })));
+const EmailEnquiriesPage = lazy(() => import('../pages/EmailEnquiriesPage').then(m => ({ default: m.EmailEnquiriesPage })));
 
 const ResourcesPage   = lazy(() => import('../pages/ResourcesPage').then(m => ({ default: m.ResourcesPage })));
 const BooksPage       = lazy(() => import('../pages/BooksPage').then(m => ({ default: m.BooksPage })));
@@ -134,6 +135,9 @@ export function AppRouter() {
         } />
         <Route path="/jobs" element={
           <Suspense fallback={<PageLoader />}><JobsPage /></Suspense>
+        } />
+        <Route path="/email-enquiries" element={
+          <Suspense fallback={<PageLoader />}><EmailEnquiriesPage /></Suspense>
         } />
 
         <Route path="/resources" element={

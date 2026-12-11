@@ -1,7 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, CalendarCheck, Code2, FileText,
-  BookMarked, Briefcase, Library,
+  BookMarked, Briefcase, Library, Mail,
   Settings, ChevronLeft, ChevronRight, LogOut, User,
   FolderKanban, Trophy, ListOrdered, Lightbulb, ScrollText, UserPlus, GraduationCap
 } from 'lucide-react';
@@ -22,6 +22,7 @@ const NAV = [
 
   { label: 'Resources',       path: '/resources',  Icon: BookMarked },
   { label: 'Job Tracker',     path: '/jobs',       Icon: Briefcase },
+  { label: 'Email Enquiries', path: '/email-enquiries', Icon: Mail },
   { label: 'College Placement', path: '/college-placement', Icon: GraduationCap },
   { label: 'Contacts',        path: '/contacts',   Icon: UserPlus },
   { label: 'Books',           path: '/books',      Icon: Library },

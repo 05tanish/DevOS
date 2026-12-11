@@ -58,6 +58,13 @@
       "description": "Check due DSA revisions and practice",
       "url": "/dsa",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Email Enquiries",
+      "short_name": "Enquiries",
+      "description": "Track company email enquiries and follow-ups",
+      "url": "/email-enquiries",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

@@ -1,4 +1,5 @@
 import prisma from '../../config/database';
+import * as redis from '../../services/redis.service';
 import { AppError } from '../../middleware/error.middleware';
 import { uploadFile, deleteFile, resolveFileUrl } from '../../services/storage.service';
 import { detectFileSignature } from '../../services/private-storage.service';
@@ -57,7 +58,9 @@ async function assertJobRelationsOwned(userId: string, payload: Record<string, a
 export const create = async (userId: string, data: any) => {
   const clean = sanitizeJobPayload(data || {});
   await assertJobRelationsOwned(userId, clean);
-  return prisma.job.create({ data: { ...(clean as any), userId } });
+  const created = await prisma.job.create({ data: { ...(clean as any), userId } });
+  await redis.del(`cache:dashboard:stats:${userId}`).catch(() => {});
+  return created;
 };
 
 export const list = async (userId: string, q: any) => {
@@ -82,6 +85,15 @@ export const list = async (userId: string, q: any) => {
           },
         },
         resume: true,
+        sourceEnquiry: {
+          select: {
+            id: true,
+            companyName: true,
+            hrEmail: true,
+            dateSent: true,
+            status: true,
+          },
+        },
       },
     }),
     prisma.job.count({ where }),
@@ -118,6 +130,15 @@ export const getOne = async (userId: string, id: string) => {
         },
       },
       resume: true,
+      sourceEnquiry: {
+        select: {
+          id: true,
+          companyName: true,
+          hrEmail: true,
+          dateSent: true,
+          status: true,
+        },
+      },
     },
   });
   if (!job) throw new AppError('Job application not found.', 404);
@@ -136,7 +157,9 @@ export const update = async (userId: string, id: string, data: any) => {
   if (!job) throw new AppError('Job not found.', 404);
   const clean = sanitizeJobPayload(data || {});
   await assertJobRelationsOwned(userId, clean);
-  return prisma.job.update({ where: { id }, data: clean });
+  const updated = await prisma.job.update({ where: { id }, data: clean });
+  await redis.del(`cache:dashboard:stats:${userId}`).catch(() => {});
+  return updated;
 };
 
 export const remove = async (userId: string, id: string) => {
@@ -153,6 +176,7 @@ export const remove = async (userId: string, id: string) => {
   }
 
   await prisma.job.delete({ where: { id } });
+  await redis.del(`cache:dashboard:stats:${userId}`).catch(() => {});
 };
 
 export const uploadJobResume = async (userId: string, jobId: string, file: Express.Multer.File) => {

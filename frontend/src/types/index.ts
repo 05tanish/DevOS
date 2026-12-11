@@ -162,6 +162,7 @@ export interface Job {
   resumeSize?: number;
   resumeUploadedAt?: string;
   resumeId?: string;
+  contactId?: string;
   resume?: { id: string; name: string; fileUrl: string; fileName: string; fileSize?: number; mimeType?: string; isDefault: boolean };
   // Job Capture Extension fields
   description?: string;
@@ -180,6 +181,45 @@ export interface Job {
   extractionError?: string;
   extractionConfidence?: number;
   capturedAt?: string;
+  sourceEnquiry?: {
+    id: string;
+    companyName: string;
+    hrEmail: string;
+    dateSent: string;
+    status: EmailEnquiryStatus;
+  } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type EmailEnquiryStatus =
+  | 'SENT'
+  | 'REPLIED'
+  | 'FOLLOW_UP_REQUIRED'
+  | 'NO_RESPONSE'
+  | 'REJECTED'
+  | 'CONVERTED_TO_APPLICATION';
+
+export interface EmailEnquiry {
+  id: string;
+  userId: string;
+  companyName: string;
+  companyWebsite?: string | null;
+  hrEmail: string;
+  dateSent: string;
+  resumeAttached: boolean;
+  resumeVersion?: string | null;
+  status: EmailEnquiryStatus;
+  followUpDate?: string | null;
+  notes?: string | null;
+  convertedJobId?: string | null;
+  convertedJob?: {
+    id: string;
+    company: string;
+    role: string;
+    status: JobStatus;
+    appliedDate: string;
+  } | null;
   createdAt: string;
   updatedAt: string;
 }

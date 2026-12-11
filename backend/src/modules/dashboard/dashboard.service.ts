@@ -17,6 +17,7 @@ const DEFAULT_WIDGETS = [
   { id: 'reminders', type: 'REMINDERS', visible: true, config: {} },
   { id: 'placement', type: 'PLACEMENT_PROGRESS', visible: true, config: {} },
   { id: 'jobs', type: 'JOB_APPLICATIONS', visible: true, config: {} },
+  { id: 'emailEnquiries', type: 'EMAIL_ENQUIRIES', visible: true, config: {} },
   { id: 'notes', type: 'NOTES_SUMMARY', visible: true, config: {} },
 ];
 
@@ -32,7 +33,8 @@ const DEFAULT_LAYOUT = [
   { i: 'reminders', x: 0, y: 22, w: 4, h: 4 },
   { i: 'placement', x: 4, y: 22, w: 4, h: 4 },
   { i: 'jobs', x: 8, y: 22, w: 4, h: 4 },
-  { i: 'notes', x: 0, y: 26, w: 12, h: 4 },
+  { i: 'notes', x: 0, y: 26, w: 8, h: 4 },
+  { i: 'emailEnquiries', x: 8, y: 26, w: 4, h: 4 },
 ];
 
 export const getLayout = async (userId: string) => {
@@ -64,9 +66,17 @@ export const getLayout = async (userId: string) => {
       widgetsList.push({ id: 'gfg', type: 'GFG_PROFILE', visible: true, config: {} });
       layout.widgets = widgetsList as any;
     }
+    if (!widgetsList.some(w => w?.id === 'emailEnquiries')) {
+      widgetsList.push({ id: 'emailEnquiries', type: 'EMAIL_ENQUIRIES', visible: true, config: {} });
+      layout.widgets = widgetsList as any;
+    }
     const layoutList = Array.isArray(layout.layout) ? ([...(layout.layout as any[])]) : [];
     if (!layoutList.some(l => l?.i === 'gfg')) {
       layoutList.push({ i: 'gfg', x: 0, y: 8, w: 12, h: 5 });
+      layout.layout = layoutList as any;
+    }
+    if (!layoutList.some(l => l?.i === 'emailEnquiries')) {
+      layoutList.push({ i: 'emailEnquiries', x: 0, y: 30, w: 4, h: 4 });
       layout.layout = layoutList as any;
     }
   }
@@ -124,6 +134,7 @@ export const getStats = async (userId: string) => {
     githubStats,
     learningAgg,
     jobs,
+    emailEnquiries,
     readingBooks,
     pinnedNotesCount,
     totalNotesCount,
@@ -167,6 +178,10 @@ export const getStats = async (userId: string) => {
       where: { userId },
       select: { status: true },
     }),
+    prisma.emailEnquiry.findMany({
+      where: { userId },
+      select: { status: true },
+    }),
     prisma.book.findMany({
       where: { userId, readingStatus: 'READING' },
       select: { id: true, title: true, author: true, currentPage: true, totalPages: true },
@@ -202,6 +217,13 @@ export const getStats = async (userId: string) => {
     jobsMap[job.status] = (jobsMap[job.status] || 0) + 1;
   }
 
+  let repliesReceived = 0;
+  let followUpsRequired = 0;
+  for (const enquiry of emailEnquiries) {
+    if (enquiry.status === 'REPLIED') repliesReceived += 1;
+    if (enquiry.status === 'FOLLOW_UP_REQUIRED') followUpsRequired += 1;
+  }
+
   const statsResult = {
     priority: {
       active: activePriority,
@@ -222,6 +244,12 @@ export const getStats = async (userId: string) => {
       minutesToday: learningMinutesToday,
     },
     jobs: jobsMap,
+    totalJobApplications: jobs.length,
+    emailEnquiries: {
+      total: emailEnquiries.length,
+      repliesReceived,
+      followUpsRequired,
+    },
     books: {
       reading: readingBooks,
       count: readingBooks.length,

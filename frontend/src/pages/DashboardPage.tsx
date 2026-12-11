@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import RGL, { WidthProvider } from 'react-grid-layout/legacy';
 import {
   Code2, CalendarCheck,
   Bell, Target, Briefcase, FileText, TrendingUp, CheckCircle2,
   Clock, AlertCircle, Flame, Loader2, Edit2, Check, RotateCcw, Eye, EyeOff, ListOrdered,
-  ExternalLink, GraduationCap
+  ExternalLink, GraduationCap, Mail
 } from 'lucide-react';
 import { Github } from '../components/ui/BrandIcons';
 import { MobileDashboardInsights } from '../components/dashboard/MobileDashboardInsights';
@@ -36,6 +37,12 @@ interface DashStats {
   gfg?: GfgProfileStats;
   learning: { minutesToday: number };
   jobs: Record<string, number>;
+  totalJobApplications?: number;
+  emailEnquiries?: {
+    total: number;
+    repliesReceived: number;
+    followUpsRequired: number;
+  };
   books: { reading: { id: string; title: string; author?: string; currentPage: number; totalPages?: number }[]; count: number };
   notes: { pinned: number; total: number };
   reminders: { active: number };
@@ -516,17 +523,47 @@ function PlacementWidget({ isEditing }: { isEditing?: boolean }) {
   );
 }
 
-function JobsWidget({ data, isEditing }: { data: DashStats['jobs']; isEditing?: boolean }) {
+function JobsWidget({ data, totalApplications, isEditing }: { data: DashStats['jobs']; totalApplications?: number; isEditing?: boolean }) {
   const activeStages = ['WISHLIST', 'APPLIED', 'OA', 'INTERVIEW', 'OFFER'];
+  const totalCount =
+    totalApplications ?? Object.values(data || {}).reduce((sum, n) => sum + (Number(n) || 0), 0);
+
   return (
     <Widget title="Job Applications" icon={Briefcase} isEditing={isEditing}>
-      <div className="grid grid-cols-5 gap-1 pt-2">
-        {activeStages.map((stage) => (
-          <div key={stage} className="bg-secondary/40 border border-border/10 rounded px-1.5 py-2 text-center flex flex-col justify-between min-h-[50px]">
-            <p className="text-base font-bold text-foreground tabular-nums leading-none">{data[stage] || 0}</p>
-            <p className="text-[8px] text-muted-foreground truncate uppercase font-bold tracking-wider mt-1">{stage.slice(0, 3)}</p>
-          </div>
-        ))}
+      <div className="space-y-2.5 pt-1">
+        <div className="flex items-center justify-between text-xs border-b border-border/20 pb-1.5">
+          <span className="text-muted-foreground">Total Job Applications</span>
+          <span className="text-sm font-bold text-foreground tabular-nums">{totalCount}</span>
+        </div>
+        <div className="grid grid-cols-5 gap-1">
+          {activeStages.map((stage) => (
+            <div key={stage} className="bg-secondary/40 border border-border/10 rounded px-1.5 py-2 text-center flex flex-col justify-between min-h-[50px]">
+              <p className="text-base font-bold text-foreground tabular-nums leading-none">{data[stage] || 0}</p>
+              <p className="text-[8px] text-muted-foreground truncate uppercase font-bold tracking-wider mt-1">{stage.slice(0, 3)}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Widget>
+  );
+}
+
+function EmailEnquiriesWidget({ data, isEditing }: { data?: DashStats['emailEnquiries']; isEditing?: boolean }) {
+  const total = data?.total || 0;
+  const replies = data?.repliesReceived || 0;
+  const followUps = data?.followUpsRequired || 0;
+
+  return (
+    <Widget title="Email Enquiries" icon={Mail} isEditing={isEditing}>
+      <div className="space-y-2">
+        <StatRow label="Total Email Enquiries" value={total} />
+        <StatRow label="Replies Received" value={replies} variant={replies > 0 ? 'success' : 'default'} />
+        <StatRow label="Follow-ups Required" value={followUps} variant={followUps > 0 ? 'warn' : 'default'} />
+        <div className="pt-1">
+          <Link to="/email-enquiries" className="text-[11px] text-primary hover:underline font-semibold inline-flex items-center gap-1">
+            Open Email Enquiries →
+          </Link>
+        </div>
       </div>
     </Widget>
   );
@@ -688,9 +725,15 @@ export function DashboardPage() {
       if (!wList.some(w => w?.id === 'gfg')) {
         wList.push({ id: 'gfg', type: 'GFG_PROFILE', visible: true, config: {} });
       }
+      if (!wList.some(w => w?.id === 'emailEnquiries')) {
+        wList.push({ id: 'emailEnquiries', type: 'EMAIL_ENQUIRIES', visible: true, config: {} });
+      }
       const lList = [...rawLayout];
       if (!lList.some(l => l?.i === 'gfg')) {
         lList.push({ i: 'gfg', x: 0, y: 8, w: 12, h: 5 });
+      }
+      if (!lList.some(l => l?.i === 'emailEnquiries')) {
+        lList.push({ i: 'emailEnquiries', x: 0, y: 30, w: 4, h: 4 });
       }
 
       setLayout(lList);
@@ -799,7 +842,8 @@ export function DashboardPage() {
       case 'revision': return <RevisionWidget data={stats.dsa} isEditing={isEditing} />;
       case 'reminders': return <RemindersWidget data={stats.reminders} isEditing={isEditing} />;
       case 'placement': return <PlacementWidget isEditing={isEditing} />;
-      case 'jobs': return <JobsWidget data={stats.jobs} isEditing={isEditing} />;
+      case 'jobs': return <JobsWidget data={stats.jobs} totalApplications={stats.totalJobApplications} isEditing={isEditing} />;
+      case 'emailEnquiries': return <EmailEnquiriesWidget data={stats.emailEnquiries} isEditing={isEditing} />;
       case 'notes': return <NotesWidget data={stats.notes} isEditing={isEditing} />;
       case 'gfg': return <GFGWidget data={stats.gfg} isEditing={isEditing} />;
       case 'activityChart': return <ActivityChartWidget isEditing={isEditing} />;
@@ -881,7 +925,11 @@ export function DashboardPage() {
                 )}
               >
                 {w.visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                {w.id === 'gfg' ? 'GeeksforGeeks' : (w.id.charAt(0).toUpperCase() + w.id.slice(1))} Widget
+                {w.id === 'gfg'
+                  ? 'GeeksforGeeks'
+                  : w.id === 'emailEnquiries'
+                  ? 'Email Enquiries'
+                  : (w.id.charAt(0).toUpperCase() + w.id.slice(1))} Widget
               </button>
             ))}
           </div>

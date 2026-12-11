@@ -43,6 +43,7 @@ model User {
   resourceFolders      ResourceFolder[]
   books                Book[]
   jobs                 Job[]
+  emailEnquiries       EmailEnquiry[]
   resumes              Resume[]
   extensionTokens      ExtensionToken[]
   learningEntries      LearningEntry[] // kept for migration compatibility — table will be emptied
@@ -436,10 +437,50 @@ model Job {
   updatedAt   DateTime  @updatedAt
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   resume      Resume?   @relation(fields: [resumeId], references: [id])
+  sourceEnquiry EmailEnquiry? @relation("EnquiryToJob")
 
   @@index([userId])
   @@index([sourceUrl])
   @@index([contactId])
+}
+
+// ─────────────────────────────────────────────
+// EMAIL ENQUIRY TRACKER
+// ─────────────────────────────────────────────
+
+enum EmailEnquiryStatus {
+  SENT
+  REPLIED
+  FOLLOW_UP_REQUIRED
+  NO_RESPONSE
+  REJECTED
+  CONVERTED_TO_APPLICATION
+}
+
+model EmailEnquiry {
+  id             String             @id @default(cuid())
+  userId         String
+  companyName    String
+  companyWebsite String?
+  hrEmail        String
+  dateSent       DateTime           @default(now())
+  resumeAttached Boolean            @default(false)
+  resumeVersion  String?
+  status         EmailEnquiryStatus @default(SENT)
+  followUpDate   DateTime?
+  notes          String?
+
+  convertedJobId String?            @unique
+  convertedJob   Job?               @relation("EnquiryToJob", fields: [convertedJobId], references: [id], onDelete: SetNull)
+
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([dateSent])
+  @@index([followUpDate])
 }
 
 // ─────────────────────────────────────────────

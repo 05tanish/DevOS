@@ -11,28 +11,16 @@ interface UsePdfBlobUrlResult {
  * and when storage serves PDFs with generic binary content types.
  */
 export function usePdfBlobUrl(url: string | null): UsePdfBlobUrlResult {
-  const [resolvedUrl, setResolvedUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [resolved, setResolved] = useState<{ sourceUrl: string; targetUrl: string } | null>(null);
+
+  const isDirectUrl = !url || url.startsWith('blob:') || url.startsWith('data:');
 
   useEffect(() => {
-    if (!url) {
-      setResolvedUrl(null);
-      setLoading(false);
-      return;
-    }
-
-    if (url.startsWith('blob:') || url.startsWith('data:')) {
-      setResolvedUrl(url);
-      setLoading(false);
-      return;
-    }
+    if (!url || isDirectUrl) return;
 
     let revoked = false;
     let objectUrl: string | null = null;
     const controller = new AbortController();
-
-    setResolvedUrl(null);
-    setLoading(true);
 
     const isSameOrigin = (() => {
       try {
@@ -55,8 +43,7 @@ export function usePdfBlobUrl(url: string | null): UsePdfBlobUrlResult {
             : new Blob([rawBlob], { type: 'application/pdf' });
         objectUrl = URL.createObjectURL(pdfBlob);
         if (!revoked) {
-          setResolvedUrl(objectUrl);
-          setLoading(false);
+          setResolved({ sourceUrl: url, targetUrl: objectUrl });
         } else {
           URL.revokeObjectURL(objectUrl);
         }
@@ -64,8 +51,7 @@ export function usePdfBlobUrl(url: string | null): UsePdfBlobUrlResult {
       .catch((err) => {
         if (controller.signal.aborted || revoked) return;
         console.warn('PDF blob fetch failed, falling back to direct URL:', err);
-        setResolvedUrl(url);
-        setLoading(false);
+        setResolved({ sourceUrl: url, targetUrl: url });
       });
 
     return () => {
@@ -75,7 +61,10 @@ export function usePdfBlobUrl(url: string | null): UsePdfBlobUrlResult {
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [url]);
+  }, [url, isDirectUrl]);
 
-  return { resolvedUrl, loading };
+  if (!url) return { resolvedUrl: null, loading: false };
+  if (isDirectUrl) return { resolvedUrl: url, loading: false };
+  if (resolved?.sourceUrl === url) return { resolvedUrl: resolved.targetUrl, loading: false };
+  return { resolvedUrl: null, loading: true };
 }
