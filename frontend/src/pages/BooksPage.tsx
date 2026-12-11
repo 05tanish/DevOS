@@ -16,6 +16,11 @@ import {
 } from '../components/ui/dialog';
 import { cn } from '../lib/utils';
 import { usePdfBlobUrl } from '../hooks/usePdfBlobUrl';
+import {
+  MobileEmptyState,
+  MobileSectionHeader,
+  MobileSegmentedRail,
+} from '../components/mobile/LivingPrimitives';
 
 export function BooksPage() {
   const [books, setBooks] = useState<Book[]>([]);
@@ -296,8 +301,188 @@ export function BooksPage() {
     setSearchResults(results);
   };
 
+  const currentReadingBook = books.find((b) => b.readingStatus === 'READING') || null;
+
   return (
     <div className="space-y-6">
+      {/* ── MOBILE LIVING OS READER SANCTUARY (<768px) ──────────────── */}
+      <div className="md:hidden space-y-5 pb-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs text-[#9B9993]">{books.length} books in library</p>
+          <Button
+            type="button"
+            onClick={handleOpenAddModal}
+            className="min-h-[42px] px-4 rounded-full bg-[#E4A84B] text-[#0E0F11] hover:bg-[#E4A84B]/90 text-xs font-semibold"
+          >
+            <Plus className="w-3.5 h-3.5 mr-1.5" /> Log Book
+          </Button>
+        </div>
+
+        {/* Currently Reading Spotlight */}
+        {currentReadingBook && (() => {
+          const pct = currentReadingBook.totalPages
+            ? Math.min(100, Math.round((currentReadingBook.currentPage / currentReadingBook.totalPages) * 100))
+            : 0;
+          return (
+            <section className="os-surface-elevated rounded-[22px] p-4 space-y-3">
+              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-[#E4A84B]">
+                <span>Currently Reading</span>
+                <span className="font-mono tabular-nums">{pct}%</span>
+              </div>
+              <div>
+                <h2 className="font-editorial-serif text-2xl leading-tight text-[#F3F1EC]">
+                  {currentReadingBook.title}
+                </h2>
+                {currentReadingBook.author && (
+                  <p className="text-xs text-[#9B9993] mt-0.5">{currentReadingBook.author}</p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                  <div className="h-full rounded-full bg-[#E4A84B]" style={{ width: `${pct}%` }} />
+                </div>
+                <p className="text-[11px] font-mono text-[#8C8A84]">
+                  Page {currentReadingBook.currentPage} of {currentReadingBook.totalPages || '?'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {currentReadingBook.fileUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveBook(currentReadingBook);
+                      setIsReaderOpen(true);
+                    }}
+                    className="min-h-[40px] px-4 rounded-full bg-[#E4A84B] text-[#0E0F11] text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" /> Continue Reading
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={!!(currentReadingBook.totalPages && currentReadingBook.currentPage >= currentReadingBook.totalPages)}
+                  onClick={() => updateProgress(currentReadingBook, currentReadingBook.currentPage + 10)}
+                  className="min-h-[40px] px-3 rounded-full bg-white/[0.05] border border-white/[0.08] text-xs font-medium text-[#F3F1EC] disabled:opacity-40"
+                >
+                  +10 pages
+                </button>
+              </div>
+            </section>
+          );
+        })()}
+
+        <div className="space-y-2.5">
+          <div className="relative">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6D6C68]" />
+            <Input
+              placeholder="Search books by title or author..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-10 min-h-[44px]"
+            />
+          </div>
+
+          <MobileSegmentedRail
+            ariaLabel="Filter books by reading status"
+            value={selectedStatus || 'ALL'}
+            onChange={(val) => setSelectedStatus(val === 'ALL' ? '' : val)}
+            options={[
+              { value: 'ALL', label: 'All' },
+              { value: 'READING', label: 'Reading' },
+              { value: 'WANT_TO_READ', label: 'Queue' },
+              { value: 'COMPLETED', label: 'Completed' },
+              { value: 'PAUSED', label: 'Paused' },
+            ]}
+          />
+        </div>
+
+        <section className="space-y-2.5">
+          <MobileSectionHeader title="Library" meta={`${books.length}`} />
+          {loading ? (
+            <div className="flex justify-center py-10">
+              <Loader2 className="w-6 h-6 animate-spin text-[#E4A84B]" />
+            </div>
+          ) : books.length === 0 ? (
+            <MobileEmptyState
+              icon={Library}
+              title="No books found"
+              description="Log a reference book or upload a PDF/EPUB to read offline."
+              actionLabel="Log Book"
+              onAction={handleOpenAddModal}
+            />
+          ) : (
+            <div className="os-surface rounded-2xl overflow-hidden os-hairline-list">
+              {books.map((book) => {
+                const progress = book.totalPages ? Math.round((book.currentPage / book.totalPages) * 100) : 0;
+                return (
+                  <div key={book.id} className="p-3.5 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[#F3F1EC] leading-snug">{book.title}</p>
+                        {book.author && <p className="text-xs text-[#8C8A84] mt-0.5">{book.author}</p>}
+                      </div>
+                      <Badge variant="outline" className={cn('text-[10px] shrink-0', getStatusColor(book.readingStatus))}>
+                        {book.readingStatus.replace('_', ' ')}
+                      </Badge>
+                    </div>
+
+                    <div className="flex items-center gap-2 text-[11px] font-mono text-[#9B9993]">
+                      <div className="flex-1 h-1 rounded-full bg-white/[0.08] overflow-hidden">
+                        <div className="h-full rounded-full bg-[#E4A84B]" style={{ width: `${progress}%` }} />
+                      </div>
+                      <span>{progress}%</span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      {book.fileUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveBook(book);
+                            setIsReaderOpen(true);
+                          }}
+                          className="min-h-[36px] px-3 rounded-full bg-[#E4A84B]/14 border border-[#E4A84B]/30 text-[#E4A84B] text-xs font-semibold inline-flex items-center gap-1"
+                        >
+                          <BookOpen className="w-3 h-3" /> Read
+                        </button>
+                      )}
+                      {book.readingStatus !== 'COMPLETED' && (
+                        <button
+                          type="button"
+                          disabled={!!(book.totalPages && book.currentPage >= book.totalPages)}
+                          onClick={() => updateProgress(book, book.currentPage + 10)}
+                          className="min-h-[36px] px-2.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-[11px] text-[#C7C4BC] disabled:opacity-40"
+                        >
+                          +10 pgs
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditModal(book)}
+                        aria-label={`Edit ${book.title}`}
+                        className="min-h-[36px] px-2.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-[11px] text-[#C7C4BC] ml-auto"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(book.id)}
+                        aria-label={`Delete ${book.title}`}
+                        className="min-h-[36px] px-2.5 rounded-full text-[11px] text-rose-400"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* ── DESKTOP VIEW (>=768px UNCHANGED) ────────────────────────── */}
+      <div className="hidden md:block space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -462,6 +647,7 @@ export function BooksPage() {
           })}
         </div>
       )}
+      </div>
 
       {/* Log Book Modal */}
       <Dialog open={isOpen} onOpenChange={setIsOpen}>

@@ -34,15 +34,15 @@ export function ResetPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4">
-      <div className="w-full max-w-sm">
+    <div className="min-h-[100dvh] bg-[#0E0F11] md:bg-background flex items-center justify-center px-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+      <div className="w-full max-w-sm py-8">
         <div className="flex items-center justify-center gap-3 mb-8">
-          <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center">
-            <span className="text-primary-foreground font-bold text-lg">D</span>
+          <div className="w-10 h-10 rounded-xl bg-[#E4A84B] md:bg-primary flex items-center justify-center">
+            <span className="text-[#0E0F11] md:text-primary-foreground font-bold text-lg">D</span>
           </div>
-          <span className="text-2xl font-semibold text-foreground">DevOS</span>
+          <span className="text-2xl font-semibold text-[#F5F2EB] md:text-foreground">DevOS</span>
         </div>
-        <div className="bg-card border border-border rounded-lg p-6 shadow-lg">
+        <div className="bg-[#151619] border border-white/[0.08] md:bg-card md:border-border rounded-2xl md:rounded-lg p-6 shadow-lg">
           <div className="mb-5">
             <h2 className="text-lg font-semibold text-foreground">Set new password</h2>
             <p className="text-sm text-muted-foreground mt-1">Choose a strong password for your account.</p>
@@ -53,9 +53,10 @@ export function ResetPasswordPage() {
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input id="password" type={show ? 'text' : 'password'} placeholder="Min. 8 characters"
-                  value={password} onChange={e => setPassword(e.target.value)} className="pl-9 pr-9" disabled={loading} />
+                  value={password} onChange={e => setPassword(e.target.value)} className="pl-9 pr-11 h-11 md:h-9 text-base md:text-sm" disabled={loading} />
                 <button type="button" onClick={() => setShow(!show)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" tabIndex={-1}>
+                  className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 flex items-center justify-center text-muted-foreground hover:text-foreground" tabIndex={-1}
+                  aria-label={show ? 'Hide password' : 'Show password'}>
                   {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
@@ -65,16 +66,16 @@ export function ResetPasswordPage() {
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input id="confirm" type={show ? 'text' : 'password'} placeholder="Repeat password"
-                  value={confirm} onChange={e => setConfirm(e.target.value)} className="pl-9" disabled={loading} />
+                  value={confirm} onChange={e => setConfirm(e.target.value)} className="pl-9 h-11 md:h-9 text-base md:text-sm" disabled={loading} />
               </div>
             </div>
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" className="w-full min-h-[44px] md:min-h-0 rounded-xl md:rounded-md" disabled={loading}>
               {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Resetting...</> : 'Reset password'}
             </Button>
           </form>
         </div>
         <div className="text-center mt-4">
-          <Link to="/login" className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+          <Link to="/login" className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1 py-2">
             <ArrowLeft className="w-3.5 h-3.5" /> Back to login
           </Link>
         </div>

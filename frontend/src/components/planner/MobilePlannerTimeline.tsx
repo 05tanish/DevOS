@@ -10,12 +10,12 @@ import {
   Play,
   Plus,
   Repeat,
-  Sparkles,
   Target,
 } from 'lucide-react';
 import type { Task, TaskStatus } from '../../types';
 import { cn } from '../../lib/utils';
 import { usePwaStore } from '../../stores/pwaStore';
+import { MobileAmbientBanner, MobileSegmentedRail } from '../mobile/LivingPrimitives';
 
 type MobileFilter = 'ALL' | 'PENDING' | 'IN_PROGRESS' | 'DONE';
 
@@ -136,25 +136,48 @@ export function MobilePlannerTimeline({
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
 
+  const overdueTasks = tasks.filter(
+    (t) => t.status !== 'DONE' && t.status !== 'CANCELLED' && Boolean(t.dueDate) && new Date(t.dueDate as string) < startOfToday
+  );
+  const hasHeavyLoad = pendingCount >= 4;
+
+  const ambientConflict = overdueTasks.length > 0
+    ? {
+        title: 'Schedule Conflict',
+        message: `${overdueTasks.length} overdue ${overdueTasks.length === 1 ? 'task' : 'tasks'} in this view. Tap to ask AI to rebalance.`,
+        tone: 'rose' as const,
+      }
+    : hasHeavyLoad
+    ? {
+        title: 'Heavy Block Detected',
+        message: `${pendingCount} active tasks scheduled (${tasks.reduce((sum, t) => sum + (t.estimatedTime || 0), 0)}m logged). Ask AI to prioritize.`,
+        tone: 'amber' as const,
+      }
+    : {
+        title: 'Ambient Planner',
+        message: recommendationCopy,
+        tone: 'amber' as const,
+      };
+
   return (
     <div className="space-y-4 pb-20">
       {/* Top Action Strip: Date summary + Quick New Task CTA */}
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-stone-400">
+        <p className="text-xs text-[#9B9993] font-mono tabular-nums">
           {completedCount}/{tasks.length} completed
         </p>
         <button
           type="button"
           onClick={onAddTask}
-          className="min-h-[40px] px-3.5 rounded-full bg-[#E5A23C] text-[#0D0D0C] text-xs font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-transform"
+          className="min-h-[42px] px-4 rounded-full bg-[#E4A84B] text-[#0E0F11] text-xs font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-transform"
         >
-          <Plus className="w-3.5 h-3.5" />
+          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Add Task</span>
         </button>
       </div>
 
       {/* 7-Day Horizontal Date Strip */}
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-1 os-surface rounded-2xl p-1.5">
         {weekDays.map((day) => {
           const isSelected = day.iso === selectedDate;
           return (
@@ -164,22 +187,19 @@ export function MobilePlannerTimeline({
               onClick={() => onSelectDate(day.iso)}
               aria-pressed={isSelected}
               className={cn(
-                'min-h-[58px] rounded-2xl flex flex-col items-center justify-center gap-1 transition-all',
+                'min-h-[54px] rounded-xl flex flex-col items-center justify-center gap-1 transition-all',
                 isSelected
-                  ? 'bg-white/[0.11] border border-white/[0.14] text-[#F5F3EE] shadow-sm'
-                  : 'text-stone-400 hover:bg-white/[0.04]'
+                  ? 'bg-[#E4A84B]/18 border border-[#E4A84B]/40 text-[#F3F1EC]'
+                  : 'text-[#8C8A84] hover:bg-white/[0.04]'
               )}
             >
               <span className="text-[10px] font-medium">{day.weekday}</span>
-              <span className={cn('text-sm font-semibold tabular-nums', isSelected ? 'text-white' : 'text-stone-300')}>
+              <span className={cn('text-sm font-semibold tabular-nums', isSelected ? 'text-[#E4A84B]' : 'text-[#D7D4CC]')}>
                 {day.dayNum}
               </span>
               <span className="flex items-center gap-0.5 h-1.5" aria-hidden="true">
                 {isSelected && (
-                  <>
-                    <span className="w-1 h-1 rounded-full bg-[#E5A23C]" />
-                    <span className="w-1 h-1 rounded-full bg-emerald-400" />
-                  </>
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#E4A84B]" />
                 )}
               </span>
             </button>
@@ -187,47 +207,27 @@ export function MobilePlannerTimeline({
         })}
       </div>
 
-      {/* Status Filter Pills */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-        {(
-          [
-            { key: 'ALL', label: `All (${tasks.length})` },
-            { key: 'PENDING', label: `Active (${pendingCount})` },
-            { key: 'IN_PROGRESS', label: `In Progress (${inProgressCount})` },
-            { key: 'DONE', label: `Completed (${completedCount})` },
-          ] as { key: MobileFilter; label: string }[]
-        ).map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={() => setFilter(tab.key)}
-            aria-pressed={filter === tab.key}
-            className={cn(
-              'min-h-[38px] px-3 rounded-full text-xs font-medium border whitespace-nowrap transition-all',
-              filter === tab.key
-                ? 'bg-amber-500/20 border-amber-400/50 text-[#E5A23C]'
-                : 'bg-white/[0.04] border-white/[0.08] text-stone-400'
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      {/* Status Filter Rail */}
+      <MobileSegmentedRail
+        ariaLabel="Filter planner tasks"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: 'ALL', label: 'All', count: tasks.length },
+          { value: 'PENDING', label: 'Active', count: pendingCount },
+          { value: 'IN_PROGRESS', label: 'In Progress', count: inProgressCount },
+          { value: 'DONE', label: 'Done', count: completedCount },
+        ]}
+      />
 
-      {/* AI Recommendation Card */}
-      <button
-        type="button"
-        onClick={openAssistant}
-        className="w-full text-left mobile-ai-banner rounded-[20px] p-4 transition-transform active:scale-[0.99]"
-      >
-        <div className="flex items-center gap-2 mb-1.5">
-          <span className="w-5 h-5 rounded-md bg-gradient-to-br from-emerald-400/25 via-sky-400/25 to-amber-400/30 border border-white/15 flex items-center justify-center">
-            <Sparkles className="w-3 h-3 text-amber-300" />
-          </span>
-          <span className="text-xs font-semibold text-[#F5F3EE]">AI Recommendation</span>
-        </div>
-        <p className="text-xs text-stone-300 leading-relaxed">{recommendationCopy}</p>
-      </button>
+      {/* Ambient Schedule Signal */}
+      <MobileAmbientBanner
+        title={ambientConflict.title}
+        message={ambientConflict.message}
+        tone={ambientConflict.tone}
+        actionLabel="Ask AI Assistant"
+        onAction={openAssistant}
+      />
 
       {/* Vertical Timeline Feed */}
       {loading ? (

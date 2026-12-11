@@ -21,6 +21,11 @@ import { toast } from 'sonner';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
 } from 'recharts';
+import {
+  MobileEmptyState,
+  MobileMetricStrip,
+  MobileSegmentedRail,
+} from '@/components/mobile/LivingPrimitives';
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -119,6 +124,7 @@ export default function LogsPage() {
 
   // Purge
   const [purging, setPurging] = useState(false);
+  const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
 
   const fetchLogs = useCallback(async () => {
     setLoading(true);
@@ -202,7 +208,187 @@ export default function LogsPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="max-w-6xl mx-auto p-4 md:p-6 space-y-6">
+      <div className="max-w-6xl mx-auto md:p-6 space-y-6">
+        {/* Mobile Technical Event Explorer (< md) */}
+        <div className="md:hidden space-y-4 pb-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight text-[#F5F2EB]">Audit Logs</h1>
+              <p className="text-xs text-[#8E929B]">System telemetry · 21d retention</p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => { fetchLogs(); fetchStats(); }}
+                className="min-h-[44px] w-11 p-0 rounded-xl bg-[#151619] border-white/[0.1]"
+                aria-label="Refresh audit logs"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={handlePurge}
+                disabled={purging}
+                className="min-h-[44px] rounded-xl px-3 text-xs gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {purging ? 'Purging' : 'Purge'}
+              </Button>
+            </div>
+          </div>
+
+          <MobileMetricStrip
+            items={[
+              { label: 'Today', value: statsLoading ? '—' : stats?.totalToday ?? 0, tone: 'emerald' },
+              { label: 'This Week', value: statsLoading ? '—' : stats?.totalWeek ?? 0, tone: 'sky' },
+              { label: 'Errors', value: statsLoading ? '—' : stats?.errorCount ?? 0, tone: 'amber' },
+            ]}
+          />
+
+          <div className="relative">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8E929B]" />
+            <Input
+              placeholder="Search actions or entities..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-10 h-11 rounded-xl bg-[#151619] border-white/[0.08] text-base text-[#F5F2EB] placeholder:text-[#636770]"
+            />
+          </div>
+
+          <MobileSegmentedRail
+            value={level}
+            onChange={setLevel}
+            options={LEVEL_OPTIONS.map((opt) => ({
+              value: opt.value,
+              label: opt.label,
+            }))}
+          />
+
+          <div className="flex items-center justify-between gap-2">
+            <Select value={entity} onValueChange={setEntity}>
+              <SelectTrigger className="h-10 flex-1 rounded-xl text-xs bg-[#151619] border-white/[0.08]">
+                <Filter className="w-3.5 h-3.5 mr-1.5 text-[#8E929B]" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ENTITY_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <span className="text-[11px] font-mono text-[#8E929B] shrink-0 px-1">
+              {total} events
+            </span>
+          </div>
+
+          {loading ? (
+            <div className="flex items-center justify-center py-14">
+              <div className="w-6 h-6 border-2 border-[#E4A84B] border-t-transparent rounded-full animate-spin" />
+            </div>
+          ) : logs.length === 0 ? (
+            <MobileEmptyState
+              icon={ScrollText}
+              title="No audit events"
+              description="System authentication, sync, and entity mutation events appear here."
+            />
+          ) : (
+            <div className="os-surface rounded-2xl overflow-hidden os-hairline-list">
+              {logs.map((log) => {
+                const cfg = getActionConfig(log.action);
+                const Icon = cfg.icon;
+                const levelStyle = LEVEL_STYLES[log.level] || LEVEL_STYLES.info;
+                const isExpanded = expandedLogId === log.id;
+                const metaEntries = log.metadata
+                  ? Object.entries(log.metadata).filter(([k]) => k !== 'userAgent')
+                  : [];
+
+                return (
+                  <button
+                    key={log.id}
+                    type="button"
+                    onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
+                    className="w-full text-left px-4 py-3 space-y-1.5 active:bg-white/[0.03] transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Icon className={`w-3.5 h-3.5 shrink-0 ${cfg.color}`} />
+                        <span className="text-[13px] font-medium text-[#F5F2EB] truncate">
+                          {cfg.label}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-mono text-[#8E929B] shrink-0">
+                        {formatTime(log.createdAt)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 pl-5">
+                      <Badge variant="outline" className={`text-[9px] px-1.5 py-0 h-4 border font-mono ${levelStyle}`}>
+                        {log.level}
+                      </Badge>
+                      {log.entity && (
+                        <span className="text-[10px] font-mono text-[#8E929B] bg-white/[0.04] px-1.5 py-0.5 rounded">
+                          {log.entity}
+                        </span>
+                      )}
+                      <span className="text-[11px] text-[#636770] truncate">
+                        {log.user.profile?.name || log.user.email}
+                      </span>
+                    </div>
+
+                    {isExpanded && metaEntries.length > 0 && (
+                      <div className="mt-2 ml-5 p-2.5 rounded-xl bg-[#0E0F11] border border-white/[0.07] font-mono text-[11px] text-[#C9CCD3] space-y-1 break-all">
+                        {metaEntries.map(([k, v]) => (
+                          <div key={k}>
+                            <span className="text-[#8E929B]">{k}: </span>
+                            <span>{typeof v === 'object' ? JSON.stringify(v) : String(v)}</span>
+                          </div>
+                        ))}
+                        <div className="text-[10px] text-[#636770] pt-1 border-t border-white/[0.05]">
+                          {new Date(log.createdAt).toLocaleString()}
+                        </div>
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="min-h-[44px] px-4 rounded-xl bg-[#151619] border-white/[0.08] text-xs gap-1"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                Prev
+              </Button>
+              <span className="text-xs font-mono text-[#8E929B]">
+                {page} / {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="min-h-[44px] px-4 rounded-xl bg-[#151619] border-white/[0.08] text-xs gap-1"
+              >
+                Next
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
+          )}
+        </div>
+
+        {/* Desktop View */}
+        <div className="hidden md:block space-y-6">
         {/* ── Header ─────────────────────────────────────────── */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -549,6 +735,7 @@ export default function LogsPage() {
             </Button>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

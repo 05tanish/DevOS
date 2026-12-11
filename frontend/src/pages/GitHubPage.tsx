@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Flame, Calendar, GitCommit, GitBranch, Terminal, Edit2, CheckCircle2, Loader2, Sparkles
+  Flame, Calendar, GitCommit, GitBranch, Terminal, Edit2, CheckCircle2, Loader2, Sparkles, Plus, X,
 } from 'lucide-react';
 import { Github } from '../components/ui/BrandIcons';
+import { MobileEmptyState, MobileMetricStrip } from '../components/mobile/LivingPrimitives';
 import { api } from '../lib/api';
 import type { GithubActivity, GithubStreakStats } from '../types';
 import { Button } from '../components/ui/button';
@@ -86,10 +87,12 @@ export function GitHubPage() {
     setBugsFix(act.bugsFix || '');
     setUpcomingWork(act.upcomingWork || '');
     setNotes(act.notes || '');
+    setMobileFormOpen(true);
     toast.info(`Editing details for ${new Date(act.date).toLocaleDateString()}`);
   };
 
   const [syncing, setSyncing] = useState(false);
+  const [mobileFormOpen, setMobileFormOpen] = useState(false);
 
   const handleAutoSync = async () => {
     setSyncing(true);
@@ -107,6 +110,204 @@ export function GitHubPage() {
 
   return (
     <div className="space-y-6">
+      {/* Mobile Developer Activity Timeline (< md) */}
+      <div className="md:hidden space-y-4 pb-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight text-[#F5F2EB]">GitHub Stream</h2>
+            <p className="text-xs text-[#8E929B]">Commits, streak, and engineering cadence</p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button
+              onClick={handleAutoSync}
+              disabled={syncing}
+              size="sm"
+              variant="outline"
+              className="min-h-[44px] rounded-xl px-3 border-white/[0.12] bg-[#151619] text-[#F5F2EB] gap-1.5"
+            >
+              {syncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Github className="w-4 h-4" />}
+              {syncing ? 'Syncing' : 'Sync'}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => setMobileFormOpen((v) => !v)}
+              size="sm"
+              className="min-h-[44px] rounded-xl px-3 gap-1"
+            >
+              {mobileFormOpen ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+              {mobileFormOpen ? 'Close' : 'Log'}
+            </Button>
+          </div>
+        </div>
+
+        {stats && (
+          <MobileMetricStrip
+            items={[
+              { label: 'Streak', value: `${stats.currentStreak}d`, tone: 'amber' },
+              { label: 'Best', value: `${stats.longestStreak}d`, tone: 'default' },
+              { label: 'Today', value: stats.todayCommits, tone: 'emerald' },
+            ]}
+          />
+        )}
+
+        {mobileFormOpen && (
+          <form
+            onSubmit={async (e) => {
+              await handleSubmit(e);
+              setMobileFormOpen(false);
+            }}
+            className="os-surface-elevated rounded-2xl p-4 space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#8E929B]">
+                Log Activity Entry
+              </p>
+              <span className="text-[11px] text-[#E4A84B]">{stats?.totalCommits ?? 0} total logged</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-1">
+                <label className="text-[11px] text-[#8E929B]">Date</label>
+                <Input
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="h-10 text-base bg-[#111215] border-white/[0.08]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] text-[#8E929B]">Commits *</label>
+                <Input
+                  type="number"
+                  min="0"
+                  value={commits}
+                  onChange={(e) => setCommits(Number(e.target.value))}
+                  required
+                  className="h-10 text-base bg-[#111215] border-white/[0.08]"
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] text-[#8E929B]">Repositories</label>
+              <Input
+                value={reposInput}
+                onChange={(e) => setReposInput(e.target.value)}
+                placeholder="personalplace, api-core"
+                className="h-10 text-base bg-[#111215] border-white/[0.08]"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] text-[#8E929B]">Features Built</label>
+              <textarea
+                value={features}
+                onChange={(e) => setFeatures(e.target.value)}
+                rows={2}
+                placeholder="What shipped today..."
+                className="w-full p-2.5 bg-[#111215] border border-white/[0.08] rounded-xl text-base text-[#F5F2EB] focus:outline-none"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] text-[#8E929B]">Next Steps</label>
+              <textarea
+                value={upcomingWork}
+                onChange={(e) => setUpcomingWork(e.target.value)}
+                rows={2}
+                placeholder="Upcoming work..."
+                className="w-full p-2.5 bg-[#111215] border border-white/[0.08] rounded-xl text-base text-[#F5F2EB] focus:outline-none"
+              />
+            </div>
+            <Button type="submit" className="w-full min-h-[44px] rounded-xl font-medium">
+              Save Activity
+            </Button>
+          </form>
+        )}
+
+        {loading ? (
+          <div className="flex items-center justify-center py-14">
+            <Loader2 className="w-6 h-6 text-[#E4A84B] animate-spin" />
+          </div>
+        ) : activities.length === 0 ? (
+          <MobileEmptyState
+            icon={GitBranch}
+            title="No GitHub activity yet"
+            description="Auto-sync your public GitHub activity or log commits manually."
+            actionLabel="Auto-Sync GitHub"
+            onAction={handleAutoSync}
+          />
+        ) : (
+          <div className="relative pl-5 ml-1.5 border-l border-white/[0.09] space-y-4">
+            {activities.map((act) => (
+              <div key={act.id} className="relative">
+                <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-[#E4A84B] ring-4 ring-[#0E0F11]" />
+                <div className="os-surface rounded-2xl p-3.5 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-[#F5F2EB]">
+                        {new Date(act.date).toLocaleDateString(undefined, {
+                          weekday: 'short',
+                          month: 'short',
+                          day: 'numeric',
+                        })}
+                      </p>
+                      <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#E4A84B]/12 text-[#E4A84B] tabular-nums">
+                        <GitCommit className="w-3 h-3" />
+                        {act.commits} commit{act.commits !== 1 ? 's' : ''}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleEditSelect(act)}
+                      className="h-9 px-2.5 rounded-lg text-xs text-[#8E929B] hover:text-[#F5F2EB] flex items-center gap-1 bg-white/[0.03]"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                      Edit
+                    </button>
+                  </div>
+
+                  {act.repositories?.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {act.repositories.map((r) => (
+                        <span
+                          key={r}
+                          className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#111215] border border-white/[0.07] text-[#C9CCD3]"
+                        >
+                          {r}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {(act.features || act.bugsFix || act.upcomingWork || act.notes) && (
+                    <div className="space-y-1.5 pt-2 border-t border-white/[0.06] text-xs text-[#8E929B]">
+                      {act.features && (
+                        <p className="leading-relaxed">
+                          <span className="text-[#F5F2EB] font-medium">Built: </span>
+                          {act.features}
+                        </p>
+                      )}
+                      {act.bugsFix && (
+                        <p className="leading-relaxed">
+                          <span className="text-[#F5F2EB] font-medium">Fixed: </span>
+                          {act.bugsFix}
+                        </p>
+                      )}
+                      {act.upcomingWork && (
+                        <p className="leading-relaxed">
+                          <span className="text-[#F5F2EB] font-medium">Next: </span>
+                          {act.upcomingWork}
+                        </p>
+                      )}
+                      {act.notes && <p className="leading-relaxed italic text-[#636770]">{act.notes}</p>}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Desktop View */}
+      <div className="hidden md:block space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -325,6 +526,7 @@ export function GitHubPage() {
             </div>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

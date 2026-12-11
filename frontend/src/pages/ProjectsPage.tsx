@@ -1,6 +1,12 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Plus, Search, Globe, Edit2, Trash2, CheckCircle2, Circle, Clock, Loader2, Sparkles } from 'lucide-react';
+import { Plus, Search, Globe, Edit2, Trash2, CheckCircle2, Circle, Clock, Loader2, Sparkles, FolderKanban } from 'lucide-react';
 import { Github } from '@/components/ui/BrandIcons';
+import {
+  MobileAmbientBanner,
+  MobileEmptyState,
+  MobileMetricStrip,
+  MobileSegmentedRail,
+} from '@/components/mobile/LivingPrimitives';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -218,10 +224,184 @@ export default function ProjectsPage() {
     } catch { toast.error('Failed to delete feature'); }
   };
 
+  const leadActiveProject = useMemo(
+    () => projects.find((p) => p.status === 'ACTIVE' && p.features.some((f) => f.status === 'PENDING')),
+    [projects],
+  );
+
   if (loading) return <div className="flex items-center justify-center h-64 text-muted-foreground">Loading...</div>;
 
   return (
-    <div className="container mx-auto p-4 md:p-6 space-y-6">
+    <div className="md:container md:mx-auto md:p-6 space-y-6">
+      {/* Mobile Engineering Workspace (< md) */}
+      <div className="md:hidden space-y-4 pb-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-[#F5F2EB]">Projects</h1>
+            <p className="text-xs text-[#8E929B]">Builds, milestones, and active codebases</p>
+          </div>
+          <Button onClick={openCreate} size="sm" className="min-h-[44px] rounded-xl px-3.5 gap-1.5">
+            <Plus className="w-4 h-4" />
+            New
+          </Button>
+        </div>
+
+        {stats && (
+          <MobileMetricStrip
+            items={[
+              { label: 'Active', value: stats.active ?? 0, tone: 'emerald' },
+              { label: 'Completed', value: stats.completed ?? 0, tone: 'sky' },
+              { label: 'On Hold', value: stats.onHold ?? 0, tone: 'amber' },
+            ]}
+          />
+        )}
+
+        {leadActiveProject && (
+          <MobileAmbientBanner
+            tone="sky"
+            title={`Next action on ${leadActiveProject.name}`}
+            message={`${leadActiveProject.features.filter((f) => f.status === 'PENDING').length} pending feature(s) · ${leadActiveProject.completionPercentage}% built`}
+            actionLabel="Open workspace"
+            onAction={() => openDetail(leadActiveProject)}
+          />
+        )}
+
+        <div className="relative">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8E929B]" />
+          <Input
+            placeholder="Search projects or stack..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-10 h-11 rounded-xl bg-[#151619] border-white/[0.08] text-base text-[#F5F2EB] placeholder:text-[#636770]"
+          />
+        </div>
+
+        <MobileSegmentedRail
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            { value: 'all', label: 'All', count: projects.length },
+            { value: 'active', label: 'Active', count: projects.filter((p) => p.status === 'ACTIVE').length },
+            { value: 'completed', label: 'Done', count: projects.filter((p) => p.status === 'COMPLETED').length },
+            { value: 'on_hold', label: 'Hold', count: projects.filter((p) => p.status === 'ON_HOLD').length },
+            { value: 'idea', label: 'Ideas', count: projects.filter((p) => p.status === 'IDEA').length },
+          ]}
+        />
+
+        {filtered.length === 0 ? (
+          <MobileEmptyState
+            icon={FolderKanban}
+            title="No projects match"
+            description="Create a project to track milestones, tech stack, and AI READMEs."
+            actionLabel="Create Project"
+            onAction={openCreate}
+          />
+        ) : (
+          <div className="os-surface rounded-2xl overflow-hidden os-hairline-list">
+            {filtered.map((p) => {
+              const completedFeatures = p.features.filter((f) => f.status === 'COMPLETED').length;
+              return (
+                <div
+                  key={p.id}
+                  onClick={() => openDetail(p)}
+                  className="px-4 py-3.5 space-y-2.5 active:bg-white/[0.03] transition-colors cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-[15px] font-medium text-[#F5F2EB] truncate">{p.name}</h3>
+                        <span className={`text-[10px] font-semibold uppercase tracking-wider ${priorityColor[p.priority]}`}>
+                          {p.priority}
+                        </span>
+                      </div>
+                      {p.description && (
+                        <p className="text-xs text-[#8E929B] line-clamp-2 mt-0.5">{p.description}</p>
+                      )}
+                    </div>
+                    <Badge className={`${statusColor[p.status]} text-[10px] shrink-0`} variant="secondary">
+                      {p.status.replace('_', ' ')}
+                    </Badge>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] text-[#8E929B] tabular-nums">
+                      <span>
+                        {p.features.length > 0
+                          ? `${completedFeatures}/${p.features.length} features`
+                          : 'Overall progress'}
+                      </span>
+                      <span className="text-[#F5F2EB] font-medium">{p.completionPercentage}%</span>
+                    </div>
+                    <Progress value={p.completionPercentage} className="h-1.5" />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="flex flex-wrap gap-1 min-w-0">
+                      {p.techStack.slice(0, 3).map((t, i) => (
+                        <span
+                          key={i}
+                          className="text-[10px] px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.06] text-[#8E929B]"
+                        >
+                          {t}
+                        </span>
+                      ))}
+                      {p.techStack.length > 3 && (
+                        <span className="text-[10px] px-1.5 py-0.5 text-[#636770]">
+                          +{p.techStack.length - 3}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      {p.githubUrl && (
+                        <a
+                          href={p.githubUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="h-8 w-8 rounded-lg flex items-center justify-center text-[#8E929B] hover:text-[#F5F2EB]"
+                          aria-label="Open GitHub repository"
+                        >
+                          <Github className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                      {p.deploymentUrl && (
+                        <a
+                          href={p.deploymentUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="h-8 w-8 rounded-lg flex items-center justify-center text-[#8E929B] hover:text-[#F5F2EB]"
+                          aria-label="Open live deployment"
+                        >
+                          <Globe className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openEdit(p)}
+                        className="h-8 w-8 rounded-lg flex items-center justify-center text-[#8E929B] hover:text-[#F5F2EB]"
+                        aria-label="Edit project"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteId(p.id)}
+                        className="h-8 w-8 rounded-lg flex items-center justify-center text-red-400/80 hover:text-red-400"
+                        aria-label="Delete project"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Desktop View */}
+      <div className="hidden md:block space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -338,6 +518,7 @@ export default function ProjectsPage() {
           )}
         </TabsContent>
       </Tabs>
+      </div>
 
       {/* Create/Edit Dialog */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>

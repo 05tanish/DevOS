@@ -15,6 +15,11 @@ import {
 } from '../components/ui/dialog';
 import { cn } from '../lib/utils';
 import { usePdfBlobUrl } from '../hooks/usePdfBlobUrl';
+import {
+  MobileEmptyState,
+  MobileMetricStrip,
+  MobileSegmentedRail,
+} from '../components/mobile/LivingPrimitives';
 
 export function CollegePlacementPage() {
   const [placements, setPlacements] = useState<CollegePlacement[]>([]);
@@ -209,8 +214,117 @@ export function CollegePlacementPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background p-4 md:p-6">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="md:min-h-screen md:bg-background md:p-6">
+      {/* ── MOBILE LIVING OS CAMPUS DRIVES (<768px) ─────────────────── */}
+      <div className="md:hidden space-y-4 pb-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs text-[#9B9993]">{filteredPlacements.length} campus drives</p>
+          <Button
+            type="button"
+            onClick={() => handleOpenModal()}
+            className="min-h-[42px] px-4 rounded-full bg-[#E4A84B] text-[#0E0F11] hover:bg-[#E4A84B]/90 text-xs font-semibold"
+          >
+            <Plus className="w-3.5 h-3.5 mr-1.5" /> Add Drive
+          </Button>
+        </div>
+
+        {stats && (
+          <MobileMetricStrip
+            items={[
+              { label: 'Drives', value: stats.total, tone: 'default' },
+              { label: 'Interviews', value: stats.upcomingInterviews, tone: 'amber' },
+              { label: 'Offers', value: stats.byStatus['OFFER_RECEIVED'] || 0, tone: 'emerald' },
+            ]}
+          />
+        )}
+
+        <div className="relative">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6D6C68]" />
+          <Input
+            placeholder="Search company or role..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-10 min-h-[44px]"
+          />
+        </div>
+
+        <MobileSegmentedRail
+          ariaLabel="Filter campus drives by status"
+          value={filterStatus}
+          onChange={(val) => setFilterStatus(val as PlacementStatus | 'ALL')}
+          options={[
+            { value: 'ALL', label: 'All' },
+            ...COLLEGE_PLACEMENT_STATUSES.map((s) => ({
+              value: s,
+              label: s.replace(/_/g, ' '),
+            })),
+          ]}
+        />
+
+        {filteredPlacements.length === 0 ? (
+          <MobileEmptyState
+            icon={Briefcase}
+            title="No placement drives logged"
+            description="Track campus placement drives, interview dates, and offers."
+            actionLabel="Add Application"
+            onAction={() => handleOpenModal()}
+          />
+        ) : (
+          <div className="os-surface rounded-2xl overflow-hidden os-hairline-list">
+            {filteredPlacements.map((placement) => (
+              <div key={placement.id} className="p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#F3F1EC]">{placement.company}</p>
+                    <p className="text-xs text-[#9B9993] mt-0.5">{placement.role}</p>
+                  </div>
+                  <Badge className={cn('border text-[10px] shrink-0', getStatusColor(placement.status))}>
+                    {placement.status.replace(/_/g, ' ')}
+                  </Badge>
+                </div>
+
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[#8C8A84]">
+                  {placement.package && <span>{placement.package}</span>}
+                  {placement.location && <span>· {placement.location}</span>}
+                  <span>· Applied {formatDate(placement.applicationDate)}</span>
+                  {placement.interviewDate && (
+                    <span className="text-[#E4A84B]">· Interview {formatDate(placement.interviewDate)}</span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  {placement.resumeFileUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewPdfUrl(placement.resumeFileUrl!)}
+                      className="min-h-[34px] px-2.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-[11px] text-[#C7C4BC] inline-flex items-center gap-1"
+                    >
+                      <Eye className="w-3 h-3 text-[#E4A84B]" /> Resume
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleOpenModal(placement)}
+                    className="min-h-[34px] px-2.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-[11px] text-[#C7C4BC] ml-auto"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(placement.id)}
+                    className="min-h-[34px] px-2 rounded-full text-[11px] text-rose-400"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ── DESKTOP VIEW (>=768px UNCHANGED) ────────────────────────── */}
+      <div className="hidden md:block max-w-7xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>

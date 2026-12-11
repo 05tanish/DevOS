@@ -1,9 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Camera, Trash2, RefreshCw, Loader2, Eye, CheckCircle2, AlertCircle, Clock } from 'lucide-react';
 import { api } from '../lib/api';
 import { usePwaStore } from '../stores/pwaStore';
 import { Button } from '../components/ui/button';
 import { toast } from 'sonner';
+import {
+  MobileEmptyState,
+  MobileMetricStrip,
+  MobileSegmentedRail,
+} from '../components/mobile/LivingPrimitives';
 
 interface CaptureItem {
   id: string;
@@ -23,6 +28,14 @@ export default function CaptureHistoryPage() {
   const [captures, setCaptures] = useState<CaptureItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [previewSrc, setPreviewSrc] = useState<{ title: string; url: string; mimeType: string } | null>(null);
+  const [mobileFilter, setMobileFilter] = useState<'ALL' | 'SAVED' | 'QUEUE' | 'FAILED'>('ALL');
+
+  const mobileFiltered = useMemo(() => {
+    if (mobileFilter === 'ALL') return captures;
+    if (mobileFilter === 'SAVED') return captures.filter((c) => c.status === 'SAVED');
+    if (mobileFilter === 'FAILED') return captures.filter((c) => c.status === 'FAILED');
+    return captures.filter((c) => c.status === 'DRAFT' || c.status === 'PROCESSING');
+  }, [captures, mobileFilter]);
 
   const loadCaptures = async () => {
     setLoading(true);
@@ -88,6 +101,131 @@ export default function CaptureHistoryPage() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
+      {/* Mobile Chronological Memory (< md) */}
+      <div className="md:hidden space-y-4 pb-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight text-[#F5F2EB]">Capture Memory</h2>
+            <p className="text-xs text-[#8E929B]">Encrypted camera scans & AI drafts</p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={loadCaptures}
+              className="min-h-[44px] w-11 p-0 rounded-xl bg-[#151619] border-white/[0.1]"
+              aria-label="Refresh captures"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </Button>
+            <Button type="button" size="sm" onClick={openCaptureModal} className="min-h-[44px] rounded-xl px-3.5 gap-1.5">
+              <Camera className="w-4 h-4" />
+              Scan
+            </Button>
+          </div>
+        </div>
+
+        <MobileMetricStrip
+          items={[
+            { label: 'Total', value: captures.length, tone: 'default' },
+            { label: 'Saved', value: captures.filter((c) => c.status === 'SAVED').length, tone: 'emerald' },
+            { label: 'Failed', value: captures.filter((c) => c.status === 'FAILED').length, tone: 'amber' },
+          ]}
+        />
+
+        <MobileSegmentedRail
+          value={mobileFilter}
+          onChange={(v) => setMobileFilter(v as typeof mobileFilter)}
+          options={[
+            { value: 'ALL', label: 'All', count: captures.length },
+            { value: 'SAVED', label: 'Saved' },
+            { value: 'QUEUE', label: 'Queue / Draft' },
+            { value: 'FAILED', label: 'Failed' },
+          ]}
+        />
+
+        {loading ? (
+          <div className="flex items-center justify-center py-14">
+            <Loader2 className="w-6 h-6 animate-spin text-[#E4A84B]" />
+          </div>
+        ) : mobileFiltered.length === 0 ? (
+          <MobileEmptyState
+            icon={Camera}
+            title="No captures in this view"
+            description="Snap job posts, DSA boards, handwritten notes, or documents with Smart Capture."
+            actionLabel="Start Capture"
+            onAction={openCaptureModal}
+          />
+        ) : (
+          <div className="os-surface rounded-2xl overflow-hidden os-hairline-list">
+            {mobileFiltered.map((item) => (
+              <div key={item.id} className="px-4 py-3.5 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-medium text-[#F5F2EB] truncate">
+                      {item.title || item.attachments[0]?.originalName || 'Untitled Capture'}
+                    </p>
+                    <p className="text-[11px] text-[#8E929B] mt-0.5">
+                      {new Date(item.createdAt).toLocaleString()} · {item.detectedCategory || item.category}
+                    </p>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/[0.04] border border-white/[0.08] text-[#C9CCD3]">
+                    {item.status === 'SAVED' && <CheckCircle2 className="w-3 h-3 text-emerald-400" />}
+                    {item.status === 'FAILED' && <AlertCircle className="w-3 h-3 text-amber-400" />}
+                    {(item.status === 'DRAFT' || item.status === 'PROCESSING') && <Clock className="w-3 h-3 text-[#E4A84B]" />}
+                    {item.status}
+                  </span>
+                </div>
+
+                {item.rawSummary && (
+                  <p className="text-xs text-[#8E929B] line-clamp-2 leading-relaxed">{item.rawSummary}</p>
+                )}
+                {item.errorMessage && (
+                  <p className="text-xs text-amber-400 line-clamp-2">{item.errorMessage}</p>
+                )}
+
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-[11px] text-[#636770]">
+                    {item.targetModule ? `Saved to ${item.targetModule}` : 'Private vault'}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handlePreview(item)}
+                      className="h-9 px-2.5 rounded-lg text-xs text-[#F5F2EB] bg-white/[0.04] flex items-center gap-1"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      View
+                    </button>
+                    {item.status === 'FAILED' && (
+                      <button
+                        type="button"
+                        onClick={() => handleRetry(item.id)}
+                        className="h-9 px-2.5 rounded-lg text-xs text-[#E4A84B] bg-[#E4A84B]/10 flex items-center gap-1"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Retry
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(item.id)}
+                      className="h-9 w-9 rounded-lg text-red-400/80 hover:text-red-400 flex items-center justify-center"
+                      aria-label="Delete capture"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Desktop View */}
+      <div className="hidden md:block space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold text-foreground">Capture History</h2>
@@ -174,6 +312,7 @@ export default function CaptureHistoryPage() {
           ))}
         </div>
       )}
+      </div>
 
       {previewSrc && (
         <div

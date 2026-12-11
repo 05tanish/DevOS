@@ -16,6 +16,11 @@ import { toast } from 'sonner';
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter
 } from '../components/ui/dialog';
+import {
+  MobileAmbientBanner,
+  MobileMetricStrip,
+  MobileSegmentedRail,
+} from '../components/mobile/LivingPrimitives';
 
 // Special filter modes for DSA
 type DsaFilterMode = 'ALL' | 'ONE_TIME_REVISION' | 'BEFORE_PLACEMENT' | 'QUICK_REVIEW';
@@ -289,8 +294,119 @@ export function DSAPage() {
     }
   };
 
+  const firstDueProblem = problems.find((p) => p.revisions?.some((r) => !r.completedAt));
+  const firstDueRevision = firstDueProblem?.revisions?.find((r) => !r.completedAt);
+
   return (
     <div className="space-y-6">
+      {/* ── MOBILE LIVING OS DSA VIEW (<768px) ───────────────────────── */}
+      <div className="md:hidden space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs text-[#9B9993]">
+            {dailyGoal && (
+              <button
+                type="button"
+                disabled={togglingGoal}
+                onClick={handleToggleDailyGoal}
+                className={cn(
+                  'min-h-[38px] px-3 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 transition-colors',
+                  dailyGoal.todayGoal.completed
+                    ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
+                    : 'bg-[#151619] border-white/[0.08] text-[#C7C4BC]'
+                )}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>{dailyGoal.todayGoal.completed ? 'Goal Done' : 'Mark Daily Goal'}</span>
+              </button>
+            )}
+          </div>
+          <Button
+            type="button"
+            onClick={handleOpenAddModal}
+            className="min-h-[42px] px-4 rounded-full bg-[#E4A84B] text-[#0E0F11] hover:bg-[#E4A84B]/90 text-xs font-semibold"
+          >
+            <Plus className="w-3.5 h-3.5 mr-1.5" /> Add Problem
+          </Button>
+        </div>
+
+        {stats && (
+          <MobileMetricStrip
+            items={[
+              { label: 'Solved', value: stats.total, tone: 'sky' },
+              { label: 'Streak', value: `${dailyGoal?.streak.currentStreak || 0}d`, tone: 'emerald' },
+              { label: 'Due Reviews', value: stats.dueRevisions, tone: stats.dueRevisions > 0 ? 'amber' : 'emerald' },
+            ]}
+          />
+        )}
+
+        {firstDueProblem && firstDueRevision && (
+          <MobileAmbientBanner
+            title="Revision Opportunity"
+            message={`"${firstDueProblem.name}" (${firstDueProblem.difficulty}) is due for spaced repetition review.`}
+            tone="sky"
+            actionLabel="Mark Revised"
+            onAction={() => handleCompleteRevision(firstDueRevision.id)}
+          />
+        )}
+
+        <div className="space-y-2.5">
+          <div className="relative">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6D6C68]" />
+            <Input
+              placeholder="Search DSA problems..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-10 min-h-[44px]"
+            />
+          </div>
+
+          <MobileSegmentedRail
+            ariaLabel="DSA filter modes"
+            accent="sky"
+            value={filterMode}
+            onChange={setFilterMode}
+            options={[
+              { value: 'ALL', label: 'All' },
+              { value: 'ONE_TIME_REVISION', label: 'Revision' },
+              { value: 'BEFORE_PLACEMENT', label: 'Placement' },
+              { value: 'QUICK_REVIEW', label: 'Quick Review' },
+            ]}
+          />
+
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <select
+              aria-label="Filter by difficulty"
+              value={difficultyFilter}
+              onChange={(e) => setDifficultyFilter(e.target.value)}
+              className="h-9 px-3 rounded-full text-xs shrink-0"
+            >
+              <option value="">All Difficulty</option>
+              {DSA_DIFFICULTIES.map((d) => <option key={d} value={d}>{d}</option>)}
+            </select>
+            <select
+              aria-label="Filter by topic"
+              value={topicFilter}
+              onChange={(e) => setTopicFilter(e.target.value)}
+              className="h-9 px-3 rounded-full text-xs shrink-0"
+            >
+              <option value="">All Topics</option>
+              {DSA_TOPICS.map((t) => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}
+            </select>
+            <select
+              aria-label="Filter by platform"
+              value={platformFilter}
+              onChange={(e) => setPlatformFilter(e.target.value)}
+              className="h-9 px-3 rounded-full text-xs shrink-0"
+            >
+              <option value="">All Platforms</option>
+              {DSA_PLATFORMS.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* ── DESKTOP HEADER, STATS & FILTERS (>=768px UNCHANGED) ─────── */}
+      <div className="hidden md:block space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -578,6 +694,7 @@ export function DSAPage() {
           </select>
         </div>
       </div>
+      </div>
 
       {/* Problems table */}
       {loading ? (
@@ -598,103 +715,77 @@ export function DSAPage() {
         </div>
       ) : (
         <>
-          {/* Mobile Problem Cards (<768px) */}
-          <div className="md:hidden space-y-3">
+          {/* Mobile Problem Hairline List (<768px) */}
+          <div className="md:hidden os-surface rounded-2xl overflow-hidden os-hairline-list">
             {problems.map((p) => {
               const diffColor = {
-                EASY: 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20',
-                MEDIUM: 'text-amber-400 bg-amber-400/10 border-amber-400/20',
-                HARD: 'text-rose-400 bg-rose-400/10 border-rose-400/20'
+                EASY: 'text-emerald-400 border-emerald-400/25 bg-emerald-500/10',
+                MEDIUM: 'text-[#E4A84B] border-[#E4A84B]/25 bg-[#E4A84B]/10',
+                HARD: 'text-rose-400 border-rose-400/25 bg-rose-500/10'
               }[p.difficulty];
               const activeRevision = p.revisions?.find(r => !r.completedAt);
-              const hasOneTimeRevision = p.tags?.includes('one-time-revision');
-              const hasBeforePlacement = p.tags?.includes('before-placement');
-              const hasQuickReview = p.tags?.includes('quick-review');
 
               return (
-                <div key={p.id} className="bg-card border border-border rounded-xl p-4 space-y-3">
+                <div key={p.id} className="p-3.5 space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h4 className="font-semibold text-sm text-foreground leading-snug">{p.name}</h4>
-                      <div className="flex flex-wrap items-center gap-2 mt-1">
-                        <span className="text-[11px] text-muted-foreground">{p.platform}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditModal(p)}
+                        className="font-semibold text-sm text-[#F3F1EC] leading-snug text-left"
+                      >
+                        {p.name}
+                      </button>
+                      <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-[#8C8A84]">
+                        <span>{p.platform}</span>
+                        {p.topics?.slice(0, 2).map((t) => (
+                          <span key={t} className="text-[#9B9993]">· {t.replace('_', ' ')}</span>
+                        ))}
                         {p.problemUrl && (
-                          <a href={p.problemUrl} target="_blank" rel="noreferrer" className="text-[11px] text-primary hover:underline flex items-center gap-0.5">
-                            Problem <ExternalLink className="w-2.5 h-2.5" />
-                          </a>
-                        )}
-                        {p.solutionUrl && (
-                          <a href={p.solutionUrl} target="_blank" rel="noreferrer" className="text-[11px] text-muted-foreground hover:underline flex items-center gap-0.5">
-                            Solution <ExternalLink className="w-2.5 h-2.5" />
+                          <a href={p.problemUrl} target="_blank" rel="noreferrer" className="text-sky-400 inline-flex items-center gap-0.5">
+                            Link <ExternalLink className="w-2.5 h-2.5" />
                           </a>
                         )}
                       </div>
                     </div>
-                    <Badge variant="outline" className={`${diffColor} shrink-0 text-[10px]`}>{p.difficulty}</Badge>
+                    <span className={cn('text-[10px] font-mono px-2 py-0.5 rounded-full border shrink-0', diffColor)}>
+                      {p.difficulty}
+                    </span>
                   </div>
 
-                  {p.topics && p.topics.length > 0 && (
-                    <div className="flex flex-wrap gap-1">
-                      {p.topics.slice(0, 4).map(t => (
-                        <Badge key={t} variant="secondary" className="text-[10px] py-0.5 bg-secondary/80">
-                          {t.replace('_', ' ')}
-                        </Badge>
-                      ))}
-                      {p.topics.length > 4 && (
-                        <Badge variant="secondary" className="text-[10px] py-0.5">+{p.topics.length - 4}</Badge>
-                      )}
-                    </div>
-                  )}
-
-                  {(hasOneTimeRevision || hasBeforePlacement || hasQuickReview) && (
-                    <div className="flex flex-wrap items-center gap-2.5 text-[10px]">
-                      {hasOneTimeRevision && (
-                        <span className="flex items-center gap-1 text-blue-400">
-                          <RefreshCw className="w-3 h-3" /> Revision
-                        </span>
-                      )}
-                      {hasBeforePlacement && (
-                        <span className="flex items-center gap-1 text-rose-400">
-                          <Target className="w-3 h-3" /> Placement
-                        </span>
-                      )}
-                      {hasQuickReview && (
-                        <span className="flex items-center gap-1 text-emerald-400">
-                          <Eye className="w-3 h-3" /> Quick
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between pt-2 border-t border-border/50 gap-2">
+                  <div className="flex items-center justify-between gap-2 pt-1">
                     {activeRevision ? (
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs text-amber-400 flex items-center gap-1">
-                          <AlertCircle className="w-3 h-3" /> Due {new Date(activeRevision.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleCompleteRevision(activeRevision.id)}
-                          className="h-7 px-2 hover:bg-emerald-500/10 text-emerald-400"
-                          title="Complete Revision"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCompleteRevision(activeRevision.id)}
+                        className="min-h-[34px] px-2.5 rounded-full bg-[#E4A84B]/12 border border-[#E4A84B]/30 text-[#E4A84B] text-[11px] font-medium inline-flex items-center gap-1"
+                      >
+                        <Check className="w-3 h-3" />
+                        <span>Revise ({new Date(activeRevision.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })})</span>
+                      </button>
                     ) : (
-                      <span className="text-xs text-emerald-400 flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Completed
+                      <span className="text-[11px] text-emerald-400 inline-flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Up to date
                       </span>
                     )}
 
                     <div className="flex items-center gap-1">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-secondary" onClick={() => handleOpenEditModal(p)}>
-                        <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-destructive/15 hover:text-destructive" onClick={() => handleDelete(p.id)}>
-                        <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
-                      </Button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditModal(p)}
+                        aria-label={`Edit ${p.name}`}
+                        className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-[#9B9993]"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(p.id)}
+                        aria-label={`Delete ${p.name}`}
+                        className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-rose-400"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
                 </div>

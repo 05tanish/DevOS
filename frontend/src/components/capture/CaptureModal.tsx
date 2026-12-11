@@ -480,14 +480,14 @@ export function CaptureModal() {
       ref={dialogRef}
       aria-labelledby="smart-capture-title"
       onClose={handleClose}
-      className="m-auto w-[calc(100%-1.5rem)] max-w-2xl max-h-[92dvh] rounded-xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/75 overflow-hidden"
+      className="m-auto w-[calc(100%-1.5rem)] max-w-2xl max-h-[92dvh] rounded-2xl md:rounded-xl border border-white/[0.1] md:border-border bg-[#141518] md:bg-card p-0 text-[#F5F2EB] md:text-foreground shadow-2xl backdrop:bg-black/75 overflow-hidden"
     >
       <div className="flex flex-col max-h-[92dvh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border shrink-0">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.08] md:border-border shrink-0">
           <div className="flex items-center gap-2">
-            <Camera className="w-4 h-4 text-primary" />
-            <h1 id="smart-capture-title" className="text-sm font-semibold text-foreground">
+            <Camera className="w-4 h-4 text-[#E4A84B] md:text-primary" />
+            <h1 id="smart-capture-title" className="text-sm font-semibold text-[#F5F2EB] md:text-foreground">
               Smart Capture
             </h1>
           </div>
@@ -495,7 +495,7 @@ export function CaptureModal() {
             type="button"
             onClick={handleClose}
             aria-label="Close capture modal"
-            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary"
+            className="min-h-[40px] min-w-[40px] md:min-h-0 md:min-w-0 p-1.5 rounded-xl md:rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary"
           >
             <X className="w-4 h-4" />
           </button>

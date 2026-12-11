@@ -15,6 +15,12 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { api } from '../lib/api';
 import { cn } from '../lib/utils';
+import {
+  MobileEmptyState,
+  MobileMetricStrip,
+  MobileSectionHeader,
+  MobileSegmentedRail,
+} from '../components/mobile/LivingPrimitives';
 import type { Priority, PriorityLevel, PriorityStatus, PriorityStats } from '../types';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -418,9 +424,223 @@ export default function PriorityPage() {
   const activePriorities = priorities.filter((p) => p.status === 'IN_PROGRESS');
   const queuePriorities = priorities.filter((p) => p.status === 'NOT_STARTED' || p.status === 'PAUSED');
   const completedPriorities = priorities.filter((p) => p.status === 'COMPLETED');
+  const [mobileSegment, setMobileSegment] = useState<'QUEUE' | 'URGENT' | 'DONE' | 'ALL'>('QUEUE');
+
+  const mobileList = priorities.filter((p) => {
+    if (mobileSegment === 'URGENT') return (p.priorityLevel === 'CRITICAL' || p.priorityLevel === 'HIGH') && p.status !== 'COMPLETED';
+    if (mobileSegment === 'DONE') return p.status === 'COMPLETED';
+    if (mobileSegment === 'QUEUE') return p.status === 'NOT_STARTED' || p.status === 'PAUSED';
+    return true;
+  });
+
+  const leadActivePriority = activePriorities[0] || null;
 
   return (
     <div className="space-y-6 pb-12">
+      {/* ── MOBILE LIVING OS VIEW (<768px) ───────────────────────────── */}
+      <div className="md:hidden space-y-5 pb-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs text-[#9B9993]">
+            {activePriorities.length} active · {queuePriorities.length} queued
+          </p>
+          <Button
+            type="button"
+            onClick={openCreateDialog}
+            className="min-h-[42px] px-4 rounded-full bg-[#E4A84B] text-[#0E0F11] hover:bg-[#E4A84B]/90 text-xs font-semibold"
+          >
+            <Plus className="w-3.5 h-3.5 mr-1.5" /> New Pillar
+          </Button>
+        </div>
+
+        {stats && (
+          <MobileMetricStrip
+            items={[
+              { label: 'Daily Pace', value: `${stats.todayPlannedHours}h`, tone: 'amber' },
+              { label: 'Remaining', value: `${stats.totalRemainingHours}h`, tone: 'default' },
+              { label: 'Progress', value: `${stats.overallProgress}%`, tone: 'emerald' },
+            ]}
+          />
+        )}
+
+        {/* Active Focus Pillar */}
+        {leadActivePriority ? (
+          <section className="os-surface-elevated rounded-[22px] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-400 inline-flex items-center gap-1.5">
+                <Play className="w-3 h-3" /> Active Focus Pillar
+              </span>
+              <span className="text-xs font-mono font-semibold text-[#E4A84B] tabular-nums">
+                {Math.round(leadActivePriority.progress)}%
+              </span>
+            </div>
+            <div>
+              <button
+                type="button"
+                onClick={() => setDetailPriority(leadActivePriority)}
+                className="text-left text-lg font-semibold text-[#F3F1EC] leading-snug"
+              >
+                {leadActivePriority.title}
+              </button>
+              <p className="text-xs text-[#9B9993] mt-1">
+                {Math.max(leadActivePriority.estimatedTotalHours - leadActivePriority.hoursCompleted, 0)}h remaining · {leadActivePriority.dailyHoursAlloc}h/day
+              </p>
+            </div>
+            <div className="h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#E4A84B]"
+                style={{ width: `${Math.min(100, Math.round(leadActivePriority.progress))}%` }}
+              />
+            </div>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => handleComplete(leadActivePriority.id)}
+                className="min-h-[40px] px-3.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" /> Complete
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTogglePause(leadActivePriority)}
+                className="min-h-[40px] px-3.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-[#C7C4BC] text-xs font-medium"
+              >
+                Pause
+              </button>
+              <button
+                type="button"
+                onClick={() => openEditDialog(leadActivePriority)}
+                className="min-h-[40px] px-3.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-[#C7C4BC] text-xs font-medium"
+              >
+                Edit
+              </button>
+            </div>
+          </section>
+        ) : (
+          <MobileEmptyState
+            icon={ListOrdered}
+            title="No active priority pillar"
+            description="Activate a queued goal below or create a new focus pillar."
+            actionLabel="Add Priority"
+            onAction={openCreateDialog}
+          />
+        )}
+
+        <div className="space-y-3">
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#6D6C68] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Input
+              placeholder="Search priorities..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-10 min-h-[44px]"
+            />
+          </div>
+
+          <MobileSegmentedRail
+            ariaLabel="Filter priorities"
+            value={mobileSegment}
+            onChange={setMobileSegment}
+            options={[
+              { value: 'QUEUE', label: 'Queue', count: queuePriorities.length },
+              { value: 'URGENT', label: 'Urgent / High' },
+              { value: 'DONE', label: 'Completed', count: completedPriorities.length },
+              { value: 'ALL', label: 'All', count: priorities.length },
+            ]}
+          />
+        </div>
+
+        <section className="space-y-2.5">
+          <MobileSectionHeader title="Priority Stack" meta={`${mobileList.length}`} />
+
+          {loading ? (
+            <div className="py-10 flex justify-center">
+              <Loader2 className="w-6 h-6 animate-spin text-[#E4A84B]" />
+            </div>
+          ) : mobileList.length === 0 ? (
+            <MobileEmptyState
+              icon={Clock}
+              title="No priorities in this view"
+              description="Switch filters or add a new priority pillar."
+            />
+          ) : (
+            <div className="os-surface rounded-2xl overflow-hidden os-hairline-list">
+              {mobileList.map((p) => {
+                const isDone = p.status === 'COMPLETED';
+                const isActive = p.status === 'IN_PROGRESS';
+                return (
+                  <div key={p.id} className="p-3.5 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setDetailPriority(p)}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <p className={cn('text-sm font-semibold', isDone ? 'line-through text-[#8C8A84]' : 'text-[#F3F1EC]')}>
+                          {p.title}
+                        </p>
+                        <p className="text-[11px] text-[#8C8A84] mt-0.5">
+                          {Math.round(p.progress)}% · {Math.max(p.estimatedTotalHours - p.hoursCompleted, 0)}h left
+                          {p.deadline ? ` · Due ${new Date(p.deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}
+                        </p>
+                      </button>
+                      <span
+                        className={cn(
+                          'text-[10px] font-mono px-2 py-0.5 rounded-full border shrink-0',
+                          p.priorityLevel === 'CRITICAL'
+                            ? 'border-rose-400/35 text-rose-300 bg-rose-500/10'
+                            : p.priorityLevel === 'HIGH'
+                            ? 'border-[#E4A84B]/35 text-[#E4A84B] bg-[#E4A84B]/10'
+                            : 'border-white/[0.1] text-[#9B9993]'
+                        )}
+                      >
+                        {p.priorityLevel}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {!isDone && (
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePause(p)}
+                          className="min-h-[34px] px-3 rounded-full bg-[#E4A84B]/14 border border-[#E4A84B]/30 text-[#E4A84B] text-[11px] font-semibold"
+                        >
+                          {isActive ? 'Pause' : 'Activate'}
+                        </button>
+                      )}
+                      {isDone && (
+                        <button
+                          type="button"
+                          onClick={() => handleRequeue(p.id)}
+                          className="min-h-[34px] px-3 rounded-full bg-white/[0.05] border border-white/[0.08] text-[#C7C4BC] text-[11px] font-medium"
+                        >
+                          Requeue
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openEditDialog(p)}
+                        className="min-h-[34px] px-3 rounded-full bg-white/[0.05] border border-white/[0.08] text-[#C7C4BC] text-[11px]"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(p.id)}
+                        className="min-h-[34px] px-2.5 rounded-full text-rose-300 text-[11px] ml-auto"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* ── DESKTOP VIEW (>=768px UNCHANGED) ─────────────────────────── */}
+      <div className="hidden md:block space-y-6">
       {/* Top Banner Header */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-card border border-border p-5 rounded-xl">
         <div>
@@ -679,6 +899,7 @@ export default function PriorityPage() {
           </div>
         </DndContext>
       )}
+      </div>
 
       {/* Create / Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

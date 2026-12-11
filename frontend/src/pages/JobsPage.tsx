@@ -19,6 +19,11 @@ import { cn } from '../lib/utils';
 import { JobReviewModal } from '../components/job-review-modal';
 import { usePdfBlobUrl } from '../hooks/usePdfBlobUrl';
 import { JobFormDialog, type JobFormSubmitPayload } from '../components/jobs/JobFormDialog';
+import {
+  MobileEmptyState,
+  MobileMetricStrip,
+  MobileSegmentedRail,
+} from '../components/mobile/LivingPrimitives';
 
 interface Resume {
   id: string; name: string; fileUrl: string; fileName: string;
@@ -241,6 +246,7 @@ export function JobsPage() {
 
   // Contacts list for linking
   const [contacts, setContacts] = useState<Array<{ id: string; name: string; company?: string; role?: string }>>([]);
+  const [mobileStage, setMobileStage] = useState<'ALL' | JobStatus>('ALL');
 
   const fetchJobs = async () => {
     try {
@@ -421,6 +427,14 @@ export function JobsPage() {
     { label: 'Rejected', status: 'REJECTED', color: 'border-t-rose-400' }
   ];
 
+  const mobileFilteredJobs =
+    mobileStage === 'ALL' ? filteredJobs : filteredJobs.filter((j) => j.status === mobileStage);
+
+  const activePipelineCount = jobs.filter((j) =>
+    ['APPLIED', 'OA', 'INTERVIEW'].includes(j.status)
+  ).length;
+  const interviewStageCount = jobs.filter((j) => j.status === 'INTERVIEW').length;
+
   return (
     <div className="space-y-6">
       {/* Hidden File Input for Per-Job Resume Upload */}
@@ -432,8 +446,49 @@ export function JobsPage() {
         onChange={handleJobResumeFileSelected}
       />
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      {/* ── MOBILE LIVING OS CAREER PIPELINE HEADER (<768px) ────────── */}
+      <div className="md:hidden space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/email-enquiries"
+            className="min-h-[40px] px-3 rounded-full bg-[#151619] border border-white/[0.08] text-xs font-medium text-[#C7C4BC] inline-flex items-center gap-1.5"
+          >
+            <Mail className="w-3.5 h-3.5 text-sky-300" />
+            <span>Enquiries</span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setResumeTab((v) => !v)}
+            className={cn(
+              'min-h-[40px] px-3 rounded-full border text-xs font-medium inline-flex items-center gap-1.5',
+              resumeTab
+                ? 'bg-[#E4A84B]/15 border-[#E4A84B]/35 text-[#E4A84B]'
+                : 'bg-[#151619] border-white/[0.08] text-[#C7C4BC]'
+            )}
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>Resumes ({resumes.length})</span>
+          </button>
+          <Button
+            type="button"
+            onClick={handleAddJobClick}
+            className="min-h-[40px] px-4 rounded-full bg-[#E4A84B] text-[#0E0F11] hover:bg-[#E4A84B]/90 text-xs font-semibold ml-auto"
+          >
+            <Plus className="w-3.5 h-3.5 mr-1" /> Log App
+          </Button>
+        </div>
+
+        <MobileMetricStrip
+          items={[
+            { label: 'Total Apps', value: jobs.length, tone: 'default' },
+            { label: 'Active', value: activePipelineCount, tone: 'amber' },
+            { label: 'Interviews', value: interviewStageCount, tone: 'emerald' },
+          ]}
+        />
+      </div>
+
+      {/* Desktop Header */}
+      <div className="hidden md:flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-xl font-semibold text-foreground flex items-center gap-2">
             <span>Job Applications</span>
@@ -888,26 +943,144 @@ export function JobsPage() {
         </div>
       )}
 
-      {/* Search Filter */}
-      <div className="flex gap-3 items-center bg-card border border-border p-4 rounded-lg max-w-md">
-        <div className="relative w-full">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search company, role, resume..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="pl-9 bg-secondary/30"
+      {/* Search Filter + Mobile Stage Rail */}
+      <div className="space-y-2.5 md:space-y-0">
+        <div className="flex gap-3 items-center md:bg-card md:border md:border-border md:p-4 rounded-lg md:max-w-md">
+          <div className="relative w-full">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search company, role, resume..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              className="pl-9 min-h-[44px] md:min-h-0 bg-secondary/30"
+            />
+          </div>
+        </div>
+
+        <div className="md:hidden">
+          <MobileSegmentedRail
+            ariaLabel="Filter applications by stage"
+            value={mobileStage}
+            onChange={setMobileStage}
+            options={[
+              { value: 'ALL', label: 'All', count: filteredJobs.length },
+              ...columns.map((c) => ({
+                value: c.status,
+                label: c.status === 'OA' ? 'OA' : c.label.split(' ')[0],
+                count: filteredJobs.filter((j) => j.status === c.status).length,
+              })),
+            ]}
           />
         </div>
       </div>
 
-      {/* Kanban Board Layout */}
+      {/* Pipeline View (Mobile Stage List + Desktop Kanban) */}
       {loading ? (
         <div className="flex items-center justify-center py-20">
           <Loader2 className="w-8 h-8 text-primary animate-spin" />
         </div>
       ) : (
-        <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-thin">
+        <>
+          {/* Mobile Stage-Segmented Pipeline (<768px) */}
+          <div className="md:hidden">
+            {mobileFilteredJobs.length === 0 ? (
+              <MobileEmptyState
+                icon={Briefcase}
+                title="No applications in this stage"
+                description="Log an application or switch pipeline stages above."
+                actionLabel="Log Application"
+                onAction={handleAddJobClick}
+              />
+            ) : (
+              <div className="os-surface rounded-2xl overflow-hidden os-hairline-list">
+                {mobileFilteredJobs.map((job) => (
+                  <div
+                    key={job.id}
+                    id={`mobile-job-card-${job.id}`}
+                    className={cn(
+                      'p-3.5 space-y-2.5',
+                      highlightJobId === job.id && 'bg-[#E4A84B]/[0.08]'
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[#F3F1EC] leading-snug">{job.company}</p>
+                        <p className="text-xs text-[#9B9993] mt-0.5">{job.role}</p>
+                      </div>
+                      <select
+                        aria-label={`Change stage for ${job.company}`}
+                        value={job.status}
+                        onChange={(e) => updateJobStatus(job, e.target.value as JobStatus)}
+                        className="h-8 px-2.5 rounded-full text-[11px] font-medium shrink-0"
+                      >
+                        {JOB_STATUSES.map((st) => (
+                          <option key={st} value={st}>{st.replace('_', ' ')}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#8C8A84]">
+                      <span>{new Date(job.appliedDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
+                      {job.location && <span>· {job.location}</span>}
+                      {job.salary && <span>· {job.salary}</span>}
+                      {job.sourceEnquiry && (
+                        <Link
+                          to={`/email-enquiries?enquiryId=${job.sourceEnquiry.id}`}
+                          className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-400/30"
+                        >
+                          <Mail className="w-2.5 h-2.5" /> From Enquiry
+                        </Link>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      {(job.resumePath || job.resume) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openPdfPreview(
+                              job.resumePath || job.resume!.fileUrl,
+                              `${job.company} Resume`
+                            )
+                          }
+                          className="min-h-[34px] px-2.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-[11px] text-[#C7C4BC] inline-flex items-center gap-1"
+                        >
+                          <Eye className="w-3 h-3 text-[#E4A84B]" /> Resume
+                        </button>
+                      )}
+                      {job.jobUrl && (
+                        <a
+                          href={job.jobUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="min-h-[34px] px-2.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-[11px] text-sky-400 inline-flex items-center gap-1"
+                        >
+                          <ExternalLink className="w-3 h-3" /> Link
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditModal(job)}
+                        className="min-h-[34px] px-2.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-[11px] text-[#C7C4BC] ml-auto"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(job.id)}
+                        className="min-h-[34px] px-2.5 rounded-full text-[11px] text-rose-400"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Desktop Kanban Board Layout (>=768px UNCHANGED) */}
+          <div className="hidden md:flex gap-4 overflow-x-auto pb-4 scrollbar-thin">
           {columns.map(col => {
             const colJobs = filteredJobs.filter(j => j.status === col.status);
             return (
@@ -1145,6 +1318,7 @@ export function JobsPage() {
             );
           })}
         </div>
+        </>
       )}
 
       {/* Log / Edit Job Application Modal */}

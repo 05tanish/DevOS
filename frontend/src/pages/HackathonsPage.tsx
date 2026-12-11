@@ -1,5 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Plus, Search, Users, Trophy, Calendar, ExternalLink, Edit2, Trash2, Link as LinkIcon } from 'lucide-react';
+import {
+  MobileEmptyState,
+  MobileMetricStrip,
+  MobileSegmentedRail,
+} from '@/components/mobile/LivingPrimitives';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -171,7 +176,153 @@ export default function HackathonsPage() {
   };
 
   return (
-    <div className="container mx-auto p-4 md:p-6 space-y-6">
+    <div className="md:container md:mx-auto md:p-6 space-y-6">
+      {/* Mobile Opportunity Discovery (< md) */}
+      <div className="md:hidden space-y-4 pb-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-[#F5F2EB]">Hackathons</h1>
+            <p className="text-xs text-[#8E929B]">Deadlines, teams, and submissions</p>
+          </div>
+          <Button onClick={openCreate} size="sm" className="min-h-[44px] rounded-xl px-3.5 gap-1.5">
+            <Plus className="w-4 h-4" />
+            Add
+          </Button>
+        </div>
+
+        {stats && (
+          <MobileMetricStrip
+            items={[
+              { label: 'Total', value: stats.total ?? 0, tone: 'default' },
+              { label: 'Building', value: stats.building ?? 0, tone: 'amber' },
+              { label: 'Won', value: stats.won ?? 0, tone: 'emerald' },
+            ]}
+          />
+        )}
+
+        <div className="relative">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8E929B]" />
+          <Input
+            placeholder="Search hackathons or ideas..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-10 h-11 rounded-xl bg-[#151619] border-white/[0.08] text-base text-[#F5F2EB] placeholder:text-[#636770]"
+          />
+        </div>
+
+        <MobileSegmentedRail
+          value={activeStatus}
+          onChange={setActiveStatus}
+          options={[
+            { value: 'all', label: 'All', count: hackathons.length },
+            { value: 'registered', label: 'Registered' },
+            { value: 'building', label: 'Building' },
+            { value: 'submitted', label: 'Submitted' },
+            { value: 'results_awaited', label: 'Results' },
+            { value: 'won', label: 'Won' },
+          ]}
+        />
+
+        {filtered.length === 0 ? (
+          <MobileEmptyState
+            icon={Trophy}
+            title="No hackathons found"
+            description="Track registrations, teammates, ideas, and submission deadlines."
+            actionLabel="Add Hackathon"
+            onAction={openCreate}
+          />
+        ) : (
+          <div className="os-surface rounded-2xl overflow-hidden os-hairline-list">
+            {filtered.map((h) => {
+              const s = STATUSES.find((st) => st.value === h.status);
+              const todayStr = new Date().toISOString().slice(0, 10);
+              const daysLeft = h.deadline
+                ? Math.round(
+                    (new Date(h.deadline.slice(0, 10)).getTime() - new Date(todayStr).getTime()) / 86400000,
+                  )
+                : null;
+              return (
+                <div
+                  key={h.id}
+                  onClick={() => setDetailItem(h)}
+                  className="px-4 py-3.5 space-y-2 active:bg-white/[0.03] transition-colors cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-[15px] font-medium text-[#F5F2EB] truncate">{h.name}</h3>
+                      {h.idea && (
+                        <p className="text-xs text-[#8E929B] line-clamp-2 mt-0.5">{h.idea}</p>
+                      )}
+                    </div>
+                    <Badge className={`${s?.color ?? 'bg-gray-500'} text-[10px] shrink-0`} variant="secondary">
+                      {s?.label ?? h.status}
+                    </Badge>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#8E929B]">
+                    {h.deadline && (
+                      <span
+                        className={
+                          daysLeft !== null && daysLeft >= 0 && daysLeft <= 7
+                            ? 'text-[#E4A84B] font-medium'
+                            : ''
+                        }
+                      >
+                        Due {format(new Date(h.deadline), 'MMM d')}
+                        {daysLeft !== null && daysLeft >= 0
+                          ? daysLeft === 0
+                            ? ' (Today)'
+                            : ` (${daysLeft}d)`
+                          : ''}
+                      </span>
+                    )}
+                    {h.teamMembers?.length > 0 && (
+                      <span>· {h.teamMembers.length} member{h.teamMembers.length !== 1 ? 's' : ''}</span>
+                    )}
+                    {h.prize && (
+                      <span className="text-emerald-400 font-medium">· 🏆 {h.prize}</span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-0.5">
+                    <div className="flex flex-wrap gap-1">
+                      {h.techStack?.slice(0, 3).map((t, i) => (
+                        <span
+                          key={i}
+                          className="text-[10px] px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.06] text-[#8E929B]"
+                        >
+                          {t}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => openEdit(h)}
+                        className="h-8 w-8 rounded-lg flex items-center justify-center text-[#8E929B] hover:text-[#F5F2EB]"
+                        aria-label="Edit hackathon"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteId(h.id)}
+                        className="h-8 w-8 rounded-lg flex items-center justify-center text-red-400/80 hover:text-red-400"
+                        aria-label="Delete hackathon"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Desktop View */}
+      <div className="hidden md:block space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -274,6 +425,7 @@ export default function HackathonsPage() {
           ))}
         </div>
       )}
+      </div>
 
       {/* Create/Edit Dialog */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>

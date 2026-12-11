@@ -119,11 +119,14 @@ export function MobileProfileSheet({ open, onClose }: MobileProfileSheetProps) {
           onClose();
         }
       }}
-      className="md:hidden m-0 mt-auto mx-auto w-full max-w-lg max-h-[88svh] rounded-t-[26px] border-t border-white/[0.12] bg-[#141413] p-0 text-[#F5F3EE] shadow-2xl backdrop:bg-black/75"
+      className="md:hidden m-0 mt-auto mx-auto w-full max-w-lg max-h-[88svh] rounded-t-[26px] border-t border-white/[0.12] bg-[#111215] p-0 text-[#F3F1EC] shadow-2xl backdrop:bg-black/75"
     >
       <div className="flex flex-col max-h-[88svh]">
+        <div className="pt-2.5 flex justify-center shrink-0" aria-hidden="true">
+          <div className="w-10 h-1 rounded-full bg-white/[0.14]" />
+        </div>
         {/* Header with Profile Summary */}
-        <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-4 border-b border-white/[0.08] shrink-0">
+        <div className="flex items-center justify-between gap-3 px-5 pt-3 pb-4 border-b border-white/[0.08] shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-12 h-12 rounded-full bg-amber-500/20 border border-amber-400/35 flex items-center justify-center shrink-0">
               <span className="text-base font-bold text-[#E5A23C]">{initial}</span>
@@ -181,13 +184,21 @@ export function MobileProfileSheet({ open, onClose }: MobileProfileSheetProps) {
             </button>
           ))}
 
-          {/* Current Theme Status (honest readout; DevOS uses dark editorial theme) */}
-          <div className="px-3.5 py-2.5 rounded-2xl bg-white/[0.025] border border-white/[0.06] flex items-center justify-between text-xs text-stone-400">
-            <span className="flex items-center gap-2">
-              <Palette className="w-3.5 h-3.5 text-stone-400" />
-              Appearance
-            </span>
-            <span className="font-medium text-stone-300">Obsidian Dark</span>
+          {/* System Runtime & Theme Readout */}
+          <div className="px-3.5 py-2.5 rounded-2xl bg-[#151619] border border-white/[0.075] space-y-1.5 text-xs text-[#9B9993]">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2">
+                <Palette className="w-3.5 h-3.5" aria-hidden="true" />
+                Appearance
+              </span>
+              <span className="font-medium text-[#F3F1EC]">Graphite Living OS</span>
+            </div>
+            <div className="flex items-center justify-between border-t border-white/[0.06] pt-1.5">
+              <span>PWA Mode</span>
+              <span className={cn('font-medium', isStandalone ? 'text-emerald-400' : 'text-[#E4A84B]')}>
+                {isStandalone ? 'Installed Standalone' : 'Browser Session'}
+              </span>
+            </div>
           </div>
         </div>
 

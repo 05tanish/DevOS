@@ -204,13 +204,23 @@ export function NotificationCenterDrawer({
               </p>
             </div>
           ) : (
-            notifications.map((item) => (
+            [...notifications]
+              .sort((a, b) => {
+                const aUnread = a.readAt ? 0 : 1;
+                const bUnread = b.readAt ? 0 : 1;
+                if (aUnread !== bUnread) return bUnread - aUnread;
+                const pWeight = { URGENT: 4, HIGH: 3, NORMAL: 2, LOW: 1 };
+                return (pWeight[b.priority] || 0) - (pWeight[a.priority] || 0);
+              })
+              .map((item) => (
               <div
                 key={item.id}
                 className={cn(
-                  'rounded-lg border p-3 space-y-2 transition-colors',
+                  'rounded-xl border p-3 space-y-2 transition-colors',
                   item.readAt
                     ? 'bg-secondary/20 border-border/60'
+                    : item.priority === 'URGENT' || item.priority === 'HIGH'
+                    ? 'bg-amber-500/[0.08] border-amber-400/35'
                     : 'bg-secondary/50 border-primary/30'
                 )}
               >
@@ -220,10 +230,24 @@ export function NotificationCenterDrawer({
                     onClick={() => handleMarkRead(item)}
                     className="text-left flex-1 min-w-0"
                   >
-                    <p className="text-xs font-semibold text-foreground">{item.title}</p>
+                    <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                      {!item.readAt && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
+                      )}
+                      <span className="truncate">{item.title}</span>
+                    </p>
                     <p className="text-xs text-muted-foreground mt-0.5">{item.message}</p>
                   </button>
-                  <span className="text-[10px] text-muted-foreground shrink-0">
+                  <span
+                    className={cn(
+                      'text-[10px] font-semibold px-1.5 py-0.5 rounded-full border shrink-0',
+                      item.priority === 'URGENT'
+                        ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                        : item.priority === 'HIGH'
+                        ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                        : 'bg-secondary/50 text-muted-foreground border-border'
+                    )}
+                  >
                     {item.priority}
                   </span>
                 </div>
@@ -235,27 +259,30 @@ export function NotificationCenterDrawer({
                       <button
                         type="button"
                         onClick={() => handleMarkRead({ ...item, actionUrl: null })}
-                        className="p-1 hover:text-foreground"
+                        className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-md hover:text-foreground hover:bg-secondary/60"
                         title="Mark read"
+                        aria-label="Mark notification read"
                       >
-                        <Check className="w-3.5 h-3.5" />
+                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => handleSnooze(item.id)}
-                      className="p-1 hover:text-foreground"
+                      className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-md hover:text-foreground hover:bg-secondary/60"
                       title="Snooze 1h"
+                      aria-label="Snooze notification for 1 hour"
                     >
-                      <Clock className="w-3.5 h-3.5" />
+                      <Clock className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDismiss(item.id)}
-                      className="p-1 hover:text-destructive"
+                      className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-md hover:text-destructive hover:bg-destructive/10"
                       title="Dismiss"
+                      aria-label="Dismiss notification"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -264,7 +291,7 @@ export function NotificationCenterDrawer({
           )}
         </div>
 
-        <div className="border-t border-border p-3 shrink-0">
+        <div className="border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] shrink-0">
           <Button
             type="button"
             variant="outline"

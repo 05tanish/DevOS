@@ -418,14 +418,14 @@ export function AssistantDrawer() {
                 }
               }}
               placeholder="Ask DevOS or speak (e.g., Kal mujhe follow-up karna hai)..."
-              className="flex-1 p-2.5 text-xs rounded-lg resize-none"
+              className="flex-1 p-2.5 text-base md:text-xs rounded-lg resize-none"
             />
             <Button
               type="submit"
               size="icon"
               disabled={sending || !input.trim()}
               aria-label="Send message"
-              className="h-10 w-10 shrink-0"
+              className="h-11 w-11 md:h-10 md:w-10 shrink-0"
             >
               {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             </Button>

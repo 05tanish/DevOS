@@ -11,6 +11,10 @@ import { Badge } from '../components/ui/badge';
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter
 } from '../components/ui/dialog';
+import {
+  MobileEmptyState,
+  MobileSegmentedRail,
+} from '../components/mobile/LivingPrimitives';
 
 interface Contact {
   id: string;
@@ -198,7 +202,125 @@ export function ContactsPage() {
   }
 
   return (
-    <div className="h-full flex flex-col bg-background">
+    <div className="h-full flex flex-col md:bg-background">
+      {/* ── MOBILE LIVING OS NETWORK DIRECTORY (<768px) ──────────────── */}
+      <div className="md:hidden space-y-4 pb-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs text-[#9B9993]">{contacts.length} contacts</p>
+          <Button
+            type="button"
+            onClick={openCreateModal}
+            className="min-h-[42px] px-4 rounded-full bg-[#E4A84B] text-[#0E0F11] hover:bg-[#E4A84B]/90 text-xs font-semibold"
+          >
+            <Plus className="w-3.5 h-3.5 mr-1.5" /> Add Contact
+          </Button>
+        </div>
+
+        <div className="relative">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6D6C68]" />
+          <Input
+            placeholder="Search contacts, company, role..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-10 min-h-[44px]"
+          />
+        </div>
+
+        <MobileSegmentedRail
+          ariaLabel="Filter contacts by relation"
+          value={filterRelation || 'ALL'}
+          onChange={(val) => setFilterRelation(val === 'ALL' ? '' : val)}
+          options={[
+            { value: 'ALL', label: 'All' },
+            ...RELATIONS.map((rel) => ({ value: rel, label: formatRelation(rel) })),
+          ]}
+        />
+
+        {contacts.length === 0 ? (
+          <MobileEmptyState
+            icon={Users}
+            title="No contacts found"
+            description="Save recruiters, referrals, HR contacts, and mentors."
+            actionLabel="Add Contact"
+            onAction={openCreateModal}
+          />
+        ) : (
+          <div className="os-surface rounded-2xl overflow-hidden os-hairline-list">
+            {contacts.map((contact) => (
+              <div key={contact.id} className="p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#F3F1EC] truncate">{contact.name}</p>
+                    <p className="text-xs text-[#9B9993] truncate">
+                      {[contact.role, contact.company].filter(Boolean).join(' · ') || 'Contact'}
+                    </p>
+                  </div>
+                  {contact.relation && (
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-[#C7C4BC] shrink-0">
+                      {formatRelation(contact.relation)}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {contact.email && (
+                    <a
+                      href={`mailto:${contact.email}`}
+                      className="min-h-[34px] px-2.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-[11px] text-[#F3F1EC] inline-flex items-center gap-1"
+                    >
+                      <Mail className="w-3 h-3 text-sky-300" /> Email
+                    </a>
+                  )}
+                  {contact.phone && (
+                    <a
+                      href={`tel:${contact.phone}`}
+                      className="min-h-[34px] px-2.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-[11px] text-[#F3F1EC] inline-flex items-center gap-1"
+                    >
+                      <Phone className="w-3 h-3 text-emerald-300" /> Call
+                    </a>
+                  )}
+                  {contact.whatsappNumber && (
+                    <button
+                      type="button"
+                      onClick={() => openWhatsApp(contact.whatsappNumber!)}
+                      className="min-h-[34px] px-2.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-[11px] text-[#F3F1EC] inline-flex items-center gap-1"
+                    >
+                      <MessageCircle className="w-3 h-3 text-emerald-400" /> WhatsApp
+                    </button>
+                  )}
+                  {contact.linkedinUrl && (
+                    <a
+                      href={contact.linkedinUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[34px] px-2.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-[11px] text-sky-400 inline-flex items-center gap-1"
+                    >
+                      <ExternalLink className="w-3 h-3" /> LinkedIn
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(contact)}
+                    className="min-h-[34px] px-2.5 rounded-full text-[11px] text-[#C7C4BC] ml-auto"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(contact.id)}
+                    className="min-h-[34px] px-2 rounded-full text-[11px] text-rose-400"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ── DESKTOP VIEW (>=768px UNCHANGED) ────────────────────────── */}
+      <div className="hidden md:flex md:flex-col h-full">
       {/* Header */}
       <div className="border-b border-border px-4 md:px-6 py-4 shrink-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -356,6 +478,7 @@ export function ContactsPage() {
             ))}
           </div>
         )}
+      </div>
       </div>
 
       {/* Create/Edit Modal */}

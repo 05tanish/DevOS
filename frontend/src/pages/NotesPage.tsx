@@ -251,10 +251,10 @@ export function NotesPage() {
   const allCategories = Array.from(new Set(notes.map(n => n.category).filter(Boolean)));
 
   return (
-    <div className="flex h-[calc(100vh-80px)] border border-border rounded-xl bg-card overflow-hidden">
+    <div className="flex min-h-[calc(100dvh-10.5rem)] md:h-[calc(100vh-80px)] border border-white/[0.08] md:border-border rounded-2xl md:rounded-xl bg-[#151619] md:bg-card overflow-hidden">
       {/* Sidebar - list of notes */}
       <div className={cn(
-        "w-full md:w-80 border-r border-border flex flex-col h-full shrink-0",
+        "w-full md:w-80 border-r border-white/[0.07] md:border-border flex flex-col h-full shrink-0",
         selectedNote && "hidden md:flex"
       )}>
         {/* Sidebar Header */}
@@ -292,12 +292,12 @@ export function NotesPage() {
           </div>
 
           <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               placeholder="Search notes..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="pl-8 h-9 text-xs bg-secondary/30"
+              className="pl-9 h-10 md:h-9 text-base md:text-xs bg-secondary/30"
             />
           </div>
 

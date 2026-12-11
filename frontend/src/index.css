@@ -395,45 +395,91 @@ dialog::backdrop {
   }
 }
 
-/* ─── Mobile-Only Editorial Obsidian Visual System (<768px) ── */
+/* ─── Mobile-Only Living OS Graphite Design System (<768px) ─── */
 .font-editorial-serif {
   font-family: 'Instrument Serif', Georgia, Cambria, 'Times New Roman', serif;
 }
 
 .mobile-frosted-card {
-  background: linear-gradient(155deg, rgba(35, 33, 29, 0.86) 0%, rgba(19, 19, 17, 0.9) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.085);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 28px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(160deg, rgba(25, 26, 30, 0.94) 0%, rgba(19, 20, 24, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.3);
 }
 
 .mobile-ai-banner {
   background:
-    radial-gradient(circle at 12% 15%, rgba(229, 155, 56, 0.14), transparent 55%),
-    radial-gradient(circle at 88% 85%, rgba(99, 102, 241, 0.1), transparent 55%),
-    linear-gradient(160deg, rgba(34, 32, 28, 0.88), rgba(20, 20, 18, 0.92));
-  border: 1px solid rgba(255, 255, 255, 0.1);
+    radial-gradient(circle at 10% 15%, rgba(228, 168, 75, 0.11), transparent 55%),
+    radial-gradient(circle at 90% 85%, rgba(96, 165, 250, 0.07), transparent 55%),
+    linear-gradient(160deg, rgba(24, 25, 30, 0.95), rgba(18, 19, 23, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 .mobile-fab-glow {
-  background: radial-gradient(circle at 35% 30%, #4b3d26 0%, #241f18 55%, #181715 100%);
-  border: 1px solid rgba(229, 155, 56, 0.35);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 22px rgba(229, 155, 56, 0.22);
+  background: radial-gradient(circle at 35% 30%, #3d3221 0%, #221d16 58%, #16171a 100%);
+  border: 1px solid rgba(228, 168, 75, 0.42);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), 0 0 18px rgba(228, 168, 75, 0.18);
+}
+
+.os-surface {
+  background-color: #151619;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+}
+
+.os-surface-elevated {
+  background: linear-gradient(165deg, rgba(28, 29, 34, 0.96) 0%, rgba(21, 22, 25, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+}
+
+.os-hairline-list > * + * {
+  border-top: 1px solid rgba(255, 255, 255, 0.065);
+}
+
+@keyframes os-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.os-view-enter {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .os-view-enter {
+    animation: os-enter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
 }
 
 @media (max-width: 767px) {
   html {
-    scroll-padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
   }
 
   .mobile-obsidian-bg {
-    background-color: #0d0d0c;
+    background-color: #0e0f11;
     background-image:
-      radial-gradient(circle at 88% 6%, rgba(180, 128, 60, 0.16) 0%, transparent 42%),
-      radial-gradient(circle at 12% 38%, rgba(120, 92, 56, 0.09) 0%, transparent 46%);
+      radial-gradient(circle at 86% 4%, rgba(228, 168, 75, 0.09) 0%, transparent 40%),
+      radial-gradient(circle at 12% 38%, rgba(96, 165, 250, 0.05) 0%, transparent 44%);
   }
 
   .mobile-page-shell {
     padding: 1rem;
+  }
+
+  .os-mobile-shell h1,
+  .os-mobile-shell h2,
+  .os-mobile-shell h3 {
+    text-wrap: balance;
+  }
+
+  .os-mobile-shell p,
+  .os-mobile-shell li {
+    text-wrap: pretty;
   }
 }
 
@@ -449,7 +495,9 @@ dialog::backdrop {
 @media (forced-colors: active) {
   .mobile-frosted-card,
   .mobile-ai-banner,
-  .mobile-fab-glow {
+  .mobile-fab-glow,
+  .os-surface,
+  .os-surface-elevated {
     border: 1px solid CanvasText;
     background: Canvas;
   }

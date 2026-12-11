@@ -43,6 +43,11 @@ import {
 } from '../components/jobs/JobFormDialog';
 import { cn } from '../lib/utils';
 import { toast } from 'sonner';
+import {
+  MobileAmbientBanner,
+  MobileMetricStrip,
+  MobileSegmentedRail,
+} from '../components/mobile/LivingPrimitives';
 
 const STATUS_BADGE_STYLES: Record<EmailEnquiryStatus, string> = {
   SENT: 'bg-sky-500/10 text-sky-400 border-sky-500/25',
@@ -344,8 +349,71 @@ export function EmailEnquiriesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      {/* ── MOBILE LIVING OS ENQUIRIES HEADER & CONTROLS (<768px) ──── */}
+      <div className="md:hidden space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <Link
+            to="/jobs"
+            className="min-h-[40px] px-3 rounded-full bg-[#151619] border border-white/[0.08] text-xs font-medium text-[#C7C4BC] inline-flex items-center gap-1.5"
+          >
+            <Briefcase className="w-3.5 h-3.5 text-[#E4A84B]" />
+            <span>Job Pipeline</span>
+          </Link>
+          <Button
+            type="button"
+            onClick={openCreateModal}
+            className="min-h-[42px] px-4 rounded-full bg-[#E4A84B] text-[#0E0F11] hover:bg-[#E4A84B]/90 text-xs font-semibold"
+          >
+            <Plus className="w-3.5 h-3.5 mr-1.5" /> Log Enquiry
+          </Button>
+        </div>
+
+        <MobileMetricStrip
+          items={[
+            { label: 'Enquiries', value: summary.total, tone: 'default' },
+            { label: 'Replied', value: summary.repliesReceived, tone: 'emerald' },
+            { label: 'Follow-ups', value: summary.followUpsRequired, tone: summary.followUpsRequired > 0 ? 'amber' : 'default' },
+          ]}
+        />
+
+        {summary.overdueCount > 0 && (
+          <MobileAmbientBanner
+            title="Follow-ups Overdue"
+            message={`${summary.overdueCount} company ${summary.overdueCount === 1 ? 'enquiry is' : 'enquiries are'} past the scheduled follow-up date.`}
+            tone="rose"
+            actionLabel={overdueOnly ? 'Show All' : 'Filter Overdue'}
+            onAction={() => setOverdueOnly((v) => !v)}
+          />
+        )}
+
+        <div className="space-y-2.5">
+          <div className="relative">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6D6C68]" />
+            <Input
+              placeholder="Search company, HR email, resume..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-10 min-h-[44px]"
+            />
+          </div>
+
+          <MobileSegmentedRail
+            ariaLabel="Filter email enquiries by status"
+            value={statusFilter}
+            onChange={(val) => setStatusFilter(val)}
+            options={[
+              { value: 'ALL', label: 'All', count: summary.total },
+              ...EMAIL_ENQUIRY_STATUSES.map((st) => ({
+                value: st,
+                label: EMAIL_ENQUIRY_STATUS_LABELS[st],
+              })),
+            ]}
+          />
+        </div>
+      </div>
+
+      {/* Desktop Header */}
+      <div className="hidden md:flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-xl font-semibold text-foreground flex items-center gap-2">
             <Mail className="w-5 h-5 text-primary" />
@@ -372,8 +440,8 @@ export function EmailEnquiriesPage() {
         </div>
       </div>
 
-      {/* Summary Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* Desktop Summary Stats */}
+      <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-card border border-border rounded-xl p-4">
           <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Total Enquiries</p>
           <p className="text-2xl font-bold text-foreground tabular-nums mt-1">{summary.total}</p>
@@ -404,8 +472,8 @@ export function EmailEnquiriesPage() {
         </button>
       </div>
 
-      {/* Search, Filters & Sorting */}
-      <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+      {/* Desktop Search, Filters & Sorting */}
+      <div className="hidden md:block bg-card border border-border rounded-xl p-4 space-y-3">
         <div className="flex flex-col md:flex-row gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -692,8 +760,8 @@ export function EmailEnquiriesPage() {
             </div>
           </div>
 
-          {/* Mobile / PWA Card List View */}
-          <div className="md:hidden space-y-3">
+          {/* Mobile / PWA Hairline List View */}
+          <div className="md:hidden os-surface rounded-2xl overflow-hidden os-hairline-list">
             {filteredEnquiries.map((enquiry) => {
               const overdue = isOverdueFollowUp(enquiry);
               const isConverted =
@@ -703,8 +771,8 @@ export function EmailEnquiriesPage() {
                 <div
                   key={enquiry.id}
                   className={cn(
-                    'bg-card border rounded-xl p-4 space-y-3',
-                    overdue ? 'border-rose-500/50 bg-rose-500/[0.04]' : 'border-border'
+                    'p-3.5 space-y-2.5',
+                    overdue && 'bg-rose-500/[0.04]'
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -712,13 +780,13 @@ export function EmailEnquiriesPage() {
                       <button
                         type="button"
                         onClick={() => setDetailEnquiry(enquiry)}
-                        className="text-sm font-bold text-foreground text-left truncate block"
+                        className="text-sm font-semibold text-[#F3F1EC] text-left truncate block"
                       >
                         {enquiry.companyName}
                       </button>
                       <a
                         href={`mailto:${enquiry.hrEmail}`}
-                        className="text-xs text-muted-foreground hover:text-primary break-all block mt-0.5"
+                        className="text-xs text-[#8C8A84] hover:text-[#E4A84B] break-all block mt-0.5"
                       >
                         {enquiry.hrEmail}
                       </a>
@@ -731,86 +799,60 @@ export function EmailEnquiriesPage() {
                     </Badge>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground pt-1 border-t border-border/50">
-                    <div>
-                      <span className="text-[10px] uppercase block text-muted-foreground/80">Date Sent</span>
-                      <span className="text-foreground font-medium">{formatDisplayDate(enquiry.dateSent)}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase block text-muted-foreground/80">Resume</span>
-                      <span className="text-foreground font-medium truncate block">
-                        {enquiry.resumeAttached ? (enquiry.resumeVersion || 'Yes') : 'No'}
-                      </span>
-                    </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#9B9993]">
+                    <span>Sent {formatDisplayDate(enquiry.dateSent)}</span>
+                    <span>· Resume: {enquiry.resumeAttached ? (enquiry.resumeVersion || 'Yes') : 'No'}</span>
                     {enquiry.followUpDate && (
-                      <div className="col-span-2 flex items-center justify-between pt-1">
-                        <span className={cn('text-xs flex items-center gap-1', overdue ? 'text-rose-400 font-semibold' : 'text-muted-foreground')}>
-                          <Calendar className="w-3.5 h-3.5" />
-                          Follow-up: {formatDisplayDate(enquiry.followUpDate)}
-                        </span>
-                        {overdue && (
-                          <Badge variant="outline" className="text-[10px] bg-rose-500/15 text-rose-400 border-rose-500/30">
-                            Overdue
-                          </Badge>
-                        )}
-                      </div>
+                      <span className={cn('inline-flex items-center gap-1', overdue ? 'text-rose-400 font-semibold' : 'text-[#9B9993]')}>
+                        <Calendar className="w-3 h-3" />
+                        {overdue ? 'Overdue: ' : 'Follow-up: '}
+                        {formatDisplayDate(enquiry.followUpDate)}
+                      </span>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap gap-2 pt-2 border-t border-border/50">
-                    <Button
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    <button
                       type="button"
-                      size="sm"
-                      variant="outline"
                       onClick={() => setDetailEnquiry(enquiry)}
-                      className="min-h-[40px] flex-1 text-xs"
+                      className="min-h-[34px] px-3 rounded-full bg-white/[0.05] border border-white/[0.08] text-[11px] text-[#C7C4BC] inline-flex items-center gap-1"
                     >
-                      <Eye className="w-3.5 h-3.5 mr-1" /> Details
-                    </Button>
+                      <Eye className="w-3 h-3" /> Notes
+                    </button>
 
                     {isConverted && enquiry.convertedJobId ? (
-                      <Button
+                      <button
                         type="button"
-                        size="sm"
-                        variant="outline"
                         onClick={() => navigate(`/jobs?highlightJobId=${enquiry.convertedJobId}`)}
-                        className="min-h-[40px] flex-1 text-xs text-violet-400 border-violet-500/30"
+                        className="min-h-[34px] px-3 rounded-full bg-violet-500/12 border border-violet-400/30 text-[11px] font-medium text-violet-300 inline-flex items-center gap-1"
                       >
-                        <Briefcase className="w-3.5 h-3.5 mr-1" /> View App
-                      </Button>
+                        <Briefcase className="w-3 h-3" /> View App
+                      </button>
                     ) : (
-                      <Button
+                      <button
                         type="button"
-                        size="sm"
-                        variant="outline"
                         disabled={isConverted}
                         onClick={() => handleStartConversion(enquiry)}
-                        className="min-h-[40px] flex-1 text-xs text-primary border-primary/30"
+                        className="min-h-[34px] px-3 rounded-full bg-[#E4A84B]/14 border border-[#E4A84B]/30 text-[11px] font-semibold text-[#E4A84B] inline-flex items-center gap-1"
                       >
-                        <ArrowRightLeft className="w-3.5 h-3.5 mr-1" /> Convert
-                      </Button>
+                        <ArrowRightLeft className="w-3 h-3" /> Convert
+                      </button>
                     )}
 
-                    <Button
+                    <button
                       type="button"
-                      size="sm"
-                      variant="ghost"
                       onClick={() => openEditModal(enquiry)}
-                      className="min-h-[40px] px-3"
-                      aria-label="Edit enquiry"
+                      className="min-h-[34px] px-2.5 rounded-full text-[11px] text-[#C7C4BC] ml-auto"
                     >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </Button>
-                    <Button
+                      Edit
+                    </button>
+                    <button
                       type="button"
-                      size="sm"
-                      variant="ghost"
                       onClick={() => handleDeleteEnquiry(enquiry)}
-                      className="min-h-[40px] px-3 text-destructive"
-                      aria-label="Delete enquiry"
+                      className="min-h-[34px] px-2 rounded-full text-[11px] text-rose-400"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
+                      Delete
+                    </button>
                   </div>
                 </div>
               );

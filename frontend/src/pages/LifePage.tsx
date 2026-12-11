@@ -378,21 +378,21 @@ export default function LifePage() {
 
   return (
     <div className="max-w-2xl mx-auto pb-16 space-y-4">
-      {/* Standalone Branded Header */}
-      <div className="rounded-2xl p-4 mobile-ai-banner space-y-3">
+      {/* Standalone Branded Header — Calm Wellbeing Sanctuary */}
+      <div className="rounded-2xl p-4 bg-gradient-to-br from-[#131917] via-[#121614] to-[#151619] border border-emerald-500/20 space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-emerald-300">
+              <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300">
                 <HeartPulse className="w-4 h-4" />
               </span>
-              <h1 className="text-lg font-bold tracking-tight text-[#F5F3EE]">DEVOS LIFE</h1>
-              <Badge variant="outline" className="text-[10px] border-emerald-400/35 text-emerald-300 bg-emerald-500/10">
-                Vital
+              <h1 className="text-lg font-semibold tracking-tight text-[#F5F3EE]">DevOS Life</h1>
+              <Badge variant="outline" className="text-[10px] border-emerald-400/30 text-emerald-300 bg-emerald-500/10">
+                Sanctuary
               </Badge>
             </div>
-            <p className="text-[11px] text-stone-400">
-              Private daily health, nutrition, movement &amp; digital wellbeing
+            <p className="text-xs text-[#9CA39E] pl-10">
+              Private nutrition, hydration, movement &amp; digital rest
             </p>
           </div>
 
@@ -403,7 +403,7 @@ export default function LifePage() {
               </Badge>
             )}
             {pendingSyncCount > 0 && (
-              <Button type="button" size="sm" variant="outline" onClick={handleFlushQueue} disabled={syncing} className="h-7 px-2 text-[10px] gap-1">
+              <Button type="button" size="sm" variant="outline" onClick={handleFlushQueue} disabled={syncing} className="h-9 px-2.5 text-xs gap-1 rounded-xl">
                 <RefreshCw className={cn('w-3 h-3', syncing && 'animate-spin')} />
                 {pendingSyncCount}
               </Button>
@@ -412,17 +412,17 @@ export default function LifePage() {
         </div>
 
         {/* Date Selector & Isolation Pill */}
-        <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.08]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-white/[0.07]">
           <input
             type="date"
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
             aria-label="Selected health tracking date"
-            className="h-8 rounded-lg border border-white/[0.1] bg-[#161614] px-2.5 text-xs text-[#F5F3EE]"
+            className="h-10 md:h-8 rounded-xl border border-white/[0.1] bg-[#0E1110] px-3 text-base md:text-xs text-[#F5F3EE]"
           />
-          <span className="inline-flex items-center gap-1 text-[10px] text-stone-400">
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-[#9CA39E]">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            Isolated Health DB
+            Isolated Health Vault
           </span>
         </div>
       </div>
@@ -431,7 +431,7 @@ export default function LifePage() {
       <div
         role="tablist"
         aria-label="DEVOS LIFE sections"
-        className="flex items-center gap-1 overflow-x-auto no-scrollbar border-b border-white/[0.08] pb-0.5"
+        className="flex items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-white/[0.08] pb-1"
       >
         {LIFE_TABS.map(({ id, label, Icon }) => {
           const selected = activeTab === id;
@@ -443,14 +443,14 @@ export default function LifePage() {
               aria-selected={selected}
               onClick={() => setActiveTab(id)}
               className={cn(
-                'relative shrink-0 px-3 py-2.5 text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap',
-                selected ? 'text-[#F5F3EE]' : 'text-stone-400 hover:text-stone-200'
+                'relative shrink-0 min-h-[42px] px-3 py-2 text-xs font-medium flex items-center gap-1.5 rounded-lg transition-colors whitespace-nowrap',
+                selected ? 'text-[#F5F3EE] bg-emerald-500/12' : 'text-stone-400 hover:text-stone-200'
               )}
             >
-              <Icon className={cn('w-3.5 h-3.5', selected && 'text-amber-400')} />
+              <Icon className={cn('w-3.5 h-3.5', selected && 'text-emerald-400')} />
               <span>{label}</span>
               {selected && (
-                <span className="absolute inset-x-2 bottom-0 h-0.5 bg-amber-400 rounded-full" />
+                <span className="absolute inset-x-2.5 bottom-0 h-0.5 bg-emerald-400 rounded-full" />
               )}
             </button>
           );

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { CommandPalette } from './CommandPalette';
@@ -15,6 +15,7 @@ interface AppLayoutProps {
 }
 
 export function AppLayout({ children }: AppLayoutProps) {
+  const { pathname } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { openCaptureModal, openAssistant } = usePwaStore();
 
@@ -38,8 +39,13 @@ export function AppLayout({ children }: AppLayoutProps) {
         <NetworkStatusBanner />
         <SwUpdateBanner />
         <Topbar />
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 pb-24 md:pb-6 mobile-obsidian-bg md:bg-background">
-          {children}
+        <main
+          id="app-main-scroll"
+          className="flex-1 overflow-y-auto px-4 pt-3 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:p-6 md:pb-6 mobile-obsidian-bg md:bg-background os-mobile-shell"
+        >
+          <div key={pathname} className="os-view-enter md:animate-none">
+            {children}
+          </div>
         </main>
       </div>
       <MobileBottomNav />

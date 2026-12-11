@@ -3,13 +3,16 @@ import { useSearchParams } from 'react-router-dom';
 import {
   User as UserIcon, Bell, Clock, Save,
   Loader2, ShieldCheck, KeyRound, Upload, Trash2, Edit, Edit2, Plus, X,
-  Code2, GraduationCap, Link2, RefreshCw, Copy, CheckCircle2, Lock
+  Code2, GraduationCap, Link2, RefreshCw, Copy, CheckCircle2, Lock, Smartphone, Wifi, WifiOff, Download
 } from 'lucide-react';
 import { Github, Linkedin } from '../components/ui/BrandIcons';
 import { NotificationSettingsPanel } from '../components/settings/NotificationSettingsPanel';
 import { PrivacyDevicesPanel } from '../components/settings/PrivacyDevicesPanel';
 import { api } from '../lib/api';
 import { useAuthStore } from '../stores/authStore';
+import { usePwaStore } from '../stores/pwaStore';
+import { installOrShowInstructions } from '../lib/pwa';
+import { MobileSegmentedRail } from '../components/mobile/LivingPrimitives';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { toast } from 'sonner';
@@ -23,6 +26,7 @@ const VALID_SETTINGS_TABS: SettingsTab[] = [
 
 export function SettingsPage() {
   const { user, setUser } = useAuthStore();
+  const { isOnline, isStandalone } = usePwaStore();
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get('tab') as SettingsTab | null;
   const resolvedInitialTab: SettingsTab =
@@ -357,16 +361,68 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto space-y-5 md:space-y-6 pb-4">
       {/* Header */}
-      <div>
-        <h2 className="text-xl font-semibold text-foreground">Settings</h2>
-        <p className="text-sm text-muted-foreground mt-0.5">Manage details, GitHub integration, brand logo, and user access</p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight text-[#F5F2EB] md:text-foreground">Settings</h2>
+          <p className="text-xs md:text-sm text-[#8E929B] md:text-muted-foreground mt-0.5">
+            Profile, security, PWA app, notifications, and privacy
+          </p>
+        </div>
+        <span className="md:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] bg-[#151619] border border-white/[0.08] text-[#C9CCD3] shrink-0">
+          {isOnline ? <Wifi className="w-3 h-3 text-emerald-400" /> : <WifiOff className="w-3 h-3 text-amber-400" />}
+          {isStandalone ? 'PWA' : 'Web'}
+        </span>
+      </div>
+
+      {/* Mobile PWA Status & Horizontal Navigation Rail (< md) */}
+      <div className="md:hidden space-y-3">
+        <div className="os-surface rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#E4A84B]/12 border border-[#E4A84B]/25 flex items-center justify-center shrink-0">
+              <Smartphone className="w-4 h-4 text-[#E4A84B]" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-[#F5F2EB] truncate">
+                {isStandalone ? 'Installed App Mode' : 'Browser Session'}
+              </p>
+              <p className="text-[11px] text-[#8E929B] truncate">
+                {name || 'User'} · {user?.role || 'USER'}
+              </p>
+            </div>
+          </div>
+          {!isStandalone && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void installOrShowInstructions()}
+              className="min-h-[40px] rounded-xl px-3 text-xs border-[#E4A84B]/30 text-[#E4A84B] bg-[#E4A84B]/10 shrink-0 gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Install
+            </Button>
+          )}
+        </div>
+
+        <MobileSegmentedRail
+          value={activeTab}
+          onChange={(v) => setActiveTab(v as SettingsTab)}
+          options={[
+            { value: 'profile', label: 'Profile' },
+            { value: 'password', label: 'Password' },
+            ...(user?.role === 'ADMIN' ? [{ value: 'users', label: 'Users' }] : []),
+            { value: 'extension', label: 'Extension' },
+            { value: 'notifications', label: 'Push' },
+            { value: 'privacy', label: 'Privacy' },
+          ]}
+        />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Left Side: Navigation Links & Status */}
-        <div className="md:col-span-1 space-y-4">
+        {/* Left Side: Desktop Navigation Links & Status */}
+        <div className="hidden md:block md:col-span-1 space-y-4">
           <div className="bg-card border border-border p-5 rounded-xl space-y-4 shadow-sm">
             <h3 className="font-semibold text-foreground text-xs uppercase tracking-wider">Navigation</h3>
             <div className="flex flex-col gap-2">
@@ -481,7 +537,7 @@ export function SettingsPage() {
                   <UserIcon className="w-4 h-4 text-primary" /> Profile Settings
                 </h3>
                 <form onSubmit={handleProfileSubmit} className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
                       <label className="text-xs font-medium text-muted-foreground">
                         Display Name <span className="text-red-500 font-bold ml-0.5">*</span>
@@ -505,7 +561,7 @@ export function SettingsPage() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
                       <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                         <Github className="w-3.5 h-3.5" /> GitHub Username
@@ -520,7 +576,7 @@ export function SettingsPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
                       <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                         <Code2 className="w-3.5 h-3.5 text-amber-500" /> LeetCode Username

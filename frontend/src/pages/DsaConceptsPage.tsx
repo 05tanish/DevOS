@@ -23,6 +23,11 @@ import {
 } from '../components/ui/select';
 import { toast } from 'sonner';
 import { cn } from '../lib/utils';
+import {
+  MobileEmptyState,
+  MobileMetricStrip,
+  MobileSegmentedRail,
+} from '../components/mobile/LivingPrimitives';
 
 // ── Constants ──────────────────────────────────────────────────────────────
 const CATEGORIES = [
@@ -267,7 +272,123 @@ export function DsaConceptsPage() {
 
   // ── Render ───────────────────────────────────────────────────────────────
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
+    <div className="p-0 md:p-6 space-y-6 max-w-[1400px] mx-auto">
+      {/* ── MOBILE LIVING OS CONCEPTS VIEW (<768px) ─────────────────── */}
+      <div className="md:hidden space-y-4 pb-4">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setFilterFavorites((v) => !v)}
+            className={cn(
+              'min-h-[40px] px-3.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5',
+              filterFavorites
+                ? 'bg-[#E4A84B]/15 border-[#E4A84B]/35 text-[#E4A84B]'
+                : 'bg-[#151619] border-white/[0.08] text-[#9B9993]'
+            )}
+          >
+            <Star className={cn('w-3.5 h-3.5', filterFavorites && 'fill-[#E4A84B]')} />
+            <span>Favorites ({favorites})</span>
+          </button>
+          <Button
+            type="button"
+            onClick={openCreateForm}
+            className="min-h-[42px] px-4 rounded-full bg-[#E4A84B] text-[#0E0F11] hover:bg-[#E4A84B]/90 text-xs font-semibold"
+          >
+            <Plus className="w-3.5 h-3.5 mr-1.5" /> Add Concept
+          </Button>
+        </div>
+
+        <MobileMetricStrip
+          items={[
+            { label: 'Concepts', value: totalConcepts, tone: 'sky' },
+            { label: 'Categories', value: uniqueCats, tone: 'default' },
+            { label: 'Starred', value: favorites, tone: 'amber' },
+          ]}
+        />
+
+        <div className="relative">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6D6C68]" />
+          <Input
+            placeholder="Search patterns, tricks, tags..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-10 min-h-[44px]"
+          />
+        </div>
+
+        <MobileSegmentedRail
+          ariaLabel="Concept categories"
+          accent="sky"
+          value={filterCategory}
+          onChange={setFilterCategory}
+          options={[
+            { value: 'ALL', label: 'All' },
+            ...availableCategories.map((c) => ({ value: c, label: c })),
+          ]}
+        />
+
+        {loading ? (
+          <div className="flex justify-center py-12">
+            <Loader2 className="w-6 h-6 animate-spin text-[#E4A84B]" />
+          </div>
+        ) : concepts.length === 0 ? (
+          <MobileEmptyState
+            icon={Lightbulb}
+            title="No matching concepts"
+            description="Add a DSA pattern or adjust your category filter."
+            actionLabel="Add Concept"
+            onAction={openCreateForm}
+          />
+        ) : (
+          <div className="os-surface rounded-2xl overflow-hidden os-hairline-list">
+            {concepts.map((concept) => (
+              <div key={concept.id} className="p-3.5 flex items-start justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => openView(concept)}
+                  className="min-w-0 flex-1 text-left space-y-1"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-[#F3F1EC] truncate">{concept.topic}</span>
+                    <span className="text-[10px] font-mono text-sky-300 shrink-0">{concept.language}</span>
+                  </div>
+                  {concept.shortDescription && (
+                    <p className="text-xs text-[#9B9993] line-clamp-2">{concept.shortDescription}</p>
+                  )}
+                  <div className="flex items-center gap-2 text-[10px] text-[#8C8A84]">
+                    <span>{concept.category}</span>
+                    <span>·</span>
+                    <span>{concept.difficulty}</span>
+                  </div>
+                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleFavorite(concept.id)}
+                    aria-label="Toggle favorite"
+                    className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[#9B9993]"
+                  >
+                    <Star className={cn('w-4 h-4', concept.isFavorite && 'text-[#E4A84B] fill-[#E4A84B]')} />
+                  </button>
+                  {concept.codeSnippet && (
+                    <button
+                      type="button"
+                      onClick={() => copyCode(concept.codeSnippet!)}
+                      aria-label="Copy code snippet"
+                      className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[#9B9993]"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ── DESKTOP VIEW (>=768px UNCHANGED) ────────────────────────── */}
+      <div className="hidden md:block space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
@@ -450,6 +571,7 @@ export function DsaConceptsPage() {
           ))}
         </div>
       )}
+      </div>
 
       {/* ── Create/Edit Dialog ──────────────────────────────────────────── */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
