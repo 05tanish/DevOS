@@ -561,20 +561,21 @@ export function PlannerPage() {
           <Button
             onClick={handleAiSchedule}
             disabled={aiScheduling}
-            className="w-full sm:w-auto gap-1.5 bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white"
+            variant="outline"
+            className="w-full sm:w-auto gap-1.5 border-primary/40 bg-primary/10 hover:bg-primary/20 text-primary"
           >
             {aiScheduling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-            {aiScheduling ? 'Thinking...' : '✨ AI Schedule'}
+            {aiScheduling ? 'Thinking...' : 'AI Schedule'}
           </Button>
         </div>
       </div>
 
       {/* AI Schedule Result Panel */}
       {showAiPanel && (
-        <div className="bg-gradient-to-br from-violet-500/5 to-purple-500/5 border border-violet-500/20 rounded-xl p-5 space-y-3">
+        <div className="bg-card border border-primary/30 rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-violet-400" /> AI Schedule Suggestion
+              <Sparkles className="w-4 h-4 text-primary" /> AI Schedule Suggestion
             </h3>
             <Button variant="ghost" size="sm" onClick={() => setShowAiPanel(false)} className="h-7 text-xs text-muted-foreground">
               Dismiss
@@ -582,7 +583,7 @@ export function PlannerPage() {
           </div>
           {aiScheduling ? (
             <div className="flex items-center justify-center py-8">
-              <Loader2 className="w-6 h-6 animate-spin text-violet-400" />
+              <Loader2 className="w-6 h-6 animate-spin text-primary" />
             </div>
           ) : aiSchedule ? (
             <div className="prose prose-sm dark:prose-invert max-w-none" data-color-mode="dark">

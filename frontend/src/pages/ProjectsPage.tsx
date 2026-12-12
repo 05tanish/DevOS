@@ -42,11 +42,19 @@ interface Project {
   createdAt: string;
 }
 
+interface ProjectStats {
+  total: number;
+  active: number;
+  completed: number;
+  onHold: number;
+  ideas: number;
+}
+
 const STATUSES = ['ACTIVE', 'COMPLETED', 'ON_HOLD', 'IDEA'];
 const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 
 const statusColor: Record<string, string> = {
-  ACTIVE: 'bg-green-500', COMPLETED: 'bg-blue-500', ON_HOLD: 'bg-yellow-500', IDEA: 'bg-purple-500',
+  ACTIVE: 'bg-blue-500', COMPLETED: 'bg-emerald-500', ON_HOLD: 'bg-amber-500', IDEA: 'bg-muted-foreground',
 };
 const priorityColor: Record<string, string> = {
   CRITICAL: 'text-red-500', HIGH: 'text-orange-500', MEDIUM: 'text-yellow-500', LOW: 'text-green-500',
@@ -62,6 +70,7 @@ export default function ProjectsPage() {
   const [activeTab, setActiveTab] = useState('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [syncingGithub, setSyncingGithub] = useState(false);
 
   // Dialogs
   const [formOpen, setFormOpen] = useState(false);
@@ -78,7 +87,7 @@ export default function ProjectsPage() {
   const [showAiPanel, setShowAiPanel] = useState(false);
 
   const [form, setForm] = useState({ ...emptyForm });
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<ProjectStats | null>(null);
 
   useEffect(() => { fetchProjects(); fetchStats(); }, []);
 
@@ -94,7 +103,7 @@ export default function ProjectsPage() {
     return f;
   }, [projects, activeTab, search]);
 
-  const fetchProjects = async (silent = false) => {
+  async function fetchProjects(silent = false) {
     try {
       if (!silent) setLoading(true);
       const res = await api.get('/projects');
@@ -102,10 +111,24 @@ export default function ProjectsPage() {
       setProjects(res.data.data ?? []);
     } catch { if (!silent) toast.error('Failed to fetch projects'); }
     finally { if (!silent) setLoading(false); }
-  };
+  }
 
   // Silent refresh — used after mutations so the page never re-shows the loading spinner
   const refreshProjects = () => fetchProjects(true);
+
+  const syncGitHubRepositories = async () => {
+    setSyncingGithub(true);
+    try {
+      const response = await api.post('/projects/sync-github');
+      const result = response.data.data as { imported: number; total: number; username: string };
+      toast.success(`Imported ${result.imported} of ${result.total} repositories from @${result.username}`);
+      await Promise.all([fetchProjects(true), fetchStats()]);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : 'Could not import GitHub repositories');
+    } finally {
+      setSyncingGithub(false);
+    }
+  };
 
   const handleAiReadme = async (project: Project) => {
     setAiGenerating(true);
@@ -122,19 +145,19 @@ export default function ProjectsPage() {
       });
       setAiReadme(res.data.data.readme);
       toast.success('README generated!');
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || 'AI generation failed');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'AI generation failed');
     } finally {
       setAiGenerating(false);
     }
   };
 
-  const fetchStats = async () => {
+  async function fetchStats() {
     try {
       const res = await api.get('/projects/stats');
       setStats(res.data.data);
     } catch { /* silent */ }
-  };
+  }
 
   const openCreate = () => { setEditing(null); setForm({ ...emptyForm }); setFormOpen(true); };
   const openEdit = (p: Project) => {
@@ -221,14 +244,20 @@ export default function ProjectsPage() {
   if (loading) return <div className="flex items-center justify-center h-64 text-muted-foreground">Loading...</div>;
 
   return (
-    <div className="container mx-auto p-4 md:p-6 space-y-6">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold">Project Hub</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold text-foreground">Project Hub</h1>
           <p className="text-muted-foreground text-sm">Manage your coding projects</p>
         </div>
-        <Button onClick={openCreate} className="w-full sm:w-auto"><Plus className="w-4 h-4 mr-2" />New Project</Button>
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <Button variant="outline" onClick={syncGitHubRepositories} disabled={syncingGithub} className="w-full sm:w-auto">
+            {syncingGithub ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Github className="w-4 h-4 mr-2" />}
+            {syncingGithub ? 'Importing repositories…' : 'Import GitHub repos'}
+          </Button>
+          <Button onClick={openCreate} className="w-full sm:w-auto"><Plus className="w-4 h-4 mr-2" />New Project</Button>
+        </div>
       </div>
 
       {/* Stats */}
@@ -236,10 +265,10 @@ export default function ProjectsPage() {
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {[
             { label: 'Total', value: stats.total, color: '' },
-            { label: 'Active', value: stats.active, color: 'text-green-500' },
-            { label: 'Completed', value: stats.completed, color: 'text-blue-500' },
-            { label: 'On Hold', value: stats.onHold, color: 'text-yellow-500' },
-            { label: 'Ideas', value: stats.ideas, color: 'text-purple-500' },
+            { label: 'Active', value: stats.active, color: 'text-blue-500' },
+            { label: 'Completed', value: stats.completed, color: 'text-emerald-500' },
+            { label: 'On Hold', value: stats.onHold, color: 'text-amber-500' },
+            { label: 'Ideas', value: stats.ideas, color: 'text-muted-foreground' },
           ].map(s => (
             <Card key={s.label}>
               <CardHeader className="pb-1"><CardTitle className="text-sm">{s.label}</CardTitle></CardHeader>
@@ -549,11 +578,11 @@ export default function ProjectsPage() {
                 </div>
 
                 {/* Notes */}
-                {(detailProject.architectureNotes || (detailProject as any).notes) && (
+                {(detailProject.architectureNotes || detailProject.notes) && (
                   <div>
                     <p className="text-sm font-medium mb-1">Notes</p>
                     <p className="text-sm text-muted-foreground whitespace-pre-wrap bg-secondary/40 p-3 rounded-lg">
-                      {detailProject.architectureNotes || (detailProject as any).notes}
+                      {detailProject.architectureNotes || detailProject.notes}
                     </p>
                   </div>
                 )}

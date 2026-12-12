@@ -359,7 +359,7 @@ export function SettingsPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Header */}
-      <div>
+      <div className="border-b border-border/60 pb-4">
         <h2 className="text-xl font-semibold text-foreground">Settings</h2>
         <p className="text-sm text-muted-foreground mt-0.5">Manage details, GitHub integration, brand logo, and user access</p>
       </div>

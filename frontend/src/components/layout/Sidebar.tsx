@@ -1,39 +1,14 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, CalendarCheck, Code2, FileText,
-  BookMarked, Briefcase, Library, Mail,
-  Settings, ChevronLeft, ChevronRight, LogOut, User,
-  FolderKanban, Trophy, ListOrdered, Lightbulb, ScrollText, UserPlus, GraduationCap
+  ChevronLeft, ChevronRight, LogOut, User,
 } from 'lucide-react';
-import { Github } from '../ui/BrandIcons';
+import { DevosLogo } from '../brand/DevosLogo';
 import { cn } from '../../lib/utils';
 import { useUIStore } from '../../stores/uiStore';
 import { useAuthStore } from '../../stores/authStore';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
-
-const NAV = [
-  { label: 'Dashboard',       path: '/',           Icon: LayoutDashboard },
-  { label: 'Priority',        path: '/priority',   Icon: ListOrdered },
-  { label: 'Planner',         path: '/planner',    Icon: CalendarCheck },
-  { label: 'DSA Tracker',     path: '/dsa',            Icon: Code2 },
-  { label: 'DSA Concepts',    path: '/dsa-concepts',   Icon: Lightbulb },
-  { label: 'Notes',           path: '/notes',          Icon: FileText },
-
-  { label: 'Resources',       path: '/resources',  Icon: BookMarked },
-  { label: 'Job Tracker',     path: '/jobs',       Icon: Briefcase },
-  { label: 'Email Enquiries', path: '/email-enquiries', Icon: Mail },
-  { label: 'College Placement', path: '/college-placement', Icon: GraduationCap },
-  { label: 'Contacts',        path: '/contacts',   Icon: UserPlus },
-  { label: 'Books',           path: '/books',      Icon: Library },
-  { label: 'GitHub',          path: '/github',     Icon: Github },
-  { label: '—', path: 'divider-1', Icon: null, isDivider: true },
-  { label: 'Projects',        path: '/projects',      Icon: FolderKanban },
-  { label: 'Hackathons',      path: '/hackathons',    Icon: Trophy },
-  { label: 'Logs',            path: '/logs',          Icon: ScrollText, adminOnly: true },
-  { label: '—', path: 'divider-2', Icon: null, isDivider: true },
-  { label: 'Settings',        path: '/settings',   Icon: Settings },
-];
+import { WORKSPACE_SECTIONS } from './workspaceNavigation';
 
 export function Sidebar() {
   const { sidebarCollapsed, toggleSidebar } = useUIStore();
@@ -41,7 +16,11 @@ export function Sidebar() {
   const navigate = useNavigate();
 
   const handleLogout = async () => {
-    try { await api.post('/auth/logout'); } catch (_) {}
+    try {
+      await api.post('/auth/logout');
+    } catch {
+      // ignore offline logout
+    }
     logout();
     navigate('/login');
     toast.success('Logged out successfully');
@@ -60,13 +39,13 @@ export function Sidebar() {
         'flex items-center h-14 px-3 border-b border-border gap-2.5 overflow-hidden shrink-0',
         sidebarCollapsed && 'justify-center'
       )}>
-        <div className="w-7 h-7 rounded-md bg-primary flex items-center justify-center shrink-0 overflow-hidden">
-          {user?.profile?.logoUrl ? (
+        {user?.profile?.logoUrl ? (
+          <div className="w-7 h-7 rounded-md bg-black border border-border flex items-center justify-center shrink-0 overflow-hidden">
             <img src={user.profile.logoUrl} alt="Logo" className="w-full h-full object-contain p-0.5" />
-          ) : (
-            <span className="text-primary-foreground font-bold text-sm leading-none">D</span>
-          )}
-        </div>
+          </div>
+        ) : (
+          <DevosLogo className="w-7 h-7 rounded-md" />
+        )}
         {!sidebarCollapsed && (
           <div className="overflow-hidden">
             <span className="font-bold text-sm text-foreground tracking-tight block">DevOS</span>
@@ -76,38 +55,44 @@ export function Sidebar() {
       </div>
 
       {/* ── Nav Links ────────────────────────────────────────────── */}
-      <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5">
-        {NAV.map(({ label, path, Icon, isDivider, adminOnly }) => {
-          if (isDivider) {
-            return (
-              <div key={path} className="h-px bg-border my-2 mx-2" />
-            );
-          }
-
-          // Hide admin-only items from non-admin users
-          if (adminOnly && user?.role !== 'ADMIN') return null;
+      <nav aria-label="Workspace navigation" className="flex-1 overflow-y-auto py-3 px-2 space-y-4">
+        {WORKSPACE_SECTIONS.map((section) => {
+          const visibleItems = section.items.filter((item) =>
+            item.path !== '/captures' && item.path !== '/life' && (!item.adminOnly || user?.role === 'ADMIN')
+          );
+          if (visibleItems.length === 0) return null;
 
           return (
-            <NavLink
-              key={path}
-              to={path}
-              end={path === '/'}
-              className={({ isActive }) =>
-                cn(
-                  'flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm transition-colors group relative',
-                  isActive
-                    ? 'bg-primary text-primary-foreground font-semibold'
-                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
-                  sidebarCollapsed && 'justify-center px-2'
-                )
-              }
-              title={sidebarCollapsed ? label : undefined}
-            >
-              {Icon && <Icon className="w-4 h-4 shrink-0" />}
-              {!sidebarCollapsed && (
-                <span className="truncate text-[13px]">{label}</span>
+            <section key={section.title} aria-label={section.title} className="space-y-0.5">
+              {sidebarCollapsed ? (
+                <div role="separator" aria-label={section.title} className="h-px bg-border mx-2 mb-2" />
+              ) : (
+                <h2 className="px-2.5 pb-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">
+                  {section.title}
+                </h2>
               )}
-            </NavLink>
+              {visibleItems.map(({ label, path, Icon }) => (
+                <NavLink
+                  key={path}
+                  to={path}
+                  end={path === '/'}
+                  aria-label={sidebarCollapsed ? label : undefined}
+                  title={sidebarCollapsed ? label : undefined}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex min-h-9 items-center gap-2.5 px-2.5 py-2 rounded-md text-sm transition-colors group relative focus-visible:outline-offset-2',
+                      isActive
+                        ? 'bg-primary text-primary-foreground font-semibold'
+                        : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+                      sidebarCollapsed && 'justify-center px-2'
+                    )
+                  }
+                >
+                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  {!sidebarCollapsed && <span className="truncate text-[13px]">{label}</span>}
+                </NavLink>
+              ))}
+            </section>
           );
         })}
       </nav>

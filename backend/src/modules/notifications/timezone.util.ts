@@ -99,7 +99,7 @@ const GENERIC_PUSH_TITLES: Record<string, { title: string; body: string; url: st
   INTERVIEW_DATE: {
     title: 'DevOS — Upcoming Interview',
     body: 'You have an upcoming interview scheduled. Open DevOS for details.',
-    url: '/college-placement',
+    url: '/jobs',
   },
   CUSTOM_REMINDER: {
     title: 'DevOS — Reminder',

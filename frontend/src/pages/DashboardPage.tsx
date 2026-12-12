@@ -5,10 +5,13 @@ import {
   Code2, CalendarCheck,
   Bell, Target, Briefcase, FileText, TrendingUp, CheckCircle2,
   Clock, AlertCircle, Flame, Loader2, Edit2, Check, RotateCcw, Eye, EyeOff, ListOrdered,
-  ExternalLink, GraduationCap, Mail, ArrowRight, Circle
+  ExternalLink, GraduationCap, ArrowRight, Circle
 } from 'lucide-react';
 import { Github } from '../components/ui/BrandIcons';
 import { MobileDashboardInsights } from '../components/dashboard/MobileDashboardInsights';
+import { MysticBladeEmblem } from '../components/three/MysticBladeEmblem';
+import { ActivityRingsBloomWidget } from '../components/widgets/ActivityRingsBloomWidget';
+import { FocusTimerBloomWidget } from '../components/widgets/FocusTimerBloomWidget';
 import { api } from '../lib/api';
 import { useCachedQuery } from '../lib/queryCache';
 import { cn } from '../lib/utils';
@@ -39,11 +42,6 @@ interface DashStats {
   learning: { minutesToday: number };
   jobs: Record<string, number>;
   totalJobApplications?: number;
-  emailEnquiries?: {
-    total: number;
-    repliesReceived: number;
-    followUpsRequired: number;
-  };
   books: { reading: { id: string; title: string; author?: string; currentPage: number; totalPages?: number }[]; count: number };
   notes: { pinned: number; total: number };
   reminders: { active: number };
@@ -76,8 +74,8 @@ interface WidgetProps {
 function Widget({ title, icon: Icon, children, className, isEditing }: WidgetProps) {
   return (
     <div className={cn(
-      'bg-card border border-border rounded-xl p-4 flex flex-col gap-3 h-full select-none transition-all duration-200 shadow-sm hover:border-muted-foreground/30 hover:translate-y-[-1px]',
-      isEditing && 'border-primary/80 bg-primary/[0.02] cursor-grab active:cursor-grabbing hover:translate-y-0',
+      'bg-card border border-border rounded-xl p-4 flex flex-col gap-3.5 h-full transition-all duration-200 shadow-sm hover:border-muted-foreground/30 hover:translate-y-[-1px]',
+      isEditing && 'border-primary/80 bg-primary/[0.02] cursor-grab active:cursor-grabbing select-none hover:translate-y-0',
       className
     )}>
       <div className="flex items-center justify-between border-b border-border/30 pb-2">
@@ -642,27 +640,6 @@ function JobsWidget({ data, totalApplications, isEditing }: { data: DashStats['j
   );
 }
 
-function EmailEnquiriesWidget({ data, isEditing }: { data?: DashStats['emailEnquiries']; isEditing?: boolean }) {
-  const total = data?.total || 0;
-  const replies = data?.repliesReceived || 0;
-  const followUps = data?.followUpsRequired || 0;
-
-  return (
-    <Widget title="Email Enquiries" icon={Mail} isEditing={isEditing}>
-      <div className="space-y-2">
-        <StatRow label="Total Email Enquiries" value={total} />
-        <StatRow label="Replies Received" value={replies} variant={replies > 0 ? 'success' : 'default'} />
-        <StatRow label="Follow-ups Required" value={followUps} variant={followUps > 0 ? 'warn' : 'default'} />
-        <div className="pt-1">
-          <Link to="/email-enquiries" className="text-[11px] text-primary hover:underline font-semibold inline-flex items-center gap-1">
-            Open Email Enquiries →
-          </Link>
-        </div>
-      </div>
-    </Widget>
-  );
-}
-
 function NotesWidget({ data, isEditing }: { data: DashStats['notes']; isEditing?: boolean }) {
   return (
     <Widget title="Notes & Ideas" icon={FileText} isEditing={isEditing}>
@@ -879,17 +856,32 @@ function normalizeLayoutBundle(raw: { layout?: LayoutItem[]; widgets?: WidgetCon
   if (!wList.some((w) => w?.id === 'gfg')) {
     wList.push({ id: 'gfg', type: 'GFG_PROFILE', visible: true, config: {} });
   }
-  if (!wList.some((w) => w?.id === 'emailEnquiries')) {
-    wList.push({ id: 'emailEnquiries', type: 'EMAIL_ENQUIRIES', visible: true, config: {} });
+  if (!wList.some((w) => w?.id === 'bloomRings')) {
+    wList.push({ id: 'bloomRings', type: 'BLOOM_RINGS', visible: true, config: {} });
   }
-  const lList = [...(raw?.layout || [])];
+  if (!wList.some((w) => w?.id === 'focusTimer')) {
+    wList.push({ id: 'focusTimer', type: 'FOCUS_TIMER', visible: true, config: {} });
+  }
+  const lList = (raw?.layout || []).filter((item) => item?.i !== 'emailEnquiries');
   if (!lList.some((l) => l?.i === 'gfg')) {
     lList.push({ i: 'gfg', x: 0, y: 8, w: 12, h: 5 });
   }
-  if (!lList.some((l) => l?.i === 'emailEnquiries')) {
-    lList.push({ i: 'emailEnquiries', x: 0, y: 30, w: 4, h: 4 });
+  const widgetRowY = lList
+    .filter((entry) => entry.i !== 'bloomRings' && entry.i !== 'focusTimer')
+    .reduce((bottom, entry) => Math.max(bottom, entry.y + entry.h), 0);
+  for (const [id, x] of [['bloomRings', 0], ['focusTimer', 4]] as const) {
+    const widget = wList.find((item) => item?.id === id);
+    if (widget && widget.config?.visibilityCustomized !== true) widget.visible = true;
+
+    const item = lList.find((entry) => entry?.i === id);
+    if (widget?.config?.gridCustomized !== true) {
+      if (!item) lList.push({ i: id, x, y: widgetRowY, w: 4, h: 4 });
+      else Object.assign(item, { x, y: widgetRowY, w: 4, h: 4 });
+    } else if (!item) {
+      lList.push({ i: id, x, y: widgetRowY, w: 4, h: 4 });
+    }
   }
-  return { layout: lList, widgets: wList };
+  return { layout: lList, widgets: wList.filter((widget) => widget?.id !== 'emailEnquiries') };
 }
 
 /* ─── Dashboard Page ─────────────────────────────────────────────────── */
@@ -936,13 +928,26 @@ export function DashboardPage() {
     }));
     if (isEditing) {
       setDraftLayout(mapped);
+      setDraftWidgets((current) => (current ?? widgets).map((widget) => (
+        widget.id === 'bloomRings' || widget.id === 'focusTimer'
+          ? { ...widget, config: { ...widget.config, gridCustomized: true } }
+          : widget
+      )));
     }
   };
 
   const handleToggleWidget = (widgetId: string) => {
     const base = draftWidgets ?? widgets;
     setDraftWidgets(
-      base.map((w) => (w.id === widgetId ? { ...w, visible: !w.visible } : w)),
+      base.map((w) => (w.id === widgetId
+        ? {
+            ...w,
+            visible: !w.visible,
+            config: ['bloomRings', 'focusTimer'].includes(widgetId)
+              ? { ...w.config, visibilityCustomized: true }
+              : w.config,
+          }
+        : w)),
     );
   };
 
@@ -1020,10 +1025,25 @@ export function DashboardPage() {
       case 'reminders': return <RemindersWidget data={stats.reminders} isEditing={isEditing} />;
       case 'placement': return <PlacementWidget isEditing={isEditing} />;
       case 'jobs': return <JobsWidget data={stats.jobs} totalApplications={stats.totalJobApplications} isEditing={isEditing} />;
-      case 'emailEnquiries': return <EmailEnquiriesWidget data={stats.emailEnquiries} isEditing={isEditing} />;
       case 'notes': return <NotesWidget data={stats.notes} isEditing={isEditing} />;
       case 'gfg': return <GFGWidget data={stats.gfg} isEditing={isEditing} />;
       case 'activityChart': return <ActivityChartWidget isEditing={isEditing} />;
+      case 'bloomRings':
+        return (
+          <ActivityRingsBloomWidget
+            tasksDone={stats.tasks.completedToday}
+            tasksTotal={Math.max(stats.tasks.dueToday, stats.tasks.completedToday + stats.tasks.pending, 1)}
+            priorityProgress={stats.priority?.active?.progress ?? 0}
+            streakDays={stats.github.currentStreak}
+            badgeText={isEditing ? 'Draggable' : 'Live'}
+          />
+        );
+      case 'focusTimer':
+        return (
+          <FocusTimerBloomWidget
+            contextLabel={stats.priority?.active?.title || 'Deep Work Session'}
+          />
+        );
       default: return null;
     }
   };
@@ -1036,11 +1056,14 @@ export function DashboardPage() {
       <div className="hidden md:block space-y-6">
       {/* Header Panel */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-card border border-border p-4 rounded-xl shadow-sm">
-        <div>
-          <h2 className="text-xl font-bold text-foreground tracking-tight">Dashboard</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-          </p>
+        <div className="flex items-center gap-3">
+          <MysticBladeEmblem className="w-11 h-11" interactive />
+          <div>
+            <h2 className="text-xl font-bold text-foreground tracking-tight">Dashboard</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -1056,6 +1079,7 @@ export function DashboardPage() {
           ) : (
             <div className="flex items-center gap-2">
               <Button
+                type="button"
                 onClick={handleResetLayout}
                 variant="outline"
                 size="sm"
@@ -1065,6 +1089,21 @@ export function DashboardPage() {
                 <RotateCcw className="w-3.5 h-3.5 mr-1.5" /> Reset Default
               </Button>
               <Button
+                type="button"
+                onClick={() => {
+                  setDraftLayout(null);
+                  setDraftWidgets(null);
+                  setIsEditing(false);
+                }}
+                variant="outline"
+                size="sm"
+                disabled={savingLayout}
+                className="border-border text-xs font-semibold"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
                 onClick={handleSaveLayout}
                 size="sm"
                 disabled={savingLayout}
@@ -1093,9 +1132,11 @@ export function DashboardPage() {
             {(widgets || []).map((w) => (
               <button
                 key={w.id}
+                type="button"
                 onClick={() => handleToggleWidget(w.id)}
+                aria-pressed={w.visible}
                 className={cn(
-                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all",
+                  "min-h-9 flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all",
                   w.visible
                     ? "bg-primary/15 border-primary/30 text-primary"
                     : "bg-secondary/40 border-border text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
@@ -1104,8 +1145,10 @@ export function DashboardPage() {
                 {w.visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                 {w.id === 'gfg'
                   ? 'GeeksforGeeks'
-                  : w.id === 'emailEnquiries'
-                  ? 'Email Enquiries'
+                  : w.id === 'bloomRings'
+                  ? 'Cadence Rings'
+                  : w.id === 'focusTimer'
+                  ? 'Focus Timer'
                   : (w.id.charAt(0).toUpperCase() + w.id.slice(1))} Widget
               </button>
             ))}
@@ -1115,11 +1158,17 @@ export function DashboardPage() {
 
       {/* GRID LAYOUT CONTAINER */}
       <div className="w-full">
+        {visibleWidgets.length === 0 && (
+          <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center">
+            <p className="text-sm font-semibold text-foreground">Your dashboard is clear for now.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Choose “Customize Layout” to add the summaries you want to see.</p>
+          </div>
+        )}
         <ReactGridLayout
           className="layout"
           layout={visibleLayout}
           cols={12}
-          rowHeight={38}
+          rowHeight={40}
           isDraggable={isEditing}
           isResizable={isEditing}
           onLayoutChange={handleLayoutChange}

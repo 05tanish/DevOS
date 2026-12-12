@@ -7,95 +7,20 @@ import {
   Sparkles,
   Menu,
   X,
-  Code2,
-  Lightbulb,
-  FileText,
-  BookMarked,
-  Briefcase,
-  Mail,
-  GraduationCap,
-  UserPlus,
-  Library,
-  FolderKanban,
-  Trophy,
-  ListOrdered,
-  ScrollText,
-  Settings,
   Download,
   LogOut,
-  History,
   Plus,
   Search,
   ChevronRight,
   HeartPulse,
 } from 'lucide-react';
-import { Github } from '../ui/BrandIcons';
 import { cn } from '../../lib/utils';
 import { usePwaStore } from '../../stores/pwaStore';
 import { useAuthStore } from '../../stores/authStore';
 import { installOrShowInstructions } from '../../lib/pwa';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
-
-interface WorkspaceRouteItem {
-  label: string;
-  desc: string;
-  path: string;
-  Icon: React.ElementType;
-  adminOnly?: boolean;
-}
-
-interface WorkspaceSection {
-  title: string;
-  items: WorkspaceRouteItem[];
-}
-
-const WORKSPACE_SECTIONS: WorkspaceSection[] = [
-  {
-    title: 'Daily Execution',
-    items: [
-      { label: 'Dashboard', desc: 'Insights & daily overview', path: '/', Icon: LayoutDashboard },
-      { label: 'Planner', desc: 'Tasks, deadlines & status', path: '/planner', Icon: CalendarCheck },
-      { label: 'Priorities', desc: 'Focus goals & allocations', path: '/priority', Icon: ListOrdered },
-      { label: 'Captures', desc: 'Camera & OCR archive', path: '/captures', Icon: History },
-    ],
-  },
-  {
-    title: 'Career & DSA Prep',
-    items: [
-      { label: 'DSA Tracker', desc: 'Problems & spaced revisions', path: '/dsa', Icon: Code2 },
-      { label: 'DSA Concepts', desc: 'Patterns & templates', path: '/dsa-concepts', Icon: Lightbulb },
-      { label: 'Job Tracker', desc: 'Applications & stages', path: '/jobs', Icon: Briefcase },
-      { label: 'Email Enquiries', desc: 'Cold outreach, replies & follow-ups', path: '/email-enquiries', Icon: Mail },
-      { label: 'Placement', desc: 'Campus drive rounds', path: '/college-placement', Icon: GraduationCap },
-      { label: 'Contacts', desc: 'Referrals & recruiters', path: '/contacts', Icon: UserPlus },
-    ],
-  },
-  {
-    title: 'Knowledge & Projects',
-    items: [
-      { label: 'Projects', desc: 'Milestones & architecture', path: '/projects', Icon: FolderKanban },
-      { label: 'Notes', desc: 'Markdown docs & tags', path: '/notes', Icon: FileText },
-      { label: 'Resources', desc: 'Bookmarks & guides', path: '/resources', Icon: BookMarked },
-      { label: 'Books', desc: 'Reading log & highlights', path: '/books', Icon: Library },
-      { label: 'GitHub', desc: 'Commits & coding streak', path: '/github', Icon: Github },
-      { label: 'Hackathons', desc: 'Events & submissions', path: '/hackathons', Icon: Trophy },
-    ],
-  },
-  {
-    title: 'Personal Wellbeing',
-    items: [
-      { label: 'DEVOS LIFE', desc: 'Nutrition, water, steps & screen time', path: '/life', Icon: HeartPulse },
-    ],
-  },
-  {
-    title: 'System & Account',
-    items: [
-      { label: 'Settings', desc: 'Profile, push & security', path: '/settings', Icon: Settings },
-      { label: 'Audit Logs', desc: 'Admin system activity', path: '/logs', Icon: ScrollText, adminOnly: true },
-    ],
-  },
-];
+import { WORKSPACE_SECTIONS } from '../layout/workspaceNavigation';
 
 export function MobileBottomNav() {
   const navigate = useNavigate();
@@ -130,7 +55,7 @@ export function MobileBottomNav() {
       items: section.items.filter((item) => {
         if (item.adminOnly && user?.role !== 'ADMIN') return false;
         if (!q) return true;
-        return item.label.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q);
+        return item.label.toLowerCase().includes(q) || item.description.toLowerCase().includes(q);
       }),
     })).filter((s) => s.items.length > 0);
   }, [query, user?.role]);
@@ -239,8 +164,8 @@ export function MobileBottomNav() {
           <div className="px-4 pt-4 pb-3 border-b border-white/[0.08] space-y-3 shrink-0">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/35 flex items-center justify-center shrink-0">
-                  <span className="font-bold text-sm text-[#E5A23C]">D</span>
+                <div className="w-8 h-8 rounded-xl bg-black border border-white/15 flex items-center justify-center shrink-0 overflow-hidden">
+                  <img src="/logo.png" alt="DevOS" className="w-full h-full object-contain" />
                 </div>
                 <div className="min-w-0">
                   <h1 id="mobile-drawer-title" className="text-base font-semibold text-[#F5F3EE] leading-tight">
@@ -339,7 +264,7 @@ export function MobileBottomNav() {
                     {section.title}
                   </p>
                   <div className="grid grid-cols-2 gap-2">
-                    {section.items.map(({ label, desc, path, Icon }) => (
+                    {section.items.map(({ label, description, path, Icon }) => (
                       <NavLink
                         key={path}
                         to={path}
@@ -362,7 +287,7 @@ export function MobileBottomNav() {
                             <p className="text-xs font-semibold truncate">{label}</p>
                             <ChevronRight className="w-3 h-3 text-stone-500 shrink-0" />
                           </div>
-                          <p className="text-[10px] text-stone-400 truncate mt-0.5">{desc}</p>
+                          <p className="text-[10px] text-stone-400 truncate mt-0.5">{description}</p>
                         </div>
                       </NavLink>
                     ))}

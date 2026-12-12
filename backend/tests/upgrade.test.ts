@@ -80,7 +80,7 @@ test('notifications: timezone validation, overnight quiet hours, and minimal gen
 
   // Generic push payload never exposes sensitive paths or arbitrary external URLs
   const payload = buildGenericPushPayload('INTERVIEW_DATE', 'https://evil.example/phish');
-  assert.equal(payload.url, '/college-placement');
+  assert.equal(payload.url, '/jobs');
   assert.match(payload.title, /^DevOS/);
 });
 

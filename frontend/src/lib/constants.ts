@@ -15,29 +15,6 @@ export const TASK_SCOPES = ['DAILY', 'WEEKLY', 'MONTHLY'] as const;
 
 export const JOB_STATUSES = ['WISHLIST', 'APPLIED', 'OA', 'INTERVIEW', 'REJECTED', 'OFFER', 'SELECTED', 'EXPIRED'] as const;
 
-export const EMAIL_ENQUIRY_STATUSES = [
-  'SENT',
-  'REPLIED',
-  'FOLLOW_UP_REQUIRED',
-  'NO_RESPONSE',
-  'REJECTED',
-  'CONVERTED_TO_APPLICATION',
-] as const;
-
-export const EMAIL_ENQUIRY_STATUS_LABELS: Record<(typeof EMAIL_ENQUIRY_STATUSES)[number], string> = {
-  SENT: 'Sent',
-  REPLIED: 'Replied',
-  FOLLOW_UP_REQUIRED: 'Follow-up Required',
-  NO_RESPONSE: 'No Response',
-  REJECTED: 'Rejected',
-  CONVERTED_TO_APPLICATION: 'Converted to Application',
-};
-
-export const COLLEGE_PLACEMENT_STATUSES = [
-  'APPLIED', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEW_COMPLETED', 
-  'OFFER_RECEIVED', 'REJECTED', 'ACCEPTED', 'WITHDRAWN'
-] as const;
-
 export const LEARNING_CATEGORIES = ['BACKEND', 'DEVOPS', 'BLOCKCHAIN', 'AUTOMATION', 'SYSTEM_DESIGN', 'AI'] as const;
 export const LEARNING_TYPES = ['NOTE', 'VIDEO', 'ARTICLE', 'PDF', 'IMAGE', 'CHEAT_SHEET', 'PROJECT', 'ROADMAP'] as const;
 

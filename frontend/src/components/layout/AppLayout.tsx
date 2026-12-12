@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { useEffect, useRef } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { CommandPalette } from './CommandPalette';
@@ -16,7 +16,13 @@ interface AppLayoutProps {
 
 export function AppLayout({ children }: AppLayoutProps) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { pathname } = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
   const { openCaptureModal, openAssistant } = usePwaStore();
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [pathname]);
 
   useEffect(() => {
     const action = searchParams.get('action');
@@ -37,8 +43,19 @@ export function AppLayout({ children }: AppLayoutProps) {
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         <NetworkStatusBanner />
         <SwUpdateBanner />
+        <a
+          href="#workspace-main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:text-foreground focus:shadow-lg"
+        >
+          Skip to content
+        </a>
         <Topbar />
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 pb-24 md:pb-6 mobile-obsidian-bg md:bg-background">
+        <main
+          id="workspace-main"
+          ref={mainRef}
+          tabIndex={-1}
+          className="flex-1 min-w-0 overflow-y-auto p-4 md:p-6 pb-24 md:pb-6 mobile-obsidian-bg md:bg-background"
+        >
           {children}
         </main>
       </div>

@@ -153,6 +153,15 @@ export interface Job {
   role: string;
   jobUrl?: string;
   status: JobStatus;
+  track?: 'STANDARD' | 'CAMPUS';
+  placementRounds?: string[];
+  eligibilityCriteria?: string;
+  contactPerson?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  interviewDate?: string;
+  offerDate?: string;
+  campusStatus?: string;
   appliedDate: string;
   location?: string;
   salary?: string;
@@ -160,6 +169,8 @@ export interface Job {
   resumeFileName?: string;
   resumePath?: string;
   resumeSize?: number;
+  resumePublicId?: string;
+  resumeMimeType?: string;
   resumeUploadedAt?: string;
   expiredAt?: string;
   resumeId?: string;
@@ -182,45 +193,6 @@ export interface Job {
   extractionError?: string;
   extractionConfidence?: number;
   capturedAt?: string;
-  sourceEnquiry?: {
-    id: string;
-    companyName: string;
-    hrEmail: string;
-    dateSent: string;
-    status: EmailEnquiryStatus;
-  } | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export type EmailEnquiryStatus =
-  | 'SENT'
-  | 'REPLIED'
-  | 'FOLLOW_UP_REQUIRED'
-  | 'NO_RESPONSE'
-  | 'REJECTED'
-  | 'CONVERTED_TO_APPLICATION';
-
-export interface EmailEnquiry {
-  id: string;
-  userId: string;
-  companyName: string;
-  companyWebsite?: string | null;
-  hrEmail: string;
-  dateSent: string;
-  resumeAttached: boolean;
-  resumeVersion?: string | null;
-  status: EmailEnquiryStatus;
-  followUpDate?: string | null;
-  notes?: string | null;
-  convertedJobId?: string | null;
-  convertedJob?: {
-    id: string;
-    company: string;
-    role: string;
-    status: JobStatus;
-    appliedDate: string;
-  } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -285,45 +257,6 @@ export interface PlacementNote {
   isFavorite: boolean;
   createdAt: string;
   updatedAt: string;
-}
-
-// ─── College Placement ────────────────────────────────────────────────────────
-export type PlacementStatus = 'APPLIED' | 'SHORTLISTED' | 'INTERVIEW_SCHEDULED' | 'INTERVIEW_COMPLETED' | 'OFFER_RECEIVED' | 'REJECTED' | 'ACCEPTED' | 'WITHDRAWN';
-
-export interface CollegePlacement {
-  id: string;
-  userId: string;
-  company: string;
-  role: string;
-  jobDescription?: string;
-  location?: string;
-  package?: string;
-  status: PlacementStatus;
-  applicationDate: string;
-  interviewDate?: string;
-  offerDate?: string;
-  resumeFileName?: string;
-  resumeFileUrl?: string;
-  resumePublicId?: string;
-  resumeFileSize?: number;
-  resumeMimeType?: string;
-  resumeUploadedAt?: string;
-  notes?: string;
-  rounds?: string[];
-  skills?: string[];
-  eligibilityCriteria?: string;
-  contactPerson?: string;
-  contactEmail?: string;
-  contactPhone?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface CollegePlacementStats {
-  total: number;
-  byStatus: Record<string, number>;
-  withResume: number;
-  upcomingInterviews: number;
 }
 
 // ─── Books ────────────────────────────────────────────────────────────────────

@@ -10,6 +10,7 @@ router.use(authenticate);
 // Project routes
 router.get('/', projectController.getAll);
 router.get('/stats', projectController.getStats);
+router.post('/sync-github', projectController.syncGitHubRepositories);
 router.get('/:id', projectController.getOne);
 router.post('/', projectController.create);
 router.patch('/:id', projectController.update);

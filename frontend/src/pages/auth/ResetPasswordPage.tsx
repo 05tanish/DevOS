@@ -6,6 +6,7 @@ import { api } from '../../lib/api';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
+import { MysticBladeEmblem } from '../../components/three/MysticBladeEmblem';
 
 export function ResetPasswordPage() {
   const navigate = useNavigate();
@@ -26,8 +27,9 @@ export function ResetPasswordPage() {
       await api.post('/auth/reset-password', { token, password });
       toast.success('Password reset! Please log in.');
       navigate('/login');
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Reset failed. Try again.');
+    } catch (err: unknown) {
+      const maybeErr = err as { response?: { data?: { message?: string } } };
+      toast.error(maybeErr?.response?.data?.message || 'Reset failed. Try again.');
     } finally {
       setLoading(false);
     }
@@ -37,9 +39,7 @@ export function ResetPasswordPage() {
     <div className="min-h-screen bg-background flex items-center justify-center px-4">
       <div className="w-full max-w-sm">
         <div className="flex items-center justify-center gap-3 mb-8">
-          <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center">
-            <span className="text-primary-foreground font-bold text-lg">D</span>
-          </div>
+          <MysticBladeEmblem className="w-11 h-11" interactive />
           <span className="text-2xl font-semibold text-foreground">DevOS</span>
         </div>
         <div className="bg-card border border-border rounded-lg p-6 shadow-lg">

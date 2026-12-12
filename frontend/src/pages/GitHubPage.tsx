@@ -108,7 +108,7 @@ export function GitHubPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/60 pb-4">
         <div>
           <h2 className="text-xl font-semibold text-foreground">GitHub Tracker</h2>
           <p className="text-sm text-muted-foreground mt-0.5">Log commits manually or sync automatically from your GitHub public activity</p>

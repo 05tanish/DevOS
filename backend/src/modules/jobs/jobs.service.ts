@@ -26,6 +26,15 @@ const ALLOWED_JOB_FIELDS = [
   'contactId',
   'resumeId',
   'extractionStatus',
+  'track',
+  'placementRounds',
+  'eligibilityCriteria',
+  'contactPerson',
+  'contactEmail',
+  'contactPhone',
+  'interviewDate',
+  'offerDate',
+  'campusStatus',
 ] as const;
 
 function sanitizeJobPayload(data: Record<string, any>): Record<string, any> {
@@ -88,15 +97,6 @@ export const list = async (userId: string, q: any) => {
           },
         },
         resume: true,
-        sourceEnquiry: {
-          select: {
-            id: true,
-            companyName: true,
-            hrEmail: true,
-            dateSent: true,
-            status: true,
-          },
-        },
       },
     }),
     prisma.job.count({ where }),
@@ -133,15 +133,6 @@ export const getOne = async (userId: string, id: string) => {
         },
       },
       resume: true,
-      sourceEnquiry: {
-        select: {
-          id: true,
-          companyName: true,
-          hrEmail: true,
-          dateSent: true,
-          status: true,
-        },
-      },
     },
   });
   if (!job) throw new AppError('Job application not found.', 404);

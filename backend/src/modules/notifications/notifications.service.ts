@@ -379,9 +379,10 @@ export async function syncDueNotificationsForUser(userId: string) {
           dueDate: { lte: now },
         },
       }),
-      prisma.collegePlacement.findMany({
+      prisma.job.findMany({
         where: {
           userId,
+          track: 'CAMPUS',
           interviewDate: { gte: now, lte: in48Hours },
         },
         select: { id: true, company: true, role: true, interviewDate: true },
@@ -429,7 +430,7 @@ export async function syncDueNotificationsForUser(userId: string) {
       priority: 'URGENT',
       title: `Upcoming interview: ${drive.company}`,
       message: `${drive.role} interview is scheduled within 48 hours.`,
-      actionUrl: '/college-placement',
+      actionUrl: '/jobs',
       dedupeKey: `interview:${drive.id}:${dateKey}`,
     });
   }

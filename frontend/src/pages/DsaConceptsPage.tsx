@@ -265,15 +265,15 @@ export function DsaConceptsPage() {
 
   // ── Render ───────────────────────────────────────────────────────────────
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b border-border/60 pb-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center">
-            <Lightbulb className="w-5 h-5 text-white" />
+          <div className="w-10 h-10 rounded-lg bg-primary/15 border border-primary/25 flex items-center justify-center shrink-0">
+            <Lightbulb className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <h1 className="text-xl md:text-2xl font-bold text-foreground">Important DSA Concepts</h1>
+            <h1 className="text-xl font-semibold text-foreground">Important DSA Concepts</h1>
             <p className="text-sm text-muted-foreground">Quick reference for essential coding patterns &amp; tricks</p>
           </div>
         </div>
@@ -285,20 +285,17 @@ export function DsaConceptsPage() {
       {/* Stats Row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
-          { label: 'Total Concepts', value: totalConcepts, color: 'from-blue-500/20 to-blue-600/10 border-blue-500/20' },
-          { label: 'Categories', value: uniqueCats, color: 'from-purple-500/20 to-purple-600/10 border-purple-500/20' },
-          { label: 'Favorites', value: favorites, color: 'from-amber-500/20 to-amber-600/10 border-amber-500/20' },
-          { label: 'Languages', value: new Set(concepts.map(c => c.language)).size, color: 'from-emerald-500/20 to-emerald-600/10 border-emerald-500/20' },
+          { label: 'Total Concepts', value: totalConcepts, accent: 'text-foreground' },
+          { label: 'Categories', value: uniqueCats, accent: 'text-primary' },
+          { label: 'Favorites', value: favorites, accent: 'text-amber-400' },
+          { label: 'Languages', value: new Set(concepts.map(c => c.language)).size, accent: 'text-emerald-400' },
         ].map(stat => (
           <div
             key={stat.label}
-            className={cn(
-              'rounded-lg border p-3 bg-gradient-to-br',
-              stat.color
-            )}
+            className="rounded-xl border border-border bg-card p-3.5"
           >
             <p className="text-[11px] uppercase font-medium text-muted-foreground tracking-wider">{stat.label}</p>
-            <p className="text-2xl font-bold text-foreground mt-0.5">{stat.value}</p>
+            <p className={cn('text-2xl font-bold mt-0.5 tabular-nums', stat.accent)}>{stat.value}</p>
           </div>
         ))}
       </div>
