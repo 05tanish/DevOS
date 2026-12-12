@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import MDEditor from '@uiw/react-md-editor';
+import { LazyMarkdownPreview } from '@/components/ui/LazyMarkdown';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
@@ -575,7 +575,7 @@ export default function ProjectsPage() {
                       </div>
                     ) : aiReadme ? (
                       <div className="p-4 bg-secondary/30 border border-border rounded-lg prose prose-sm dark:prose-invert max-w-none" data-color-mode="dark">
-                        <MDEditor.Markdown source={aiReadme} />
+                        <LazyMarkdownPreview source={aiReadme} />
                       </div>
                     ) : null}
                   </div>

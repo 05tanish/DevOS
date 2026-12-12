@@ -58,6 +58,9 @@ async function assertJobRelationsOwned(userId: string, payload: Record<string, a
 export const create = async (userId: string, data: any) => {
   const clean = sanitizeJobPayload(data || {});
   await assertJobRelationsOwned(userId, clean);
+  if (clean.status === 'EXPIRED') {
+    clean.expiredAt = new Date();
+  }
   const created = await prisma.job.create({ data: { ...(clean as any), userId } });
   await redis.del(`cache:dashboard:stats:${userId}`).catch(() => {});
   return created;
@@ -157,6 +160,11 @@ export const update = async (userId: string, id: string, data: any) => {
   if (!job) throw new AppError('Job not found.', 404);
   const clean = sanitizeJobPayload(data || {});
   await assertJobRelationsOwned(userId, clean);
+  if (clean.status === 'EXPIRED' && job.status !== 'EXPIRED') {
+    clean.expiredAt = new Date();
+  } else if (clean.status && clean.status !== 'EXPIRED' && job.status === 'EXPIRED') {
+    clean.expiredAt = null;
+  }
   const updated = await prisma.job.update({ where: { id }, data: clean });
   await redis.del(`cache:dashboard:stats:${userId}`).catch(() => {});
   return updated;
@@ -166,12 +174,19 @@ export const remove = async (userId: string, id: string) => {
   const job = await prisma.job.findFirst({ where: { id, userId } });
   if (!job) throw new AppError('Job not found.', 404);
 
-  // Transactional storage cleanup: Delete associated resume file if it exists
+  // Transactional storage cleanup: Delete associated resume & screenshot files if present
   if (job.resumePath) {
     try {
       await deleteFile(job.resumePath);
     } catch (err) {
       console.error('Failed to clean up resume file on job deletion:', err);
+    }
+  }
+  if (job.screenshotUrl) {
+    try {
+      await deleteFile(job.screenshotUrl);
+    } catch (err) {
+      console.error('Failed to clean up screenshot file on job deletion:', err);
     }
   }
 

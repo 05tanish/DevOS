@@ -143,7 +143,7 @@ export interface Note {
 }
 
 // ─── Jobs ─────────────────────────────────────────────────────────────────────
-export type JobStatus = 'WISHLIST' | 'APPLIED' | 'OA' | 'INTERVIEW' | 'REJECTED' | 'OFFER' | 'SELECTED';
+export type JobStatus = 'WISHLIST' | 'APPLIED' | 'OA' | 'INTERVIEW' | 'REJECTED' | 'OFFER' | 'SELECTED' | 'EXPIRED';
 export type ExtractionStatus = 'MANUAL' | 'PENDING' | 'DOM_EXTRACTED' | 'AI_EXTRACTED' | 'NEEDS_REVIEW' | 'MANUALLY_COMPLETED';
 
 export interface Job {
@@ -161,6 +161,7 @@ export interface Job {
   resumePath?: string;
   resumeSize?: number;
   resumeUploadedAt?: string;
+  expiredAt?: string;
   resumeId?: string;
   contactId?: string;
   resume?: { id: string; name: string; fileUrl: string; fileName: string; fileSize?: number; mimeType?: string; isDefault: boolean };

@@ -425,6 +425,77 @@ export const fetchLeetcodeStats = async (username: string) => {
   return null;
 };
 
+export const fetchLeetcodeDailySolved = async (
+  username: string,
+  date: Date = new Date(),
+  useCache: boolean = true
+): Promise<number | null> => {
+  if (!username) return null;
+  const cleanUser = username.trim();
+  const dayStartMs = startOfDay(date).getTime();
+  const dayEndMs = endOfDay(date).getTime();
+  const dateKey = startOfDay(date).toISOString().slice(0, 10);
+  const cacheKey = `cache:leetcode:daily:${cleanUser}:${dateKey}`;
+
+  if (useCache) {
+    try {
+      const cached = await redis.get(cacheKey);
+      if (cached !== null) {
+        const parsed = Number(cached);
+        if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+      }
+    } catch {
+      // Cache miss or Redis unavailable; proceed to GraphQL fetch
+    }
+  }
+
+  try {
+    const res = await fetch('https://leetcode.com/graphql', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+        'Referer': 'https://leetcode.com',
+      },
+      body: JSON.stringify({
+        query: `query getRecentAcSubmissions($username: String!, $limit: Int!) {
+          recentAcSubmissionList(username: $username, limit: $limit) {
+            titleSlug
+            timestamp
+          }
+        }`,
+        variables: { username: cleanUser, limit: 50 },
+      }),
+    });
+
+    if (res.ok) {
+      const json = (await res.json()) as {
+        data?: { recentAcSubmissionList?: Array<{ titleSlug?: string; timestamp?: string | number }> };
+      };
+      const submissions = json?.data?.recentAcSubmissionList;
+      if (Array.isArray(submissions)) {
+        const uniqueSolved = new Set<string>();
+        for (const sub of submissions) {
+          const tsMs = Number(sub.timestamp) * 1000;
+          if (sub.titleSlug && Number.isFinite(tsMs) && tsMs >= dayStartMs && tsMs <= dayEndMs) {
+            uniqueSolved.add(sub.titleSlug);
+          }
+        }
+        const count = uniqueSolved.size;
+        try {
+          await redis.set(cacheKey, String(count), 600);
+        } catch {
+          // Non-fatal cache write error
+        }
+        return count;
+      }
+    }
+  } catch (err) {
+    console.error('❌ Daily LeetCode AC submissions fetch failed:', err);
+  }
+  return null;
+};
+
 export const fetchGfgStats = async (username: string) => {
   if (!username) return null;
   const cleanUser = username.trim();

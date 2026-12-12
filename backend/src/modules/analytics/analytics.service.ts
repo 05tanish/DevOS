@@ -1,6 +1,7 @@
 import prisma from '../../config/database';
 import { AppError } from '../../middleware/error.middleware';
 import { startOfDay, endOfDay, subDays } from 'date-fns';
+import { fetchLeetcodeDailySolved } from '../dsa/dsa.service';
 
 export const logProductivity = async (userId: string, data: any) => {
   const targetDate = startOfDay(data.date ? new Date(data.date) : new Date());
@@ -46,13 +47,36 @@ export const getProductivityLogs = async (userId: string, startDate?: string, en
   });
 };
 
+const toCalendarDateKey = (date: Date): Date =>
+  new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+
+const parseQueryDate = (raw: string): Date => {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const [y, m, d] = raw.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+  return new Date(raw);
+};
+
 export const getAnalyticsSnapshots = async (userId: string, startDate?: string, endDate?: string) => {
   const where: any = { userId };
 
+  const today = new Date();
+  const parsedEnd = endDate ? parseQueryDate(endDate) : null;
+  const rangeIncludesToday = !parsedEnd || toCalendarDateKey(parsedEnd) >= toCalendarDateKey(today);
+
+  if (rangeIncludesToday) {
+    try {
+      await generateDailySnapshot(userId, today);
+    } catch {
+      // Fall back to stored snapshots if live refresh fails
+    }
+  }
+
   if (startDate || endDate) {
     where.date = {};
-    if (startDate) where.date.gte = startOfDay(new Date(startDate));
-    if (endDate) where.date.lte = startOfDay(new Date(endDate));
+    if (startDate) where.date.gte = toCalendarDateKey(parseQueryDate(startDate));
+    if (endDate) where.date.lte = toCalendarDateKey(parseQueryDate(endDate));
   }
 
   return prisma.analyticsSnapshot.findMany({
@@ -62,18 +86,35 @@ export const getAnalyticsSnapshots = async (userId: string, startDate?: string, 
 };
 
 // Generate snapshot for a specific date (typically yesterday, or today)
-export const generateDailySnapshot = async (userId: string, date: Date) => {
-  const targetDate = startOfDay(date);
+export const generateDailySnapshot = async (
+  userId: string,
+  date: Date,
+  options?: { leetcodeDailySolved?: number | null }
+) => {
+  const targetDate = toCalendarDateKey(date);
   const start = startOfDay(date);
   const end = endOfDay(date);
 
-  // 1. DSA problems solved today
-  const dsaSolved = await prisma.dsaProblem.count({
+  // 1. DSA problems solved on this day (DevOS tracker + optional LeetCode daily AC count, never cumulative totals)
+  const localDsaSolved = await prisma.dsaProblem.count({
     where: {
       userId,
       solvedAt: { gte: start, lte: end },
     },
   });
+
+  let lcDailySolved: number | null = options?.leetcodeDailySolved ?? null;
+  if (options?.leetcodeDailySolved === undefined && process.env.NODE_ENV !== 'test') {
+    const profile = await prisma.profile.findUnique({
+      where: { userId },
+      select: { leetcodeUsername: true },
+    });
+    if (profile?.leetcodeUsername) {
+      lcDailySolved = await fetchLeetcodeDailySolved(profile.leetcodeUsername, date, true);
+    }
+  }
+
+  const dsaSolved = Math.max(localDsaSolved, lcDailySolved && lcDailySolved > 0 ? lcDailySolved : 0);
 
   // 2. DSA revisions completed today
   const revisionsCount = await prisma.dsaRevision.count({
@@ -86,14 +127,15 @@ export const generateDailySnapshot = async (userId: string, date: Date) => {
   // 3. Learning minutes today (Removed Learning Hub)
   const learningMinutes = 0;
 
-  // 4. Github commits today
-  const githubActivity = await prisma.githubActivity.findUnique({
+  // 4. Github commits today (match both UTC date key and local startOfDay for legacy compatibility)
+  const githubActivity = await prisma.githubActivity.findFirst({
     where: {
-      userId_date: {
-        userId,
-        date: targetDate,
+      userId,
+      date: {
+        in: [targetDate, start],
       },
     },
+    orderBy: { commits: 'desc' },
   });
   const githubCommits = githubActivity?.commits || 0;
 

@@ -5,8 +5,10 @@ import {
   Trash2, Edit2, Loader2, ArrowRight, ChevronLeft, ChevronRight,
   CalendarArrowUp, Clock, AlertTriangle, Check, Sparkles, CheckSquare, Square
 } from 'lucide-react';
-import { api } from '../lib/api';
-import MDEditor from '@uiw/react-md-editor';
+import { api, getAxiosErrorMessage } from '../lib/api';
+import { useCachedQuery } from '../lib/queryCache';
+import { getPlannerDate, toLocalDateString, toLocalDateTimeInput } from '../lib/plannerDate';
+import { LazyMarkdownPreview } from '../components/ui/LazyMarkdown';
 import type { Task, TaskPriority, TaskStatus, TaskScope } from '../types';
 import { TASK_PRIORITIES, TASK_SCOPES, TASK_STATUSES } from '../lib/constants';
 import { Button } from '../components/ui/button';
@@ -28,38 +30,8 @@ import { CSS } from '@dnd-kit/utilities';
 import { MobilePlannerTimeline } from '../components/planner/MobilePlannerTimeline';
 import { MobileTaskSheet, type PriorityOption } from '../components/planner/MobileTaskSheet';
 
-/**
- * Returns the current date shifted by the 4:00 AM reset boundary.
- * If the current time is between 00:00 and 03:59, the active planner day
- * belongs to yesterday. Reset happens at 4:00 AM morning.
- */
-export function getPlannerDate(date: Date = new Date()): Date {
-  const d = new Date(date);
-  if (d.getHours() < 4) {
-    d.setDate(d.getDate() - 1);
-  }
-  return d;
-}
-
-function toLocalDateString(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function toLocalDateTimeInput(iso?: string): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 export function PlannerPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [loading, setLoading] = useState(true);
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
   );
@@ -79,42 +51,39 @@ export function PlannerPage() {
   const [selectedScope, setSelectedScope] = useState<TaskScope | 'ALL'>('DAILY');
   const [selectedPriority, setSelectedPriority] = useState<string>('');
 
-  // Daily Available Hours Capacity — isolated per day
-  const [totalAvailableHours, setTotalAvailableHours] = useState<number>(() => {
-    const saved = localStorage.getItem(`planner_total_day_hours_${selectedDate}`);
-    return saved ? parseFloat(saved) || 8 : 8;
-  });
+  // Daily Available Hours & Notes stored per selectedDate without cascading effect setState
+  const [hoursByDate, setHoursByDate] = useState<Record<string, number>>({});
+  const [notesByDate, setNotesByDate] = useState<Record<string, string>>({});
 
-  // Daily Notes — isolated per day
-  const [dayNotes, setDayNotes] = useState<string>(() => {
-    return localStorage.getItem(`planner_day_notes_${selectedDate}`) || '';
-  });
+  const totalAvailableHours =
+    hoursByDate[selectedDate] ??
+    (() => {
+      const saved = localStorage.getItem(`planner_total_day_hours_${selectedDate}`);
+      return saved ? parseFloat(saved) || 8 : 8;
+    })();
 
-  // Sync daily hours & notes whenever selectedDate changes
-  useEffect(() => {
-    const savedHours = localStorage.getItem(`planner_total_day_hours_${selectedDate}`);
-    setTotalAvailableHours(savedHours ? parseFloat(savedHours) || 8 : 8);
-
-    const savedNotes = localStorage.getItem(`planner_day_notes_${selectedDate}`);
-    setDayNotes(savedNotes || '');
-  }, [selectedDate]);
+  const dayNotes =
+    notesByDate[selectedDate] ??
+    localStorage.getItem(`planner_day_notes_${selectedDate}`) ??
+    '';
 
   const handleTotalHoursChange = (val: number) => {
     const rounded = Math.max(0.5, Math.min(24, Math.round(val * 10) / 10));
-    setTotalAvailableHours(rounded);
+    setHoursByDate((prev) => ({ ...prev, [selectedDate]: rounded }));
     localStorage.setItem(`planner_total_day_hours_${selectedDate}`, String(rounded));
   };
 
   const handleDayNotesChange = (val: string) => {
-    setDayNotes(val);
+    setNotesByDate((prev) => ({ ...prev, [selectedDate]: val }));
     localStorage.setItem(`planner_day_notes_${selectedDate}`, val);
   };
 
   // Multi-select for bulk operations
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  // Modals
-  const [isOpen, setIsOpen] = useState(false);
+  // Modals — action=new query param seeds initial modal state cleanly without setState in effect
+  const isNewActionFromUrl = searchParams.get('action') === 'new';
+  const [isOpen, setIsOpen] = useState(isNewActionFromUrl);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
   // AI Schedule
@@ -129,47 +98,49 @@ export function PlannerPage() {
   const [status, setStatus] = useState<TaskStatus>('TODO');
   const [scope, setScope] = useState<TaskScope>('DAILY');
   const [category, setCategory] = useState('');
-  const [dueDate, setDueDate] = useState('');
+  const [dueDate, setDueDate] = useState(isNewActionFromUrl ? toLocalDateString(getPlannerDate()) : '');
   const [reminderAt, setReminderAt] = useState('');
   const [estimatedHours, setEstimatedHours] = useState('1');
   const [priorityId, setPriorityId] = useState('');
-  const [priorities, setPriorities] = useState<PriorityOption[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    api.get('/priorities?limit=50')
-      .then((res) => {
-        const list = res.data?.data?.priorities || [];
-        setPriorities(
-          list.map((p: any) => ({ id: p.id, title: p.title, isActive: p.isActive }))
-        );
-      })
-      .catch(() => undefined);
-  }, []);
+  const { data: priorities = [] } = useCachedQuery<PriorityOption[]>(
+    'priorities:options',
+    async () => {
+      const res = await api.get('/priorities?limit=50');
+      const list = (res.data?.data?.priorities || []) as PriorityOption[];
+      return list.map((p) => ({ id: p.id, title: p.title, isActive: p.isActive }));
+    },
+    { staleTimeMs: 60_000 },
+  );
 
-  const fetchTasks = async () => {
-    try {
-      const params: Record<string, string> = {
-        page: '1',
-        limit: '200',
-      };
+  const taskQueryKey = `planner:list:${selectedScope}:${selectedScope === 'DAILY' ? selectedDate : 'all'}:${selectedPriority || 'all'}:${search || ''}`;
+  const {
+    data: tasks = [],
+    loading,
+    mutate: setTasks,
+    refetch: fetchTasks,
+  } = useCachedQuery<Task[]>(
+    taskQueryKey,
+    async () => {
+      const params: Record<string, string> = { page: '1', limit: '200' };
       if (search) params.search = search;
       if (selectedScope !== 'ALL') params.scope = selectedScope;
       if (selectedPriority) params.priority = selectedPriority;
-      // When daily scope, filter by selected date
       if (selectedScope === 'DAILY') params.date = selectedDate;
-
       const res = await api.get('/planner', { params });
-      setTasks(res.data.data.tasks || []);
-    } catch (err) {
-      toast.error('Failed to fetch tasks');
-    }
-  };
+      return (res.data?.data?.tasks || []) as Task[];
+    },
+    { staleTimeMs: 20_000 },
+  );
 
   useEffect(() => {
-    setLoading(true);
-    fetchTasks().finally(() => setLoading(false));
-  }, [search, selectedScope, selectedPriority, selectedDate]);
+    if (searchParams.get('action') === 'new') {
+      const next = new URLSearchParams(searchParams);
+      next.delete('action');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const handleOpenAddModal = () => {
     setEditingTask(null);
@@ -185,15 +156,6 @@ export function PlannerPage() {
     setPriorityId('');
     setIsOpen(true);
   };
-
-  useEffect(() => {
-    if (searchParams.get('action') === 'new') {
-      handleOpenAddModal();
-      const next = new URLSearchParams(searchParams);
-      next.delete('action');
-      setSearchParams(next, { replace: true });
-    }
-  }, [searchParams]);
 
   const handleOpenEditModal = (t: Task) => {
     setEditingTask(t);
@@ -253,8 +215,8 @@ export function PlannerPage() {
       }
       setIsOpen(false);
       await fetchTasks();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to save task');
+    } catch (err: unknown) {
+      toast.error(getAxiosErrorMessage(err, 'Failed to save task'));
     } finally {
       setSubmitting(false);
     }
@@ -266,7 +228,7 @@ export function PlannerPage() {
       await api.delete(`/planner/${id}`);
       toast.success('Task deleted');
       fetchTasks();
-    } catch (err) {
+    } catch {
       toast.error('Failed to delete task');
     }
   };
@@ -276,7 +238,7 @@ export function PlannerPage() {
       await api.patch(`/planner/${id}/next-day`);
       toast.success('Task moved to tomorrow');
       fetchTasks();
-    } catch (err) {
+    } catch {
       toast.error('Failed to move task');
     }
   };
@@ -288,7 +250,7 @@ export function PlannerPage() {
       toast.success(`${selectedIds.size} task(s) moved to tomorrow`);
       setSelectedIds(new Set());
       fetchTasks();
-    } catch (err) {
+    } catch {
       toast.error('Failed to move tasks');
     }
   };
@@ -301,7 +263,7 @@ export function PlannerPage() {
       toast.success(`${selectedIds.size} task(s) deleted`);
       setSelectedIds(new Set());
       fetchTasks();
-    } catch (err) {
+    } catch {
       toast.error('Failed to delete tasks');
     }
   };
@@ -345,7 +307,7 @@ export function PlannerPage() {
 
   const handleSetTaskStatus = async (task: Task, nextStatus: TaskStatus) => {
     const prevTasks = tasks;
-    setTasks((cur) => cur.map((t) => (t.id === task.id ? { ...t, status: nextStatus } : t)));
+    setTasks((cur) => (cur || []).map((t) => (t.id === task.id ? { ...t, status: nextStatus } : t)));
     try {
       await api.patch(`/planner/${task.id}`, { status: nextStatus });
       const label = nextStatus === 'DONE' ? 'Completed' : nextStatus.replace('_', ' ');
@@ -358,7 +320,12 @@ export function PlannerPage() {
   };
 
   const handleToggleStatus = async (task: Task) => {
-    const nextStatus: TaskStatus = task.status === 'DONE' ? 'TODO' : 'DONE';
+    const nextStatus: TaskStatus =
+      task.status === 'TODO'
+        ? 'IN_PROGRESS'
+        : task.status === 'IN_PROGRESS'
+        ? 'DONE'
+        : 'TODO';
     await handleSetTaskStatus(task, nextStatus);
   };
 
@@ -445,7 +412,7 @@ export function PlannerPage() {
       if (newIndex < 0) newIndex = overItems.length; // Drop at end of empty col
 
       let newTasks = [...tasks];
-      let hasStatusChange = activeTask.status !== overStatus;
+      const hasStatusChange = activeTask.status !== overStatus;
 
       if (hasStatusChange) {
         // Move across columns
@@ -482,7 +449,7 @@ export function PlannerPage() {
         const reorderPayload = columnItems.map((t, idx) => ({ id: t.id, sortOrder: idx }));
         await api.post('/planner/reorder', { items: reorderPayload });
         
-      } catch (err) {
+      } catch {
         toast.error('Failed to update task order');
         fetchTasks(); // Revert on failure
       }
@@ -507,8 +474,8 @@ export function PlannerPage() {
       });
       setAiSchedule(res.data.data.schedule);
       toast.success('AI schedule generated!');
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || 'AI scheduling failed');
+    } catch (err: unknown) {
+      toast.error(getAxiosErrorMessage(err, 'AI scheduling failed'));
     } finally {
       setAiScheduling(false);
     }
@@ -619,7 +586,7 @@ export function PlannerPage() {
             </div>
           ) : aiSchedule ? (
             <div className="prose prose-sm dark:prose-invert max-w-none" data-color-mode="dark">
-              <MDEditor.Markdown source={aiSchedule} />
+              <LazyMarkdownPreview source={aiSchedule} />
             </div>
           ) : null}
         </div>
@@ -1179,7 +1146,20 @@ function TaskCard({ task, onToggle, onEdit, onDelete, onMoveToNextDay, isSelecte
         <button
           onClick={() => onToggle(task)}
           className="text-muted-foreground hover:text-primary transition-colors shrink-0 mt-0.5"
-          title="Toggle status"
+          title={
+            task.status === 'TODO'
+              ? 'Move to In Progress'
+              : task.status === 'IN_PROGRESS'
+              ? 'Mark as Completed'
+              : 'Reopen to To Do'
+          }
+          aria-label={
+            task.status === 'TODO'
+              ? `Move "${task.title}" to In Progress`
+              : task.status === 'IN_PROGRESS'
+              ? `Mark "${task.title}" as Completed`
+              : `Reopen "${task.title}" to To Do`
+          }
         >
           {task.status === 'DONE' ? (
             <CheckCircle2 className="w-4 h-4 text-emerald-400 fill-emerald-400/10" />
@@ -1208,6 +1188,12 @@ function TaskCard({ task, onToggle, onEdit, onDelete, onMoveToNextDay, isSelecte
             {task.priority}
           </Badge>
 
+          {task.status === 'IN_PROGRESS' && (
+            <Badge variant="outline" className="text-[9px] py-0 px-1.5 bg-primary/15 text-primary border-primary/30">
+              In Progress
+            </Badge>
+          )}
+
           {task.estimatedTime ? (
             <Badge variant="outline" className="text-[9px] py-0 px-1.5 font-mono text-cyan-400 bg-cyan-400/10 border-cyan-400/20">
               <Clock className="w-2.5 h-2.5 mr-0.5 inline" />
@@ -1226,7 +1212,7 @@ function TaskCard({ task, onToggle, onEdit, onDelete, onMoveToNextDay, isSelecte
               {new Date(task.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
             </span>
           )}
-          <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-0.5">
+          <div className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity flex gap-0.5">
             <button
               onClick={() => onMoveToNextDay(task.id)}
               className="p-1 hover:bg-amber-500/10 rounded text-muted-foreground hover:text-amber-500"

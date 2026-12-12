@@ -1,20 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import RGL, { WidthProvider } from 'react-grid-layout/legacy';
+import RGL, { WidthProvider, type Layout } from 'react-grid-layout/legacy';
 import {
   Code2, CalendarCheck,
   Bell, Target, Briefcase, FileText, TrendingUp, CheckCircle2,
   Clock, AlertCircle, Flame, Loader2, Edit2, Check, RotateCcw, Eye, EyeOff, ListOrdered,
-  ExternalLink, GraduationCap, Mail
+  ExternalLink, GraduationCap, Mail, ArrowRight, Circle
 } from 'lucide-react';
 import { Github } from '../components/ui/BrandIcons';
 import { MobileDashboardInsights } from '../components/dashboard/MobileDashboardInsights';
 import { api } from '../lib/api';
+import { useCachedQuery } from '../lib/queryCache';
 import { cn } from '../lib/utils';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { toast } from 'sonner';
-import type { GfgProfileStats } from '../types';
+import type { GfgProfileStats, Task, TaskStatus } from '../types';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer
 } from 'recharts';
@@ -52,7 +53,7 @@ interface WidgetConfig {
   id: string;
   type: string;
   visible: boolean;
-  config: Record<string, any>;
+  config: Record<string, unknown>;
 }
 
 interface LayoutItem {
@@ -113,26 +114,118 @@ function StatRow({ label, value, variant = 'default' }: { label: string; value: 
 }
 
 /* ─── Individual Widgets ─────────────────────────────────────────────── */
-function TasksWidget({ data, isEditing }: { data: DashStats['tasks']; isEditing?: boolean }) {
+function TasksWidget({
+  data,
+  isEditing,
+  onTaskMutated,
+}: {
+  data: DashStats['tasks'];
+  isEditing?: boolean;
+  onTaskMutated?: () => void;
+}) {
+  const { data: fetchedTasks = [], loading: loadingTasks, mutate: mutateTasks } = useCachedQuery<Task[]>(
+    'planner/today',
+    async () => (await api.get('/planner/today')).data?.data || [],
+    { staleTimeMs: 20_000 },
+  );
+
+  const handleCycleTaskStatus = async (task: Task) => {
+    const nextStatus: TaskStatus =
+      task.status === 'TODO'
+        ? 'IN_PROGRESS'
+        : task.status === 'IN_PROGRESS'
+        ? 'DONE'
+        : 'TODO';
+    const prev = fetchedTasks;
+    mutateTasks((cur) => (cur || []).map((t) => (t.id === task.id ? { ...t, status: nextStatus } : t)));
+    try {
+      await api.patch(`/planner/${task.id}`, { status: nextStatus });
+      const label = nextStatus === 'DONE' ? 'Completed' : nextStatus === 'IN_PROGRESS' ? 'In Progress' : 'To Do';
+      toast.success(`Task moved to ${label}`);
+      onTaskMutated?.();
+    } catch {
+      mutateTasks(prev);
+      toast.error('Failed to update task');
+    }
+  };
+
   const pct = data.dueToday > 0 ? Math.round((data.completedToday / data.dueToday) * 100) : 0;
   return (
     <Widget title="Today's Tasks" icon={CalendarCheck} isEditing={isEditing}>
-      <div className="space-y-2">
-        <div className="space-y-1">
-          <StatRow label="Due today" value={data.dueToday} />
-          <StatRow label="Completed" value={data.completedToday} variant="success" />
-          <StatRow label="Pending" value={data.pending} variant={data.pending > 3 ? 'warn' : 'default'} />
+      <div className="space-y-2.5 flex flex-col h-full">
+        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+          <span>
+            <strong className="text-emerald-400 tabular-nums">{data.completedToday}</strong>/{data.dueToday} done ·{' '}
+            <strong className={cn('tabular-nums', data.pending > 3 ? 'text-amber-400' : 'text-foreground')}>
+              {data.pending}
+            </strong>{' '}
+            pending
+          </span>
+          <Link to="/planner" className="text-[10px] font-semibold text-primary hover:underline">
+            Planner →
+          </Link>
         </div>
         {data.dueToday > 0 && (
-          <div className="space-y-1 pt-1">
-            <div className="flex justify-between text-[10px] text-muted-foreground">
-              <span>Progress</span><span>{pct}%</span>
-            </div>
-            <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
-              <div className="h-full bg-primary rounded-full transition-all duration-500" style={{ width: `${pct}%` }} />
-            </div>
+          <div className="h-1.5 bg-secondary rounded-full overflow-hidden shrink-0">
+            <div className="h-full bg-primary rounded-full transition-all duration-500" style={{ width: `${pct}%` }} />
           </div>
         )}
+        <div className="flex-1 overflow-y-auto space-y-1 pr-0.5 max-h-36 scrollbar-thin">
+          {loadingTasks ? (
+            <div className="space-y-1">
+              <StatRow label="Due today" value={data.dueToday} />
+              <StatRow label="Completed" value={data.completedToday} variant="success" />
+            </div>
+          ) : fetchedTasks.length === 0 ? (
+            <div className="py-3 text-center text-[11px] text-muted-foreground">
+              No tasks scheduled for today.
+            </div>
+          ) : (
+            fetchedTasks.map((task) => {
+              const titleHint =
+                task.status === 'TODO'
+                  ? 'Move to In Progress'
+                  : task.status === 'IN_PROGRESS'
+                  ? 'Mark as Completed'
+                  : 'Reopen to To Do';
+              return (
+                <div
+                  key={task.id}
+                  className="flex items-center gap-2 py-1 px-1.5 rounded-md hover:bg-secondary/40 transition-colors"
+                >
+                  <button
+                    type="button"
+                    onClick={() => void handleCycleTaskStatus(task)}
+                    title={titleHint}
+                    aria-label={`${task.title}: ${titleHint}`}
+                    className="shrink-0 text-muted-foreground hover:text-primary transition-colors"
+                  >
+                    {task.status === 'DONE' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : task.status === 'IN_PROGRESS' ? (
+                      <ArrowRight className="w-3.5 h-3.5 text-primary" />
+                    ) : (
+                      <Circle className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                  <span
+                    className={cn(
+                      'text-xs flex-1 min-w-0 truncate',
+                      task.status === 'DONE' ? 'line-through text-muted-foreground' : 'text-foreground'
+                    )}
+                  >
+                    {task.title}
+                  </span>
+                  {task.status === 'IN_PROGRESS' && (
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-primary/15 text-primary font-medium shrink-0">
+                      In Progress
+                    </span>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
     </Widget>
   );
@@ -472,35 +565,36 @@ function RemindersWidget({ data, isEditing }: { data: DashStats['reminders']; is
 }
 
 function PlacementWidget({ isEditing }: { isEditing?: boolean }) {
-  const [topics, setTopics] = useState<{ name: string; progress: number }[]>([]);
-
-  useEffect(() => {
-    api.get('/placement/topics')
-      .then(res => {
-        const data: any[] = res.data?.data || [];
-        // Aggregate progress per category from topic list
+  const { data: topics = [] } = useCachedQuery<{ name: string; progress: number }[]>(
+    'placement/topics:summary',
+    async () => {
+      try {
+        const res = await api.get('/placement/topics');
+        const data: Array<{ category?: string; status?: string }> = res.data?.data || [];
         const catMap: Record<string, { total: number; done: number }> = {};
-        data.forEach((t: any) => {
+        data.forEach((t) => {
           const cat = t.category || 'General';
           if (!catMap[cat]) catMap[cat] = { total: 0, done: 0 };
           catMap[cat].total += 1;
           if (t.status === 'DONE') catMap[cat].done += 1;
         });
-        setTopics(Object.entries(catMap).map(([name, v]) => ({
-          name,
-          progress: v.total > 0 ? Math.round((v.done / v.total) * 100) : 0,
-        })).slice(0, 4));
-      })
-      .catch(() => {
-        // Fallback to placeholder if API fails
-        setTopics([
+        return Object.entries(catMap)
+          .map(([name, v]) => ({
+            name,
+            progress: v.total > 0 ? Math.round((v.done / v.total) * 100) : 0,
+          }))
+          .slice(0, 4);
+      } catch {
+        return [
           { name: 'DBMS', progress: 0 },
           { name: 'OS', progress: 0 },
           { name: 'Networks', progress: 0 },
           { name: 'System Design', progress: 0 },
-        ]);
-      });
-  }, []);
+        ];
+      }
+    },
+    { staleTimeMs: 60_000 },
+  );
 
   return (
     <Widget title="Placement Prep" icon={Target} isEditing={isEditing}>
@@ -587,52 +681,131 @@ function NotesWidget({ data, isEditing }: { data: DashStats['notes']; isEditing?
   );
 }
 
-function ActivityChartWidget({ isEditing }: { isEditing?: boolean }) {
-  const [snapshots, setSnapshots] = useState<any[]>([]);
+const ACTIVITY_SERIES = [
+  { key: 'Tasks Completed', color: '#6366f1', short: 'Tasks' },
+  { key: 'DSA Solved', color: '#ec4899', short: 'DSA' },
+  { key: 'GitHub Commits', color: '#10b981', short: 'GitHub' },
+  { key: 'DSA Revisions', color: '#f59e0b', short: 'Revisions' },
+] as const;
 
-  useEffect(() => {
-    const fetchSnapshots = async () => {
-      try {
-        const today = new Date();
-        const thirtyDaysAgo = new Date(today);
-        thirtyDaysAgo.setDate(today.getDate() - 30);
-        const params = {
-          startDate: thirtyDaysAgo.toISOString().split('T')[0],
-          endDate: today.toISOString().split('T')[0],
-        };
-        const res = await api.get('/analytics/snapshots', { params });
-        const data = res.data.data || [];
-        setSnapshots(data.map((snap: any) => ({
-          dateStr: new Date(snap.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-          'DSA Solved': snap.dsaSolved,
-          'DSA Revisions': snap.revisionsCount,
-          'GitHub Commits': snap.githubCommits,
-          'Tasks Completed': snap.tasksCompleted,
-        })));
-      } catch (err) {
-        console.error('Failed to fetch snapshots for dashboard');
+interface SnapshotRecord {
+  date: string;
+  dsaSolved: number;
+  revisionsCount: number;
+  githubCommits: number;
+  tasksCompleted: number;
+}
+
+interface ActivityChartPoint {
+  dateStr: string;
+  'DSA Solved': number;
+  'DSA Revisions': number;
+  'GitHub Commits': number;
+  'Tasks Completed': number;
+}
+
+function ActivityChartWidget({ isEditing }: { isEditing?: boolean }) {
+  const [visibleSeries, setVisibleSeries] = useState<Record<string, boolean>>({
+    'Tasks Completed': true,
+    'DSA Solved': true,
+    'GitHub Commits': true,
+    'DSA Revisions': false,
+  });
+
+  const { data: snapshots = [] } = useCachedQuery<ActivityChartPoint[]>(
+    'analytics/snapshots:30d',
+    async () => {
+      const today = new Date();
+      const thirtyDaysAgo = new Date(today);
+      thirtyDaysAgo.setDate(today.getDate() - 29);
+      const toLocalYmd = (d: Date) => {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      };
+      const params = {
+        startDate: toLocalYmd(thirtyDaysAgo),
+        endDate: toLocalYmd(today),
+      };
+      const res = await api.get('/analytics/snapshots', { params });
+      const rawData = (res.data.data || []) as SnapshotRecord[];
+      const byYmd = new Map<string, SnapshotRecord>();
+      for (const snap of rawData) {
+        const ymd = String(snap.date).slice(0, 10);
+        byYmd.set(ymd, snap);
       }
-    };
-    fetchSnapshots();
-  }, []);
+
+      const filled: ActivityChartPoint[] = [];
+      for (let i = 0; i < 30; i += 1) {
+        const cursor = new Date(thirtyDaysAgo);
+        cursor.setDate(thirtyDaysAgo.getDate() + i);
+        const ymd = toLocalYmd(cursor);
+        const snap = byYmd.get(ymd);
+        filled.push({
+          dateStr: cursor.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+          'DSA Solved': snap?.dsaSolved ?? 0,
+          'DSA Revisions': snap?.revisionsCount ?? 0,
+          'GitHub Commits': snap?.githubCommits ?? 0,
+          'Tasks Completed': snap?.tasksCompleted ?? 0,
+        });
+      }
+      return filled;
+    },
+    { staleTimeMs: 30_000 },
+  );
+
+  const toggleSeries = (key: string) => {
+    setVisibleSeries((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   return (
     <Widget title="Daily Activity (30 Days)" icon={TrendingUp} isEditing={isEditing}>
       {snapshots.length === 0 ? (
         <div className="h-full flex items-center justify-center text-xs text-muted-foreground">Loading...</div>
       ) : (
-        <div className="h-full w-full min-h-[120px] text-[10px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={snapshots}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#2a2d36" vertical={false} />
-              <XAxis dataKey="dateStr" stroke="#718096" tick={{fontSize: 9}} tickLine={false} axisLine={false} />
-              <YAxis stroke="#718096" tick={{fontSize: 9}} tickLine={false} axisLine={false} width={25} />
-              <RechartsTooltip contentStyle={{ backgroundColor: '#171923', borderColor: '#2a2d36', fontSize: '10px' }} />
-              <Line type="monotone" dataKey="Tasks Completed" stroke="#6366f1" strokeWidth={2} dot={false} />
-              <Line type="monotone" dataKey="DSA Solved" stroke="#ec4899" strokeWidth={2} dot={false} />
-              <Line type="monotone" dataKey="GitHub Commits" stroke="#10b981" strokeWidth={2} dot={false} />
-            </LineChart>
-          </ResponsiveContainer>
+        <div className="h-full w-full flex flex-col gap-1.5 min-h-[120px] text-[10px]">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            {ACTIVITY_SERIES.map((series) => {
+              const active = visibleSeries[series.key];
+              return (
+                <button
+                  key={series.key}
+                  type="button"
+                  onClick={() => toggleSeries(series.key)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] border transition-opacity',
+                    active
+                      ? 'bg-secondary/60 border-border text-foreground opacity-100'
+                      : 'bg-transparent border-border/40 text-muted-foreground opacity-55'
+                  )}
+                >
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: series.color }} />
+                  {series.short}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex-1 min-h-[100px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={snapshots}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#2a2d36" vertical={false} />
+                <XAxis dataKey="dateStr" stroke="#718096" tick={{fontSize: 9}} tickLine={false} axisLine={false} minTickGap={18} />
+                <YAxis stroke="#718096" tick={{fontSize: 9}} tickLine={false} axisLine={false} width={25} allowDecimals={false} />
+                <RechartsTooltip contentStyle={{ backgroundColor: '#171923', borderColor: '#2a2d36', fontSize: '10px' }} />
+                {ACTIVITY_SERIES.filter((s) => visibleSeries[s.key]).map((series) => (
+                  <Line
+                    key={series.key}
+                    type="monotone"
+                    dataKey={series.key}
+                    stroke={series.color}
+                    strokeWidth={2}
+                    dot={false}
+                  />
+                ))}
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       )}
     </Widget>
@@ -701,86 +874,88 @@ function PriorityWidget({ data, isEditing }: { data?: DashStats['priority']; isE
   );
 }
 
+function normalizeLayoutBundle(raw: { layout?: LayoutItem[]; widgets?: WidgetConfig[] } | undefined) {
+  const wList = [...(raw?.widgets || [])];
+  if (!wList.some((w) => w?.id === 'gfg')) {
+    wList.push({ id: 'gfg', type: 'GFG_PROFILE', visible: true, config: {} });
+  }
+  if (!wList.some((w) => w?.id === 'emailEnquiries')) {
+    wList.push({ id: 'emailEnquiries', type: 'EMAIL_ENQUIRIES', visible: true, config: {} });
+  }
+  const lList = [...(raw?.layout || [])];
+  if (!lList.some((l) => l?.i === 'gfg')) {
+    lList.push({ i: 'gfg', x: 0, y: 8, w: 12, h: 5 });
+  }
+  if (!lList.some((l) => l?.i === 'emailEnquiries')) {
+    lList.push({ i: 'emailEnquiries', x: 0, y: 30, w: 4, h: 4 });
+  }
+  return { layout: lList, widgets: wList };
+}
+
 /* ─── Dashboard Page ─────────────────────────────────────────────────── */
 export function DashboardPage() {
-  const [stats, setStats] = useState<DashStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [layout, setLayout] = useState<LayoutItem[]>([]);
-  const [widgets, setWidgets] = useState<WidgetConfig[]>([]);
+  const { data: stats = null, loading: loadingStats, refetch: refetchStats } = useCachedQuery<DashStats>(
+    'dashboard/stats',
+    async () => (await api.get('/dashboard/stats')).data.data,
+    { staleTimeMs: 30_000 },
+  );
+
+  const { data: fetchedBundle, loading: loadingLayout, mutate: mutateLayoutBundle } = useCachedQuery<{
+    layout: LayoutItem[];
+    widgets: WidgetConfig[];
+  }>(
+    'dashboard/layout',
+    async () => normalizeLayoutBundle((await api.get('/dashboard/layout')).data.data),
+    { staleTimeMs: 120_000 },
+  );
+
+  const [draftLayout, setDraftLayout] = useState<LayoutItem[] | null>(null);
+  const [draftWidgets, setDraftWidgets] = useState<WidgetConfig[] | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [savingLayout, setSavingLayout] = useState(false);
 
-  const loadDashboard = async () => {
-    setLoading(true);
-    try {
-      const [statsRes, layoutRes] = await Promise.all([
-        api.get('/dashboard/stats'),
-        api.get('/dashboard/layout')
-      ]);
-      setStats(statsRes.data.data);
-      const rawLayout: LayoutItem[] = statsRes.data.data ? (layoutRes.data.data?.layout || []) : [];
-      const rawWidgets: WidgetConfig[] = statsRes.data.data ? (layoutRes.data.data?.widgets || []) : [];
-
-      const wList = [...rawWidgets];
-      if (!wList.some(w => w?.id === 'gfg')) {
-        wList.push({ id: 'gfg', type: 'GFG_PROFILE', visible: true, config: {} });
-      }
-      if (!wList.some(w => w?.id === 'emailEnquiries')) {
-        wList.push({ id: 'emailEnquiries', type: 'EMAIL_ENQUIRIES', visible: true, config: {} });
-      }
-      const lList = [...rawLayout];
-      if (!lList.some(l => l?.i === 'gfg')) {
-        lList.push({ i: 'gfg', x: 0, y: 8, w: 12, h: 5 });
-      }
-      if (!lList.some(l => l?.i === 'emailEnquiries')) {
-        lList.push({ i: 'emailEnquiries', x: 0, y: 30, w: 4, h: 4 });
-      }
-
-      setLayout(lList);
-      setWidgets(wList);
-    } catch (err) {
-      toast.error('Failed to load dashboard data');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadDashboard();
-  }, []);
+  const layout = draftLayout ?? fetchedBundle?.layout ?? [];
+  const widgets = draftWidgets ?? fetchedBundle?.widgets ?? [];
+  const loading = loadingStats || loadingLayout;
 
   const refreshStatsOnly = async () => {
     try {
-      const statsRes = await api.get('/dashboard/stats');
-      if (statsRes.data?.data) setStats(statsRes.data.data);
+      await refetchStats();
     } catch {
       // ignore silent refresh failure
     }
   };
 
-  const handleLayoutChange = (newLayout: any) => {
-    setLayout(newLayout);
+  const handleLayoutChange = (newLayout: Layout) => {
+    const mapped: LayoutItem[] = newLayout.map((item) => ({
+      i: item.i,
+      x: item.x,
+      y: item.y,
+      w: item.w,
+      h: item.h,
+    }));
+    if (isEditing) {
+      setDraftLayout(mapped);
+    }
   };
 
   const handleToggleWidget = (widgetId: string) => {
-    setWidgets(prev => (prev || []).map(w => {
-      if (w.id === widgetId) {
-        return { ...w, visible: !w.visible };
-      }
-      return w;
-    }));
+    const base = draftWidgets ?? widgets;
+    setDraftWidgets(
+      base.map((w) => (w.id === widgetId ? { ...w, visible: !w.visible } : w)),
+    );
   };
 
   const handleSaveLayout = async () => {
     setSavingLayout(true);
     try {
-      await api.patch('/dashboard/layout', {
-        layout,
-        widgets
-      });
+      await api.patch('/dashboard/layout', { layout, widgets });
+      mutateLayoutBundle({ layout, widgets });
+      setDraftLayout(null);
+      setDraftWidgets(null);
       toast.success('Dashboard layout saved successfully');
       setIsEditing(false);
-    } catch (err) {
+    } catch {
       toast.error('Failed to save layout configuration');
     } finally {
       setSavingLayout(false);
@@ -792,14 +967,16 @@ export function DashboardPage() {
     setSavingLayout(true);
     try {
       const res = await api.patch('/dashboard/layout', {
-        layout: null, // passing null resets it in backend service
-        widgets: null
+        layout: null,
+        widgets: null,
       });
-      setLayout(res.data.data?.layout || []);
-      setWidgets(res.data.data?.widgets || []);
+      const resetBundle = normalizeLayoutBundle(res.data.data);
+      mutateLayoutBundle(resetBundle);
+      setDraftLayout(null);
+      setDraftWidgets(null);
       toast.success('Dashboard layout reset to default');
       setIsEditing(false);
-    } catch (err) {
+    } catch {
       toast.error('Failed to reset layout');
     } finally {
       setSavingLayout(false);
@@ -835,7 +1012,7 @@ export function DashboardPage() {
   const renderWidgetContent = (id: string) => {
     switch (id) {
       case 'priority': return <PriorityWidget data={stats.priority} isEditing={isEditing} />;
-      case 'tasks': return <TasksWidget data={stats.tasks} isEditing={isEditing} />;
+      case 'tasks': return <TasksWidget data={stats.tasks} isEditing={isEditing} onTaskMutated={refreshStatsOnly} />;
       case 'dsa': return <DSAWidget data={stats.dsa} isEditing={isEditing} />;
       case 'github': return <GitHubWidget data={stats.github} isEditing={isEditing} />;
       case 'milestones': return <MilestonesWidget data={stats} isEditing={isEditing} />;
@@ -945,7 +1122,7 @@ export function DashboardPage() {
           rowHeight={38}
           isDraggable={isEditing}
           isResizable={isEditing}
-          onLayoutChange={handleLayoutChange as any}
+          onLayoutChange={handleLayoutChange}
           margin={[16, 16]}
           containerPadding={[0, 0]}
         >

@@ -1,9 +1,11 @@
 import prisma from '../config/database';
-import { startOfDay } from 'date-fns';
-import { fetchLeetcodeStats, fetchGfgStats } from '../modules/dsa/dsa.service';
+import { fetchLeetcodeStats, fetchLeetcodeDailySolved, fetchGfgStats } from '../modules/dsa/dsa.service';
+import { generateDailySnapshot } from '../modules/analytics/analytics.service';
 
 /**
- * Platform Sync Job — syncs LeetCode & GFG stats for all users daily
+ * Platform Sync Job — syncs LeetCode & GFG stats for all users daily.
+ * Only today's daily solved delta (never cumulative lifetime totals) is recorded
+ * into AnalyticsSnapshot.dsaSolved so the Daily Activity chart stays accurate.
  */
 export const runPlatformSyncJob = async () => {
   console.log('🔄 Running platform sync job...');
@@ -23,28 +25,23 @@ export const runPlatformSyncJob = async () => {
       },
     });
 
-    const today = startOfDay(new Date());
+    const today = new Date();
 
     for (const profile of profiles) {
       try {
-        // Sync LeetCode
+        // Sync LeetCode (fetch lifetime stats for profile & today's AC count for daily snapshot)
         if (profile.leetcodeUsername) {
-          const stats = await fetchLeetcodeStats(profile.leetcodeUsername);
+          const [stats, lcDailySolved] = await Promise.all([
+            fetchLeetcodeStats(profile.leetcodeUsername),
+            fetchLeetcodeDailySolved(profile.leetcodeUsername, today, false),
+          ]);
+          await generateDailySnapshot(profile.userId, today, {
+            leetcodeDailySolved: lcDailySolved,
+          });
           if (stats) {
-            // Store as a DSA problem count snapshot using GitHubStats-like approach
-            // We log to a custom analytics snapshot
-            await prisma.analyticsSnapshot.upsert({
-              where: { userId_date: { userId: profile.userId, date: today } },
-              create: {
-                userId: profile.userId,
-                date: today,
-                dsaSolved: stats.totalSolved,
-              },
-              update: {
-                dsaSolved: stats.totalSolved,
-              },
-            });
-            console.log(`  ✅ LeetCode synced for ${profile.leetcodeUsername}: ${stats.totalSolved} solved`);
+            console.log(
+              `  ✅ LeetCode synced for ${profile.leetcodeUsername}: ${stats.totalSolved} total (${lcDailySolved ?? 0} solved today)`
+            );
           }
         }
 

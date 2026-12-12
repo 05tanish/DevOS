@@ -1,7 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import MDEditor from '@uiw/react-md-editor';
-import '@uiw/react-md-editor/markdown-editor.css';
-import '@uiw/react-markdown-preview/markdown.css';
+import { LazyMDEditor, LazyMarkdownPreview } from '../components/ui/LazyMarkdown';
 import {
   Lightbulb, Plus, Search, Star, Edit2, Trash2, Copy, ExternalLink,
   ChevronDown, ChevronUp, Eye, X, Code2, ArrowUpDown, Filter, Loader2,
@@ -555,7 +553,7 @@ export function DsaConceptsPage() {
             <div className="space-y-1.5">
               <Label>Detailed Notes (Markdown)</Label>
               <div data-color-mode="dark">
-                <MDEditor
+                <LazyMDEditor
                   value={form.detailedNotes}
                   onChange={v => setForm(f => ({ ...f, detailedNotes: v || '' }))}
                   height={200}
@@ -715,7 +713,7 @@ export function DsaConceptsPage() {
                       <BookOpen className="w-4 h-4 text-blue-400" /> Detailed Notes
                     </h4>
                     <div className="prose prose-sm dark:prose-invert max-w-none border rounded-lg p-4 bg-card/50" data-color-mode="dark">
-                      <MDEditor.Markdown source={viewing.detailedNotes} />
+                      <LazyMarkdownPreview source={viewing.detailedNotes} />
                     </div>
                   </div>
                 )}
@@ -791,7 +789,7 @@ export function DsaConceptsPage() {
                   </div>
                   {aiExplanation && (
                     <div className="prose prose-sm dark:prose-invert max-w-none border rounded-lg p-4 bg-gradient-to-br from-violet-500/5 to-purple-500/5 border-violet-500/20" data-color-mode="dark">
-                      <MDEditor.Markdown source={aiExplanation} />
+                      <LazyMarkdownPreview source={aiExplanation} />
                     </div>
                   )}
                 </div>

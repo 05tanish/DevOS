@@ -5,7 +5,8 @@ import {
   Trash2, Edit2, Loader2, FileText, Upload, Star, X, Eye, Download, RefreshCw,
   Camera, AlertTriangle, Briefcase, CheckCircle2, Mail, Link2
 } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, getAxiosErrorMessage } from '../lib/api';
+import { useCachedQuery } from '../lib/queryCache';
 import type { Job, JobStatus } from '../types';
 import { JOB_STATUSES } from '../lib/constants';
 import { Button } from '../components/ui/button';
@@ -25,12 +26,40 @@ interface Resume {
   fileSize?: number; notes?: string; isDefault: boolean; createdAt: string;
 }
 
+interface ExtractedJobDraft {
+  company?: string;
+  role?: string;
+  location?: string;
+  salary?: string;
+  description?: string;
+  skills?: string[];
+}
+
+interface ContactOption {
+  id: string;
+  name: string;
+  company?: string;
+  role?: string;
+}
+
 export function JobsPage() {
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: jobs = [], loading, mutate: setJobs, refetch: fetchJobs } = useCachedQuery<Job[]>(
+    'jobs:list',
+    async () => (await api.get('/jobs', { params: { limit: 100 } })).data?.data?.jobs || [],
+    { staleTimeMs: 30_000 },
+  );
 
   // General Resume Library state
-  const [resumes, setResumes] = useState<Resume[]>([]);
+  const { data: resumes = [], refetch: fetchResumes } = useCachedQuery<Resume[]>(
+    'jobs/resumes:list',
+    async () => (await api.get('/jobs/resumes')).data?.data || [],
+    { staleTimeMs: 60_000 },
+  );
+  const { data: contacts = [] } = useCachedQuery<ContactOption[]>(
+    'contacts:options',
+    async () => (await api.get('/contacts')).data?.data || [],
+    { staleTimeMs: 60_000 },
+  );
   const [resumeTab, setResumeTab] = useState(false);
   const [uploadingResume, setUploadingResume] = useState(false);
   const [resumeName, setResumeName] = useState('');
@@ -56,23 +85,9 @@ export function JobsPage() {
   // Drag-and-Drop Job Image Extraction State
   const [jobImageDragOver, setJobImageDragOver] = useState(false);
   const [extractingFromImage, setExtractingFromImage] = useState(false);
-  const [extractedJobData, setExtractedJobData] = useState<any>(null);
+  const [extractedJobData, setExtractedJobData] = useState<ExtractedJobDraft | null>(null);
   const [showExtractionPreview, setShowExtractionPreview] = useState(false);
   const jobImageInputRef = useRef<HTMLInputElement>(null);
-
-  const fetchResumes = async () => {
-    try { const r = await api.get('/jobs/resumes'); setResumes(r.data.data || []); }
-    catch (_) {}
-  };
-
-  const fetchContactsForLinking = async () => {
-    try {
-      const r = await api.get('/contacts');
-      setContacts(r.data.data || []);
-    } catch (_) {}
-  };
-
-  useEffect(() => { fetchResumes(); fetchContactsForLinking(); }, []);
 
   const doResumeUpload = async (file: File) => {
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
@@ -158,8 +173,8 @@ export function JobsPage() {
       } else {
         toast.error('Failed to extract job information from image.');
       }
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to extract job information');
+    } catch (err: unknown) {
+      toast.error(getAxiosErrorMessage(err, 'Failed to extract job information'));
     } finally {
       setExtractingFromImage(false);
       if (jobImageInputRef.current) jobImageInputRef.current.value = '';
@@ -186,8 +201,8 @@ export function JobsPage() {
       setShowExtractionPreview(false);
       setExtractedJobData(null);
       fetchJobs();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to save job');
+    } catch (err: unknown) {
+      toast.error(getAxiosErrorMessage(err, 'Failed to save job'));
     }
   };
 
@@ -232,49 +247,28 @@ export function JobsPage() {
   const [searchParams] = useSearchParams();
   const highlightJobId = searchParams.get('highlightJobId');
   const [search, setSearch] = useState('');
+  const [boardViewOverride, setBoardViewOverride] = useState<'ACTIVE' | 'ARCHIVE' | null>(null);
 
   // Modals
   const [isOpen, setIsOpen] = useState(false);
-  const [editingJob, setEditingJob] = useState<Job | null>(null);
+  const [editingJobId, setEditingJobId] = useState<string | null>(null);
+  const editingJob = editingJobId ? jobs.find((j) => j.id === editingJobId) || null : null;
   const [initialStatusForCreate, setInitialStatusForCreate] = useState<JobStatus>('APPLIED');
   const [showStatusPrompt, setShowStatusPrompt] = useState(false);
 
-  // Contacts list for linking
-  const [contacts, setContacts] = useState<Array<{ id: string; name: string; company?: string; role?: string }>>([]);
-
-  const fetchJobs = async () => {
-    try {
-      const res = await api.get('/jobs', {
-        params: { limit: 100 }
-      });
-      const fetchedJobs: Job[] = res.data.data.jobs || [];
-      setJobs(fetchedJobs);
-
-      // Keep editingJob state synced if modal is open
-      if (editingJob) {
-        const updatedEditing = fetchedJobs.find(j => j.id === editingJob.id);
-        if (updatedEditing) setEditingJob(updatedEditing);
-      }
-    } catch (err) {
-      toast.error('Failed to fetch jobs');
-    }
-  };
-
-  useEffect(() => {
-    setLoading(true);
-    fetchJobs().finally(() => setLoading(false));
-  }, []);
-
   useEffect(() => {
     if (!highlightJobId || loading || jobs.length === 0) return;
-    const el = document.getElementById(`job-card-${highlightJobId}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
-    }
+    const timer = setTimeout(() => {
+      const el = document.getElementById(`job-card-${highlightJobId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+      }
+    }, 50);
+    return () => clearTimeout(timer);
   }, [highlightJobId, loading, jobs]);
 
   const handleOpenAddModal = (initialStatus: JobStatus = 'APPLIED') => {
-    setEditingJob(null);
+    setEditingJobId(null);
     setInitialStatusForCreate(initialStatus);
     setShowStatusPrompt(false);
     setIsOpen(true);
@@ -290,7 +284,7 @@ export function JobsPage() {
   };
 
   const handleOpenEditModal = (j: Job) => {
-    setEditingJob(j);
+    setEditingJobId(j.id);
     setIsOpen(true);
   };
 
@@ -305,8 +299,8 @@ export function JobsPage() {
       }
       setIsOpen(false);
       fetchJobs();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to save job');
+    } catch (err: unknown) {
+      toast.error(getAxiosErrorMessage(err, 'Failed to save job'));
     }
   };
 
@@ -316,7 +310,7 @@ export function JobsPage() {
       await api.delete(`/jobs/${id}`);
       toast.success('Job application and attached resume deleted');
       fetchJobs();
-    } catch (err) {
+    } catch {
       toast.error('Failed to delete job application');
     }
   };
@@ -326,7 +320,7 @@ export function JobsPage() {
       await api.patch(`/jobs/${job.id}`, { status: newStatus });
       toast.success(`Updated ${job.company} status to ${newStatus.replace('_', ' ')}`);
       fetchJobs();
-    } catch (err) {
+    } catch {
       toast.error('Failed to update status');
     }
   };
@@ -368,8 +362,8 @@ export function JobsPage() {
 
       toast.success('Resume uploaded successfully for this job');
       fetchJobs();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to upload resume');
+    } catch (err: unknown) {
+      toast.error(getAxiosErrorMessage(err, 'Failed to upload resume'));
     } finally {
       setUploadingJobResumeId(null);
       setActiveJobForResumeUpload(null);
@@ -383,7 +377,7 @@ export function JobsPage() {
       await api.delete(`/jobs/${jobId}/resume`);
       toast.success('Resume deleted');
       fetchJobs();
-    } catch (err) {
+    } catch {
       toast.error('Failed to delete resume');
     }
   };
@@ -418,8 +412,33 @@ export function JobsPage() {
     { label: 'Interviewing', status: 'INTERVIEW', color: 'border-t-amber-400' },
     { label: 'Offer Received', status: 'OFFER', color: 'border-t-emerald-400' },
     { label: 'Selected / Hired', status: 'SELECTED', color: 'border-t-teal-400' },
-    { label: 'Rejected', status: 'REJECTED', color: 'border-t-rose-400' }
+    { label: 'Rejected', status: 'REJECTED', color: 'border-t-rose-400' },
+    { label: 'Expired', status: 'EXPIRED', color: 'border-t-stone-500' }
   ];
+
+  const handleRestoreExpiredJob = async (job: Job) => {
+    try {
+      await api.patch(`/jobs/${job.id}`, { status: 'APPLIED' });
+      toast.success(`Restored ${job.company} to Applied`);
+      fetchJobs();
+    } catch {
+      toast.error('Failed to restore job application');
+    }
+  };
+
+  // Search Filter + Pipeline View Switcher
+  const activeStatuses: JobStatus[] = ['WISHLIST', 'APPLIED', 'OA', 'INTERVIEW', 'OFFER'];
+  const archiveStatuses: JobStatus[] = ['SELECTED', 'REJECTED', 'EXPIRED'];
+  const highlightedJob = highlightJobId ? jobs.find((j) => j.id === highlightJobId) : undefined;
+  const boardView: 'ACTIVE' | 'ARCHIVE' =
+    boardViewOverride ?? (highlightedJob && archiveStatuses.includes(highlightedJob.status) ? 'ARCHIVE' : 'ACTIVE');
+  const activeCount = filteredJobs.filter(j => activeStatuses.includes(j.status)).length;
+  const archiveCount = filteredJobs.filter(j => archiveStatuses.includes(j.status)).length;
+  const visibleColumns = columns.filter(col =>
+    boardView === 'ACTIVE'
+      ? activeStatuses.includes(col.status)
+      : archiveStatuses.includes(col.status)
+  );
 
   return (
     <div className="space-y-6">
@@ -888,9 +907,9 @@ export function JobsPage() {
         </div>
       )}
 
-      {/* Search Filter */}
-      <div className="flex gap-3 items-center bg-card border border-border p-4 rounded-lg max-w-md">
-        <div className="relative w-full">
+      {/* Search Filter & Pipeline Toggle */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card border border-border p-3.5 rounded-lg">
+        <div className="relative w-full sm:max-w-sm">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search company, role, resume..."
@@ -898,6 +917,32 @@ export function JobsPage() {
             onChange={e => setSearch(e.target.value)}
             className="pl-9 bg-secondary/30"
           />
+        </div>
+        <div className="inline-flex items-center p-1 rounded-lg bg-secondary/50 border border-border self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setBoardViewOverride('ACTIVE')}
+            className={cn(
+              'px-3 py-1.5 rounded-md text-xs font-medium transition-colors',
+              boardView === 'ACTIVE'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            Active Pipeline ({activeCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setBoardViewOverride('ARCHIVE')}
+            className={cn(
+              'px-3 py-1.5 rounded-md text-xs font-medium transition-colors',
+              boardView === 'ARCHIVE'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            Outcomes &amp; Expired ({archiveCount})
+          </button>
         </div>
       </div>
 
@@ -908,10 +953,10 @@ export function JobsPage() {
         </div>
       ) : (
         <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-thin">
-          {columns.map(col => {
+          {visibleColumns.map(col => {
             const colJobs = filteredJobs.filter(j => j.status === col.status);
             return (
-              <div key={col.status} className="w-72 shrink-0 flex flex-col gap-3 bg-secondary/10 p-3 rounded-xl border border-border">
+              <div key={col.status} className="w-72 lg:flex-1 lg:min-w-[230px] shrink-0 flex flex-col gap-3 bg-secondary/10 p-3 rounded-xl border border-border">
                 {/* Column Title */}
                 <div className={cn("border-t-2 pt-2 px-1 flex items-center justify-between", col.color)}>
                   <span className="text-xs font-bold text-foreground uppercase tracking-wider">{col.label}</span>
@@ -932,7 +977,7 @@ export function JobsPage() {
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <h4 className="text-xs font-bold text-foreground leading-snug">{job.company}</h4>
-                          <div className="opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity flex gap-1 shrink-0">
+                          <div className="opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity flex gap-1 shrink-0">
                             <button onClick={() => handleOpenEditModal(job)} className="p-0.5 hover:bg-secondary rounded text-muted-foreground hover:text-foreground" title="Edit details & resume">
                               <Edit2 className="w-3 h-3" />
                             </button>
@@ -1008,6 +1053,22 @@ export function JobsPage() {
                           <Calendar className="w-3 h-3 shrink-0" />
                           <span>Applied: {new Date(job.appliedDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
                         </div>
+                        {job.status === 'EXPIRED' && (
+                          <div className="flex items-center justify-between gap-2 pt-0.5">
+                            <span className="text-amber-400 font-medium">
+                              {job.expiredAt
+                                ? `Auto-deletes ${new Date(new Date(job.expiredAt).getTime() + 4 * 86400000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+                                : 'Expired — scheduled for removal'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void handleRestoreExpiredJob(job)}
+                              className="px-2 py-0.5 rounded bg-primary/15 text-primary hover:bg-primary/25 font-semibold text-[10px] shrink-0 transition-colors"
+                            >
+                              Restore
+                            </button>
+                          </div>
+                        )}
                       </div>
 
                       {/* ─── PER-JOB RESUME ATTACHMENT DISPLAY ─── */}
@@ -1242,7 +1303,7 @@ export function JobsPage() {
           open={!!reviewingJob}
           onClose={() => setReviewingJob(null)}
           onSaved={(updated) => {
-            setJobs(prev => prev.map(j => j.id === updated.id ? updated : j));
+            setJobs((prev) => (prev || []).map((j) => (j.id === updated.id ? updated : j)));
             setReviewingJob(null);
           }}
         />

@@ -6,7 +6,7 @@ import { runHourlyReminderJob } from './hourlyReminder.job';
 import { startV2Jobs } from './v2Jobs';
 import { runDailyResetJob } from './dailyReset.job';
 import { runPlatformSyncJob } from './platformSync.job';
-import { runDatabaseCleanupJob } from './cleanup.job';
+import { isTriWeeklyCleanupDue, runDatabaseCleanupJob, runWeeklyTaskCleanupJob } from './cleanup.job';
 import { startDailyReportJob } from './dailyReport.job';
 import { runGlobalNotificationSweep } from '../modules/notifications/notifications.service';
 
@@ -15,10 +15,17 @@ export const initScheduler = () => {
 
   startDailyReportJob();
 
-  // 0. Database Cleanup - Daily at 3:00 AM
-  cron.schedule('0 3 * * *', async () => {
-    console.log('⏰ Triggered Scheduled Task: Database Cleanup');
+  // 0. Database Cleanup (Expired Jobs, Sessions, Logs) - Once every 3 weeks (Sunday 3:00 AM check)
+  cron.schedule('0 3 * * 0', async () => {
+    if (!isTriWeeklyCleanupDue()) return;
+    console.log('⏰ Triggered Scheduled Task: Tri-Weekly Database Cleanup (every 3 weeks)');
     await runDatabaseCleanupJob();
+  });
+
+  // 0b. Weekly Task Cleanup (1-week-old tasks + Redis cache) - Once a week (Sunday 3:00 AM)
+  cron.schedule('0 3 * * 0', async () => {
+    console.log('⏰ Triggered Scheduled Task: Weekly Task Cleanup');
+    await runWeeklyTaskCleanupJob();
   });
 
   // 1. DSA Revision Check - Daily at 8:00 AM

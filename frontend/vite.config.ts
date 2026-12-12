@@ -23,11 +23,54 @@ export default defineConfig(({ mode }) => {
         '@': path.resolve(__dirname, './src'),
       },
     },
+    build: {
+      chunkSizeWarningLimit: 650,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-react',
+                test: /node_modules\/(react|react-dom|react-router|react-router-dom|zustand)\//,
+              },
+              {
+                name: 'vendor-charts',
+                test: /node_modules\/(recharts|d3-.*)\//,
+              },
+              {
+                name: 'vendor-markdown',
+                test: /node_modules\/(@uiw|refractor|remark-.*|rehype-.*|unified|micromark|mdast-.*)\//,
+              },
+              {
+                name: 'vendor-epub',
+                test: /node_modules\/(epubjs|jszip)\//,
+              },
+            ],
+          },
+        },
+      },
+    },
     server: {
       // No fixed port — Vite picks the next available one starting from 5173
       // Set VITE_PORT in .env.local to override
       port: env.VITE_PORT ? parseInt(env.VITE_PORT, 10) : undefined,
       strictPort: false, // Don't fail if port is taken, use the next one
+      host: true,
+      proxy: {
+        '/api': {
+          target: backendUrl,
+          changeOrigin: true,
+          secure: false,
+        },
+        '/uploads': {
+          target: backendUrl,
+          changeOrigin: true,
+          secure: false,
+        }
+      }
+    },
+    preview: {
+      port: 4173,
       host: true,
       proxy: {
         '/api': {

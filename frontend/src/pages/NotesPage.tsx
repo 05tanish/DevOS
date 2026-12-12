@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import MDEditor from '@uiw/react-md-editor';
-import '@uiw/react-md-editor/markdown-editor.css';
-import '@uiw/react-markdown-preview/markdown.css';
+import { LazyMDEditor } from '../components/ui/LazyMarkdown';
 import {
   FileText, Search, Plus, Star, Pin, Archive, Trash2, Folder, Tag, Save,
   ArrowLeft, Loader2, Upload, Filter, Sparkles, Eye, Edit3
@@ -567,7 +565,7 @@ export function NotesPage() {
 
             {/* Rich Markdown Editor */}
             <div className="flex-1 overflow-hidden" data-color-mode="dark">
-              <MDEditor
+              <LazyMDEditor
                 value={content}
                 onChange={setContent}
                 preview={isMobileViewport ? mobilePreviewMode : 'live'}

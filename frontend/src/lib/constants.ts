@@ -13,7 +13,7 @@ export const TASK_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const;
 export const TASK_STATUSES = ['TODO', 'IN_PROGRESS', 'DONE', 'CANCELLED'] as const;
 export const TASK_SCOPES = ['DAILY', 'WEEKLY', 'MONTHLY'] as const;
 
-export const JOB_STATUSES = ['WISHLIST', 'APPLIED', 'OA', 'INTERVIEW', 'REJECTED', 'OFFER', 'SELECTED'] as const;
+export const JOB_STATUSES = ['WISHLIST', 'APPLIED', 'OA', 'INTERVIEW', 'REJECTED', 'OFFER', 'SELECTED', 'EXPIRED'] as const;
 
 export const EMAIL_ENQUIRY_STATUSES = [
   'SENT',

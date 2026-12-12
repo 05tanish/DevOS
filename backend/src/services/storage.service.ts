@@ -191,20 +191,53 @@ export const uploadFile = async (
   return uploadToLocal(file, folder);
 };
 
+function parseCloudinaryTarget(fileUrl: string): { publicId: string; resourceTypes: Array<'raw' | 'image' | 'video'> } | null {
+  if (fileUrl.startsWith('cloudinary:')) {
+    const rest = fileUrl.slice('cloudinary:'.length);
+    const [rawPublicId, secureUrl = ''] = rest.split('||');
+    if (!rawPublicId) return null;
+    if (secureUrl.includes('/image/upload/')) return { publicId: rawPublicId, resourceTypes: ['image', 'raw'] };
+    if (secureUrl.includes('/video/upload/')) return { publicId: rawPublicId, resourceTypes: ['video', 'raw'] };
+    return { publicId: rawPublicId, resourceTypes: ['raw', 'image'] };
+  }
+
+  try {
+    const parsed = new URL(fileUrl);
+    if (!parsed.hostname.endsWith('res.cloudinary.com')) return null;
+    const match = parsed.pathname.match(/\/(image|raw|video)\/upload\/(?:v\d+\/)?(.+)$/i);
+    if (!match) return null;
+    const detectedType = match[1].toLowerCase() as 'image' | 'raw' | 'video';
+    const rawIdWithExt = decodeURIComponent(match[2]);
+    const publicId = detectedType === 'raw' ? rawIdWithExt : rawIdWithExt.replace(/\.[^/.]+$/, '');
+    return {
+      publicId,
+      resourceTypes: detectedType === 'raw' ? ['raw', 'image'] : [detectedType],
+    };
+  } catch {
+    return null;
+  }
+}
+
 // ─── Public: deleteFile ───────────────────────────────────────────────────────
 export const deleteFile = async (fileUrl: string): Promise<void> => {
   if (!fileUrl) return;
 
-  // ── Cloudinary ──
-  if (fileUrl.startsWith('cloudinary:')) {
-    // Format: cloudinary:<publicId>||<secureUrl>
-    const publicId = fileUrl.slice('cloudinary:'.length).split('||')[0];
-    if (!publicId) return;
-    try {
-      await cloudinary.uploader.destroy(publicId, { resource_type: 'raw' });
-      console.log(`🗑️  [Cloudinary] Deleted: ${publicId}`);
-    } catch (err: any) {
-      console.error(`❌ [Cloudinary] Delete failed: ${err?.message ?? err}`);
+  // ── Cloudinary (both "cloudinary:<id>||<url>" and direct res.cloudinary.com URLs) ──
+  const cloudinaryTarget = parseCloudinaryTarget(fileUrl);
+  if (cloudinaryTarget) {
+    for (const resourceType of cloudinaryTarget.resourceTypes) {
+      try {
+        const res = await cloudinary.uploader.destroy(cloudinaryTarget.publicId, {
+          resource_type: resourceType,
+          invalidate: true,
+        });
+        if (res?.result === 'ok') {
+          console.log(`🗑️  [Cloudinary] Deleted (${resourceType}): ${cloudinaryTarget.publicId}`);
+          return;
+        }
+      } catch (err: any) {
+        console.error(`❌ [Cloudinary] Delete failed (${resourceType}): ${err?.message ?? err}`);
+      }
     }
     return;
   }
