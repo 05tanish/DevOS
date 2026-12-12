@@ -9,6 +9,7 @@ import { installOrShowInstructions } from '../../lib/pwa';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
+import { MysticBladeEmblem } from '../../components/three/MysticBladeEmblem';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -32,8 +33,9 @@ export function LoginPage() {
       setAuth(user);
       toast.success('Welcome back!');
       navigate('/');
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Login failed. Please try again.');
+    } catch (err: unknown) {
+      const maybeErr = err as { response?: { data?: { message?: string } } };
+      toast.error(maybeErr?.response?.data?.message || 'Login failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -44,9 +46,7 @@ export function LoginPage() {
       <div className="w-full max-w-sm">
         {/* Logo */}
         <div className="flex items-center justify-center gap-3 mb-8">
-          <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center">
-            <span className="text-primary-foreground font-bold text-lg">D</span>
-          </div>
+          <MysticBladeEmblem className="w-11 h-11" interactive />
           <span className="text-2xl font-semibold text-foreground tracking-tight">DevOS</span>
         </div>
 

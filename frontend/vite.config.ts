@@ -45,6 +45,14 @@ export default defineConfig(({ mode }) => {
                 name: 'vendor-epub',
                 test: /node_modules\/(epubjs|jszip)\//,
               },
+              {
+                name: 'vendor-three',
+                test: /node_modules\/three\//,
+              },
+              {
+                name: 'vendor-motion',
+                test: /node_modules\/(motion|framer-motion)\//,
+              },
             ],
           },
         },

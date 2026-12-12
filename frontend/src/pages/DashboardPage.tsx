@@ -9,6 +9,9 @@ import {
 } from 'lucide-react';
 import { Github } from '../components/ui/BrandIcons';
 import { MobileDashboardInsights } from '../components/dashboard/MobileDashboardInsights';
+import { MysticBladeEmblem } from '../components/three/MysticBladeEmblem';
+import { ActivityRingsBloomWidget } from '../components/widgets/ActivityRingsBloomWidget';
+import { FocusTimerBloomWidget } from '../components/widgets/FocusTimerBloomWidget';
 import { api } from '../lib/api';
 import { useCachedQuery } from '../lib/queryCache';
 import { cn } from '../lib/utils';
@@ -882,12 +885,24 @@ function normalizeLayoutBundle(raw: { layout?: LayoutItem[]; widgets?: WidgetCon
   if (!wList.some((w) => w?.id === 'emailEnquiries')) {
     wList.push({ id: 'emailEnquiries', type: 'EMAIL_ENQUIRIES', visible: true, config: {} });
   }
+  if (!wList.some((w) => w?.id === 'bloomRings')) {
+    wList.push({ id: 'bloomRings', type: 'BLOOM_RINGS', visible: false, config: {} });
+  }
+  if (!wList.some((w) => w?.id === 'focusTimer')) {
+    wList.push({ id: 'focusTimer', type: 'FOCUS_TIMER', visible: false, config: {} });
+  }
   const lList = [...(raw?.layout || [])];
   if (!lList.some((l) => l?.i === 'gfg')) {
     lList.push({ i: 'gfg', x: 0, y: 8, w: 12, h: 5 });
   }
   if (!lList.some((l) => l?.i === 'emailEnquiries')) {
     lList.push({ i: 'emailEnquiries', x: 0, y: 30, w: 4, h: 4 });
+  }
+  if (!lList.some((l) => l?.i === 'bloomRings')) {
+    lList.push({ i: 'bloomRings', x: 4, y: 30, w: 4, h: 6 });
+  }
+  if (!lList.some((l) => l?.i === 'focusTimer')) {
+    lList.push({ i: 'focusTimer', x: 8, y: 30, w: 4, h: 6 });
   }
   return { layout: lList, widgets: wList };
 }
@@ -1024,6 +1039,22 @@ export function DashboardPage() {
       case 'notes': return <NotesWidget data={stats.notes} isEditing={isEditing} />;
       case 'gfg': return <GFGWidget data={stats.gfg} isEditing={isEditing} />;
       case 'activityChart': return <ActivityChartWidget isEditing={isEditing} />;
+      case 'bloomRings':
+        return (
+          <ActivityRingsBloomWidget
+            tasksDone={stats.tasks.completedToday}
+            tasksTotal={Math.max(stats.tasks.dueToday, stats.tasks.completedToday + stats.tasks.pending, 1)}
+            priorityProgress={stats.priority?.active?.progress ?? 0}
+            streakDays={stats.github.currentStreak}
+            badgeText={isEditing ? 'Draggable' : 'Live'}
+          />
+        );
+      case 'focusTimer':
+        return (
+          <FocusTimerBloomWidget
+            contextLabel={stats.priority?.active?.title || 'Deep Work Session'}
+          />
+        );
       default: return null;
     }
   };
@@ -1036,11 +1067,14 @@ export function DashboardPage() {
       <div className="hidden md:block space-y-6">
       {/* Header Panel */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-card border border-border p-4 rounded-xl shadow-sm">
-        <div>
-          <h2 className="text-xl font-bold text-foreground tracking-tight">Dashboard</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-          </p>
+        <div className="flex items-center gap-3">
+          <MysticBladeEmblem className="w-11 h-11" interactive />
+          <div>
+            <h2 className="text-xl font-bold text-foreground tracking-tight">Dashboard</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -1106,6 +1140,10 @@ export function DashboardPage() {
                   ? 'GeeksforGeeks'
                   : w.id === 'emailEnquiries'
                   ? 'Email Enquiries'
+                  : w.id === 'bloomRings'
+                  ? 'Cadence Rings'
+                  : w.id === 'focusTimer'
+                  ? 'Focus Timer'
                   : (w.id.charAt(0).toUpperCase() + w.id.slice(1))} Widget
               </button>
             ))}

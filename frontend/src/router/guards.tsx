@@ -1,25 +1,19 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, type ReactNode } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import { AppLayout } from '../components/layout/AppLayout';
+import { isRunningStandalone } from '../lib/pwa';
 import { api } from '../lib/api';
 
-/**
- * On mount, calls /auth/me to validate the httpOnly cookie session with the server.
- * If valid, sets user data in memory. If invalid/expired, redirects to /login.
- * This makes authentication fully server-side — no localStorage token storage.
- *
- * Uses a ref to ensure the auth check only runs once, even if React StrictMode
- * double-mounts the component or if HMR triggers re-renders.
- */
-export function ProtectedRoute() {
+function useAuthSessionCheck() {
   const { isAuthenticated, setAuth, logout } = useAuthStore();
-  const [checking, setChecking] = useState(true);
+  const [checking, setChecking] = useState(!isAuthenticated);
   const hasChecked = useRef(false);
 
   useEffect(() => {
-    // If we already ran the check (e.g. StrictMode double-mount), skip
-    if (hasChecked.current) return;
+    if (isAuthenticated || hasChecked.current) {
+      return;
+    }
     hasChecked.current = true;
 
     api.get('/auth/me')
@@ -32,7 +26,18 @@ export function ProtectedRoute() {
         logout();
         setChecking(false);
       });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, setAuth, logout]);
+
+  return { isAuthenticated, checking };
+}
+
+/**
+ * On mount, calls /auth/me to validate the httpOnly cookie session with the server.
+ * If valid, sets user data in memory. If invalid/expired, redirects to /login.
+ * This makes authentication fully server-side — no localStorage token storage.
+ */
+export function ProtectedRoute() {
+  const { isAuthenticated, checking } = useAuthSessionCheck();
 
   if (checking) {
     return (
@@ -48,6 +53,40 @@ export function ProtectedRoute() {
       <Outlet />
     </AppLayout>
   );
+}
+
+/**
+ * Smart entry route at `/`:
+ * - Authenticated users enter the workspace Dashboard immediately (no friction).
+ * - Installed standalone PWAs when signed out go directly to `/login`.
+ * - Public browser visitors see the cinematic Landing Page at `/`.
+ */
+export function RootEntryRoute({
+  landing,
+  dashboard,
+}: {
+  landing: ReactNode;
+  dashboard: ReactNode;
+}) {
+  const { isAuthenticated, checking } = useAuthSessionCheck();
+
+  if (checking) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-background">
+        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (isAuthenticated) {
+    return <AppLayout>{dashboard}</AppLayout>;
+  }
+
+  if (isRunningStandalone()) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <>{landing}</>;
 }
 
 export function AuthRoute() {

@@ -4,7 +4,7 @@
  *  - Cache only versioned public static assets & offline fallback.
  */
 
-const CACHE_VERSION = 'devos-static-v1';
+const CACHE_VERSION = 'devos-static-v2';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE_URLS = [
@@ -80,8 +80,31 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets only: cache-first with safe cache write
+  // Public static assets only: cache-first for immutable hashed chunks,
+  // stale-while-revalidate for icons & manifest so PWA metadata refreshes cleanly.
   if (isCacheableStaticAsset(url)) {
+    const isMutableManifestOrIcon =
+      url.pathname === '/site.webmanifest' || url.pathname.startsWith('/icons/');
+
+    if (isMutableManifestOrIcon) {
+      event.respondWith(
+        caches.open(CACHE_VERSION).then((cache) =>
+          cache.match(request).then((cached) => {
+            const networkFetch = fetch(request)
+              .then((response) => {
+                if (response && response.status === 200 && response.type === 'basic') {
+                  cache.put(request, response.clone());
+                }
+                return response;
+              })
+              .catch(() => cached);
+            return cached || networkFetch;
+          })
+        )
+      );
+      return;
+    }
+
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;

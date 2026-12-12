@@ -1,6 +1,6 @@
 import { Suspense, lazy, Component, type ReactNode } from 'react';
 import { Routes, Route } from 'react-router-dom';
-import { ProtectedRoute, AuthRoute } from './guards';
+import { ProtectedRoute, AuthRoute, RootEntryRoute } from './guards';
 
 // Auth pages (eager-loaded — small, needed immediately)
 import { LoginPage } from '../pages/auth/LoginPage';
@@ -8,7 +8,8 @@ import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage';
 import { VerifyEmailPage } from '../pages/auth/VerifyEmailPage';
 
-// Lazy-loaded app pages
+// Lazy-loaded public landing & app pages
+const LandingPage     = lazy(() => import('../pages/LandingPage'));
 const DashboardPage   = lazy(() => import('../pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
 const DSAPage         = lazy(() => import('../pages/DSAPage').then(m => ({ default: m.DSAPage })));
 const NotesPage       = lazy(() => import('../pages/NotesPage').then(m => ({ default: m.NotesPage })));
@@ -108,6 +109,19 @@ export function AppRouter() {
   return (
     <ChunkErrorBoundary>
     <Routes>
+      {/* Public smart entry (`/`) + preview routes */}
+      <Route
+        path="/"
+        element={
+          <RootEntryRoute
+            landing={<Suspense fallback={<PageLoader />}><LandingPage /></Suspense>}
+            dashboard={<Suspense fallback={<PageLoader />}><DashboardPage /></Suspense>}
+          />
+        }
+      />
+      <Route path="/welcome" element={<Suspense fallback={<PageLoader />}><LandingPage /></Suspense>} />
+      <Route path="/landing" element={<Suspense fallback={<PageLoader />}><LandingPage /></Suspense>} />
+
       {/* Auth routes — redirect to / if already logged in */}
       <Route element={<AuthRoute />}>
         <Route path="/login" element={<LoginPage />} />
@@ -118,9 +132,6 @@ export function AppRouter() {
 
       {/* Protected app routes */}
       <Route element={<ProtectedRoute />}>
-        <Route path="/" element={
-          <Suspense fallback={<PageLoader />}><DashboardPage /></Suspense>
-        } />
         <Route path="/dsa" element={
           <Suspense fallback={<PageLoader />}><DSAPage /></Suspense>
         } />
