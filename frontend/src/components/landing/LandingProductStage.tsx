@@ -42,7 +42,7 @@ const TABS: Array<{
   {
     id: 'career',
     label: 'Jobs & Enquiries',
-    route: '/jobs · /email-enquiries',
+    route: '/jobs',
     icon: Briefcase,
     summary: 'Separate pipelines for formal applications (with per-job PDF resumes) and cold HR enquiries convertible into applications.',
   },
@@ -293,7 +293,7 @@ export function LandingProductStage() {
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                       <Mail className="w-3.5 h-3.5 text-primary" />
-                      Cold Email Enquiries (Isolated Ledger)
+                      Applications & follow-ups
                     </span>
                     <span className="text-[10px] font-mono text-emerald-400">Traceable Convert</span>
                   </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Search, Bell, Command, Download } from 'lucide-react';
 import { useUIStore } from '../../stores/uiStore';
 import { useAuthStore } from '../../stores/authStore';
@@ -10,41 +10,20 @@ import { MobileProfileSheet } from './MobileProfileSheet';
 import { DevosLogo } from '../brand/DevosLogo';
 import { Button } from '../ui/button';
 import { cn } from '../../lib/utils';
-
-const PAGE_TITLES: Record<string, { title: string; mobileTitle?: string; desc: string }> = {
-  '/':          { title: 'Dashboard',      mobileTitle: 'Insights',           desc: 'Personalized performance analysis'     },
-  '/planner':   { title: 'Daily Planner',  mobileTitle: 'Your Upcoming Task', desc: 'Data-driven recommendations for you'   },
-  '/priority':  { title: 'Priority Engine',mobileTitle: 'Priorities',         desc: 'Active goals & hour allocations'       },
-  '/dsa':       { title: 'DSA Tracker',    mobileTitle: 'DSA Mastery',        desc: 'Solve problems, track revisions'       },
-  '/dsa-concepts': { title: 'DSA Concepts', mobileTitle: 'DSA Patterns',      desc: 'Templates & concept library'           },
-  '/notes':     { title: 'Notes',          mobileTitle: 'Knowledge Vault',    desc: 'Capture & organize your notes'         },
-  '/captures':  { title: 'Smart Captures', mobileTitle: 'Smart Captures',     desc: 'Camera & OCR intake history'           },
-  '/resources': { title: 'Resource Vault', mobileTitle: 'Resource Vault',     desc: 'Bookmarks, PDFs & references'          },
-  '/placement': { title: 'Placement Prep', mobileTitle: 'Placement Prep',     desc: 'CS fundamentals & interview prep'      },
-  '/college-placement': { title: 'Campus Drives', mobileTitle: 'Campus Drives', desc: 'College placement tracking'          },
-  '/contacts':  { title: 'Contacts',       mobileTitle: 'Network & Contacts', desc: 'Referrals, HRs & mentors'              },
-  '/jobs':      { title: 'Job Tracker',    mobileTitle: 'Job Tracker',        desc: 'Track applications & follow-ups'       },
-  '/email-enquiries': { title: 'Email Enquiries', mobileTitle: 'Email Enquiries', desc: 'Outreach tracking & follow-ups'    },
-  '/projects':  { title: 'Projects',       mobileTitle: 'Projects',           desc: 'Milestones & build progress'           },
-  '/hackathons':{ title: 'Hackathons',     mobileTitle: 'Hackathons',         desc: 'Events, teams & submissions'           },
-  '/books':     { title: 'Book Library',   mobileTitle: 'Reading List',       desc: 'Read, annotate & track your books'     },
-  '/github':    { title: 'GitHub Activity',mobileTitle: 'GitHub Activity',    desc: 'Commits, streaks & project log'        },
-  '/analytics': { title: 'Analytics',      mobileTitle: 'Analytics',          desc: 'Insights into your productivity'       },
-  '/graph':     { title: 'Knowledge Graph',mobileTitle: 'Knowledge Graph',    desc: 'Visualize connections in your notes'   },
-  '/logs':      { title: 'Audit Logs',     mobileTitle: 'Audit Logs',         desc: 'System security & activity log'        },
-  '/life':      { title: 'DEVOS LIFE',     mobileTitle: 'DevOS Life',         desc: 'Health, nutrition & wellbeing'         },
-  '/settings':  { title: 'Settings',       mobileTitle: 'Settings',           desc: 'Profile, notifications & security'     },
-};
+import { getWorkspaceRoute } from './workspaceNavigation';
 
 export function Topbar() {
   const { pathname }           = useLocation();
+  const navigate = useNavigate();
   const { openCommandPalette } = useUIStore();
   const { user }               = useAuthStore();
   const { isStandalone }       = usePwaStore();
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
-  const page = PAGE_TITLES[pathname] ?? { title: 'DevOS', mobileTitle: 'DevOS', desc: '' };
+  const page = getWorkspaceRoute(pathname);
+  const pageTitle = page?.label ?? 'DevOS';
+  const pageDescription = page?.description ?? '';
 
   return (
     <>
@@ -54,10 +33,10 @@ export function Topbar() {
           <DevosLogo className="w-8 h-8 rounded-lg border-white/15" />
           <div className="min-w-0">
             <h1 className="font-editorial-serif italic text-[24px] leading-none font-normal text-[#F5F3EE] tracking-tight truncate">
-              {page.mobileTitle || page.title}
+              {pageTitle}
             </h1>
-            {page.desc && (
-              <p className="text-[11px] text-stone-400 mt-1 truncate">{page.desc}</p>
+            {pageDescription && (
+              <p className="text-[11px] text-stone-400 mt-1 truncate">{pageDescription}</p>
             )}
           </div>
         </div>
@@ -109,9 +88,9 @@ export function Topbar() {
       <header className="hidden md:flex h-14 border-b border-border items-center justify-between px-5 bg-background shrink-0 pt-[env(safe-area-inset-top)]">
         {/* Left: page title */}
         <div className="flex flex-col">
-          <h1 className="text-sm font-semibold text-foreground leading-tight">{page.title}</h1>
-          {page.desc && (
-            <span className="text-[10px] text-muted-foreground hidden sm:block">{page.desc}</span>
+          <h1 className="text-sm font-semibold text-foreground leading-tight">{pageTitle}</h1>
+          {pageDescription && (
+            <span className="text-[10px] text-muted-foreground hidden sm:block">{pageDescription}</span>
           )}
         </div>
 
@@ -119,8 +98,10 @@ export function Topbar() {
         <div className="flex items-center gap-2">
           {/* Command palette trigger */}
           <button
+            type="button"
             onClick={openCommandPalette}
             id="command-palette-trigger"
+            aria-label="Search modules and actions"
             className={cn(
               'flex items-center gap-2 px-3 py-1.5 rounded-md transition-colors text-xs',
               'border border-border bg-secondary text-muted-foreground',
@@ -128,7 +109,7 @@ export function Topbar() {
             )}
           >
             <Search className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden sm:inline">Search...</span>
+            <span className="hidden sm:inline">Search modules...</span>
             <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-mono bg-background rounded border border-border text-muted-foreground">
               <Command className="w-2.5 h-2.5" />K
             </kbd>
@@ -153,14 +134,17 @@ export function Topbar() {
           </Button>
 
           {/* User avatar (small) */}
-          <div
+          <button
+            type="button"
+            onClick={() => navigate('/settings')}
             className="w-7 h-7 rounded-full bg-primary/15 border border-primary/25 flex items-center justify-center cursor-pointer shrink-0"
             title={user?.profile?.name || user?.email}
+            aria-label="Open account settings"
           >
             <span className="text-[10px] font-bold text-primary uppercase">
               {(user?.profile?.name || user?.email || 'U').charAt(0)}
             </span>
-          </div>
+          </button>
         </div>
       </header>
 

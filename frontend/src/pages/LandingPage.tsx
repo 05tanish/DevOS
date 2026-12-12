@@ -32,39 +32,38 @@ import { LandingProductStage } from '../components/landing/LandingProductStage';
 import { ActivityRingsBloomWidget } from '../components/widgets/ActivityRingsBloomWidget';
 import { FocusTimerBloomWidget } from '../components/widgets/FocusTimerBloomWidget';
 import { PipelineFunnelBloomWidget } from '../components/widgets/PipelineFunnelBloomWidget';
-import { SecurityHealthBloomWidget } from '../components/widgets/SecurityHealthBloomWidget';
 import { Button } from '../components/ui/button';
 
 const WORKSPACE_PILLARS = [
   {
     icon: CalendarCheck,
-    title: 'Priority & Planner',
-    desc: 'Sequential goal queue with hour-based timeline estimates, daily time budgets, and three-state task progression.',
+    title: 'Plan your day',
+    desc: 'Set priorities, organize tasks, and see what deserves your attention next.',
   },
   {
     icon: Code2,
-    title: 'DSA & GitHub Telemetry',
-    desc: 'Spaced-repetition review intervals paired with algorithm concepts, LeetCode/GFG daily deltas, and commit streaks.',
+    title: 'Practice & build',
+    desc: 'Track coding practice, revisit DSA concepts, and follow your GitHub activity.',
   },
   {
     icon: Briefcase,
-    title: 'Job Pipeline & Enquiries',
-    desc: 'Full application tracking with per-job private resumes alongside an isolated cold HR email enquiry ledger.',
+    title: 'Move your career forward',
+    desc: 'Keep applications, recruiter follow-ups, placement opportunities, and contacts together.',
   },
   {
     icon: FileText,
-    title: 'Markdown Notes & Books',
-    desc: 'Structured knowledge base with EPUB/PDF/TXT reader progress, AI note summaries, and resource folders.',
+    title: 'Keep what you learn',
+    desc: 'Collect notes and resources, and pick up your reading where you left off.',
   },
   {
     icon: Camera,
-    title: 'Smart Capture & Assistant',
-    desc: 'Upload or photograph screenshots to extract jobs, tasks, notes, or DSA problems with confirmation-gated AI tools.',
+    title: 'Capture the useful bits',
+    desc: 'Turn details from screenshots into suggestions you can review and save.',
   },
   {
     icon: HeartPulse,
-    title: 'DEVOS LIFE Sandbox',
-    desc: 'Hydration, nutrition, workouts, and screen habits stored in a dedicated, physically isolated health database.',
+    title: 'Make room for yourself',
+    desc: 'Keep track of hydration, meals, workouts, and screen time alongside your goals.',
   },
 ];
 
@@ -84,11 +83,11 @@ export default function LandingPage() {
           </Link>
 
           <nav aria-label="Landing sections" className="hidden md:flex items-center gap-6 text-xs text-muted-foreground">
-            <a href="#experience" className="hover:text-foreground transition-colors">Experience</a>
-            <a href="#capabilities" className="hover:text-foreground transition-colors">Capabilities</a>
-            <a href="#workspace" className="hover:text-foreground transition-colors">Architecture</a>
-            <a href="#security" className="hover:text-foreground transition-colors">Security</a>
-            <a href="#pwa" className="hover:text-foreground transition-colors">PWA</a>
+            <a href="#experience" className="hover:text-foreground transition-colors">Workspace</a>
+            <a href="#capabilities" className="hover:text-foreground transition-colors">What you can do</a>
+            <a href="#workspace" className="hover:text-foreground transition-colors">Modules</a>
+            <a href="#security" className="hover:text-foreground transition-colors">Privacy</a>
+            <a href="#pwa" className="hover:text-foreground transition-colors">Install</a>
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -139,20 +138,17 @@ export default function LandingPage() {
 
               <HeroEntrance delay={0.1}>
                 <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-foreground leading-[1.12]">
-                  One private system for{' '}
+                  Build with focus.{' '}
                   <span className="font-serif italic font-normal text-primary">
-                    engineering craft
+                    Move forward.
                   </span>{' '}
-                  and career execution.
                 </h1>
               </HeroEntrance>
 
               <HeroEntrance delay={0.16}>
                 <p className="text-sm sm:text-base text-muted-foreground max-w-xl leading-relaxed">
-                  DevOS unifies daily time-budgeted planning, spaced-repetition DSA mastery,
-                  GitHub commit streaks, job &amp; cold-email pipelines, technical notes, and an
-                  isolated wellness log inside one installable PWA — secured by server-side
-                  httpOnly authentication.
+                  Make progress without scattering your attention. DevOS brings planning, coding
+                  practice, career steps, notes, and personal routines into one workspace.
                 </p>
               </HeroEntrance>
 
@@ -160,13 +156,13 @@ export default function LandingPage() {
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <Button asChild size="lg" className="h-10 px-5 text-sm gap-2">
                     <Link to="/login">
-                      <span>Enter Workspace</span>
+                      <span>Open DevOS</span>
                       <ArrowRight className="w-4 h-4" />
                     </Link>
                   </Button>
                   <Button asChild variant="outline" size="lg" className="h-10 px-5 text-sm gap-2">
                     <a href="#experience">
-                      <span>Explore Product</span>
+                      <span>See the workspace</span>
                       <ArrowDown className="w-4 h-4" />
                     </a>
                   </Button>
@@ -176,16 +172,16 @@ export default function LandingPage() {
               <HeroEntrance delay={0.28}>
                 <div className="grid grid-cols-3 gap-4 pt-4 border-t border-border/70 max-w-lg text-xs">
                   <div>
-                    <p className="font-mono font-semibold text-foreground">17+ Modules</p>
-                    <p className="text-muted-foreground mt-0.5">Planner to Placement</p>
+                    <p className="font-mono font-semibold text-foreground">Plan</p>
+                    <p className="text-muted-foreground mt-0.5">Choose what matters</p>
                   </div>
                   <div>
-                    <p className="font-mono font-semibold text-foreground">Isolated Health DB</p>
-                    <p className="text-muted-foreground mt-0.5">Strict privacy boundary</p>
+                    <p className="font-mono font-semibold text-foreground">Practice</p>
+                    <p className="text-muted-foreground mt-0.5">Build a steady rhythm</p>
                   </div>
                   <div>
-                    <p className="font-mono font-semibold text-foreground">PWA Ready</p>
-                    <p className="text-muted-foreground mt-0.5">Desktop &amp; Mobile</p>
+                    <p className="font-mono font-semibold text-foreground">Progress</p>
+                    <p className="text-muted-foreground mt-0.5">Keep moving forward</p>
                   </div>
                 </div>
               </HeroEntrance>
@@ -204,7 +200,7 @@ export default function LandingPage() {
               </div>
               <div className="mt-1 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-card/80 border border-border/80 text-[10px] font-mono text-muted-foreground">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                <span>MYSTIC HOODED BLADE · INTERACTIVE 3D RELIEF</span>
+                <span>THE DEVOS EMBLEM</span>
               </div>
             </div>
           </div>
@@ -217,14 +213,14 @@ export default function LandingPage() {
           <CinematicReveal>
             <div className="max-w-2xl space-y-2">
               <p className="text-xs font-mono uppercase tracking-wider text-primary">
-                Scene 03 · Product Interface
+                A look inside DevOS
               </p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                Inspect every core DevOS surface before signing in.
+                A clearer view of what you’re working toward.
               </h2>
               <p className="text-sm text-muted-foreground">
-                Built around high-density flat surfaces, zero visual clutter, and keyboard-first
-                workflows. Switch modules below to preview real implemented structures.
+                Explore how planning, learning, and career tracking fit together. The preview uses
+                example values; your workspace reflects your own activity.
               </p>
             </div>
           </CinematicReveal>
@@ -242,18 +238,18 @@ export default function LandingPage() {
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div className="max-w-2xl space-y-2">
                 <p className="text-xs font-mono uppercase tracking-wider text-primary">
-                  Scene 04 · Interactive Widgets
+                  Your progress, at a glance
                 </p>
                 <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                  Tactile widgets wired to real workflows.
+                  Small signals that help you find your next step.
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Try the interactive rings, focus timer, and pipeline funnel below. Inside your
-                  authenticated Dashboard, these bind directly to live workspace state.
+                  Explore a few ways to see your daily rhythm, focus time, and career pipeline.
+                  These examples use sample values; your dashboard uses your own data.
                 </p>
               </div>
               <span className="text-[11px] font-mono text-muted-foreground border border-border rounded-md px-2.5 py-1 bg-card self-start md:self-auto">
-                Click stages &amp; controls to test
+                Try the controls
               </span>
             </div>
           </CinematicReveal>
@@ -279,21 +275,20 @@ export default function LandingPage() {
             <div className="lg:col-span-4 lg:sticky lg:top-24 lg:self-start space-y-4">
               <CinematicReveal>
                 <p className="text-xs font-mono uppercase tracking-wider text-primary">
-                  Scene 05 · Coherent System
+                  One workspace, many parts of your life
                 </p>
                 <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                  Every domain connected, nothing duplicated.
+                  Keep your momentum between the things that matter.
                 </h2>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Instead of fragmenting tasks across Trello, Notion, spreadsheets, and reminders,
-                  DevOS links priorities, daily study, career outreach, and AI capture through one
-                  command palette (`⌘K`).
+                  Move from today’s priorities to study, career follow-ups, and saved notes without
+                  losing context. Press `⌘K` or `Ctrl+K` to jump to any module.
                 </p>
                 <div className="pt-2">
                   <Button asChild variant="outline" size="sm" className="gap-1.5 text-xs">
                     <Link to="/login">
                       <Sparkles className="w-3.5 h-3.5 text-primary" />
-                      <span>Try Assistant &amp; Smart Capture inside DevOS</span>
+                      <span>Explore Assistant &amp; Smart Capture</span>
                     </Link>
                   </Button>
                 </div>
@@ -301,15 +296,18 @@ export default function LandingPage() {
             </div>
 
             <div className="lg:col-span-8">
-              <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {WORKSPACE_PILLARS.map((pillar) => (
+              <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-10">
+                {WORKSPACE_PILLARS.map((pillar, index) => (
                   <StaggerCard key={pillar.title}>
-                    <div className="bg-card border border-border rounded-xl p-5 h-full space-y-2.5 hover:border-muted-foreground/40 transition-colors">
-                      <div className="w-9 h-9 rounded-lg bg-secondary border border-border flex items-center justify-center text-primary">
-                        <pillar.icon className="w-4 h-4" />
+                    <div className="grid grid-cols-[2.25rem_1fr] gap-x-3 border-t border-border py-5 sm:py-6 group">
+                      <div className="flex flex-col items-center gap-3">
+                        <span className="text-[10px] font-mono text-muted-foreground">0{index + 1}</span>
+                        <pillar.icon className="w-4 h-4 text-primary" aria-hidden="true" />
                       </div>
-                      <h3 className="text-sm font-semibold text-foreground">{pillar.title}</h3>
-                      <p className="text-xs text-muted-foreground leading-relaxed">{pillar.desc}</p>
+                      <div className="space-y-1.5">
+                        <h3 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">{pillar.title}</h3>
+                        <p className="text-xs text-muted-foreground leading-relaxed">{pillar.desc}</p>
+                      </div>
                     </div>
                   </StaggerCard>
                 ))}
@@ -319,32 +317,30 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Scene 06 — Honest Security & System Philosophy */}
+      {/* Scene 06 — Privacy & user control */}
       <section id="security" className="py-16 md:py-20 border-b border-border bg-card/25 scroll-mt-14">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7 space-y-5">
             <CinematicReveal>
               <p className="text-xs font-mono uppercase tracking-wider text-emerald-400">
-                Scene 06 · Security by Design
+                Privacy &amp; control
               </p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1">
-                Built like private infrastructure, not an ad-hoc tracker.
+                Your work belongs in a space of your own.
               </h2>
               <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-                Every workflow in DevOS enforces tenant scoping on the backend: server-set
-                httpOnly auth cookies, strict origin CSRF protection, Zod input validation,
-                magic-byte file scanning for private resumes &amp; captures, scheduled retention
-                cleanup, and an isolated health database that refuses main-DB fallback.
+                Keep your plans, applications, notes, and routines together in your workspace. When
+                DevOS offers help, you stay in control of what gets added or changed.
               </p>
             </CinematicReveal>
 
             <CinematicReveal delay={0.1}>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 {[
-                  { icon: Lock, text: 'No JWT tokens stored in browser localStorage' },
-                  { icon: ShieldCheck, text: 'Confirmation gates on destructive AI tool actions' },
-                  { icon: CheckCircle2, text: 'Automated 1-week task & 3-month expired job purge' },
-                  { icon: RefreshCw, text: 'Audit logs with strict ADMIN role enforcement' },
+                  { icon: Lock, text: 'Your work, organized in your own account' },
+                  { icon: ShieldCheck, text: 'You choose what to keep and what to change' },
+                  { icon: CheckCircle2, text: 'Review suggestions before they are saved' },
+                  { icon: HeartPulse, text: 'Personal routines are yours to track' },
                 ].map((item) => (
                   <div
                     key={item.text}
@@ -360,7 +356,27 @@ export default function LandingPage() {
 
           <div className="lg:col-span-5">
             <CinematicReveal delay={0.12}>
-              <SecurityHealthBloomWidget />
+              <div className="rounded-xl border border-border bg-card p-6 sm:p-8">
+                <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-muted-foreground">A little more focus, every day</p>
+                <div className="mt-8 space-y-5">
+                  {[
+                    { icon: CalendarCheck, label: 'Plan the day ahead' },
+                    { icon: Code2, label: 'Build a steady practice' },
+                    { icon: Briefcase, label: 'Move your career forward' },
+                  ].map((item, index) => (
+                    <div key={item.label} className="flex items-center gap-4">
+                      <span className="w-9 h-9 rounded-lg border border-border bg-secondary flex items-center justify-center text-primary">
+                        <item.icon className="w-4 h-4" />
+                      </span>
+                      <span className="text-sm font-medium">{item.label}</span>
+                      <span className="ml-auto text-[10px] font-mono text-muted-foreground">0{index + 1}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-8 pt-4 border-t border-border text-xs text-muted-foreground">
+                  Your pace. Your priorities.
+                </div>
+              </div>
             </CinematicReveal>
           </div>
         </div>
@@ -372,15 +388,14 @@ export default function LandingPage() {
           <CinematicReveal>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-card border border-border text-[11px] font-mono text-muted-foreground">
               <Smartphone className="w-3.5 h-3.5 text-primary" />
-              <span>INSTALLABLE STANDALONE PWA</span>
+              <span>DEVOS ON YOUR DEVICES</span>
             </div>
             <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground mt-4">
-              Run DevOS as an installed desktop &amp; mobile app.
+              Take your workspace with you.
             </h2>
             <p className="text-sm text-muted-foreground max-w-2xl mx-auto mt-3 leading-relaxed">
-              Versioned static shell caching, controlled Service Worker update banners, offline
-              recovery fallback, and safe-area-aware mobile navigation — while never caching private
-              API payloads in the browser cache.
+              Add DevOS to your desktop or phone for quick access. See your connection status and
+              get a clear prompt when an update is ready.
             </p>
           </CinematicReveal>
 
@@ -388,23 +403,23 @@ export default function LandingPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left max-w-3xl mx-auto pt-2">
               <div className="bg-card border border-border rounded-xl p-4 space-y-1.5">
                 <Download className="w-4 h-4 text-primary" />
-                <p className="text-xs font-semibold text-foreground">Standalone Mode</p>
+                <p className="text-xs font-semibold text-foreground">One tap away</p>
                 <p className="text-[11px] text-muted-foreground">
-                  Launches without browser chrome with 5 quick app shortcuts.
+                  Launch it from your home screen or app list.
                 </p>
               </div>
               <div className="bg-card border border-border rounded-xl p-4 space-y-1.5">
                 <WifiOff className="w-4 h-4 text-amber-400" />
-                <p className="text-xs font-semibold text-foreground">Honest Offline Handling</p>
+                <p className="text-xs font-semibold text-foreground">Know where you stand</p>
                 <p className="text-[11px] text-muted-foreground">
-                  Explicit offline shell &amp; DEVOS LIFE queued mutation sync.
+                  DevOS shows when you’re online or offline.
                 </p>
               </div>
               <div className="bg-card border border-border rounded-xl p-4 space-y-1.5">
                 <RefreshCw className="w-4 h-4 text-emerald-400" />
-                <p className="text-xs font-semibold text-foreground">Controlled Updates</p>
+                <p className="text-xs font-semibold text-foreground">Stay up to date</p>
                 <p className="text-[11px] text-muted-foreground">
-                  Prompted update banner avoids interrupting unsaved notes or forms.
+                  You’ll see when a new version is ready.
                 </p>
               </div>
             </div>
@@ -414,7 +429,7 @@ export default function LandingPage() {
             <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
               <Button asChild size="lg" className="h-10 px-6 text-sm gap-2">
                 <Link to="/login">
-                  <span>Open DevOS</span>
+                  <span>Enter DevOS</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </Button>
@@ -427,7 +442,7 @@ export default function LandingPage() {
                   className="h-10 px-6 text-sm gap-2"
                 >
                   <Download className="w-4 h-4 text-primary" />
-                  <span>{deferredPrompt ? 'Install App Now' : 'Install Instructions'}</span>
+                  <span>{deferredPrompt ? 'Install DevOS' : 'How to install'}</span>
                 </Button>
               )}
             </div>
@@ -440,7 +455,7 @@ export default function LandingPage() {
               </span>
               <span>DevOS Personal Operating System</span>
             </span>
-            <span className="font-mono text-[11px]">Private Workspace · Three.js + React + PWA</span>
+            <span className="font-mono text-[11px]">Your workspace · Desktop &amp; mobile</span>
           </footer>
         </div>
       </section>

@@ -4,6 +4,46 @@ import { processArrayFields } from '../../utils/arrayHelper';
 const prisma = new PrismaClient();
 
 export const projectService = {
+  async syncGitHubRepositories(userId: string) {
+    const profile = await prisma.profile.findUnique({ where: { userId }, select: { githubUsername: true } });
+    if (!profile?.githubUsername) throw new Error('Add your GitHub username in Settings before importing repositories.');
+
+    const headers = { 'User-Agent': 'DevOS-App/1.0', Accept: 'application/vnd.github+json' };
+    const repositories: Array<{ name: string; description: string | null; html_url: string; language: string | null; archived: boolean; fork: boolean }> = [];
+    for (let page = 1; ; page += 1) {
+      const response = await fetch(
+        `https://api.github.com/users/${encodeURIComponent(profile.githubUsername)}/repos?type=owner&sort=updated&per_page=100&page=${page}`,
+        { headers }
+      );
+      if (!response.ok) throw new Error(`GitHub repository import failed (${response.status}).`);
+      const batch = await response.json() as typeof repositories;
+      repositories.push(...batch);
+      if (batch.length < 100) break;
+    }
+
+    const ownedProjects = await prisma.project.findMany({ where: { userId }, select: { githubUrl: true } });
+    const existingUrls = new Set(ownedProjects.map((project) => project.githubUrl?.replace(/\/$/, '').toLowerCase()).filter(Boolean));
+    const importable = repositories.filter((repository) =>
+      !existingUrls.has(repository.html_url.replace(/\/$/, '').toLowerCase())
+    );
+
+    if (importable.length) {
+      await prisma.project.createMany({
+        data: importable.map((repository) => ({
+          userId,
+          name: repository.name,
+          description: repository.description,
+          githubUrl: repository.html_url,
+          techStack: repository.language ? [repository.language] : [],
+          status: repository.archived ? 'ON_HOLD' : 'ACTIVE',
+          priority: 'MEDIUM',
+        })),
+        skipDuplicates: true,
+      });
+    }
+    return { username: profile.githubUsername, total: repositories.length, imported: importable.length, skipped: repositories.length - importable.length };
+  },
+
   // Get all projects for a user
   async getUserProjects(userId: string, status?: ProjectStatus) {
     const where: any = { userId };

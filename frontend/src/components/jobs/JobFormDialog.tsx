@@ -27,6 +27,14 @@ export interface JobFormContactItem {
 export interface JobFormSubmitPayload {
   company: string;
   role: string;
+  track: 'STANDARD' | 'CAMPUS';
+  placementRounds?: string[];
+  eligibilityCriteria?: string;
+  contactPerson?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  interviewDate?: string;
+  offerDate?: string;
   jobUrl?: string;
   status: JobStatus;
   appliedDate: string;
@@ -40,6 +48,14 @@ export interface JobFormSubmitPayload {
 interface JobFormInitialValues {
   company?: string;
   role?: string;
+  track?: 'STANDARD' | 'CAMPUS';
+  placementRounds?: string[];
+  eligibilityCriteria?: string;
+  contactPerson?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  interviewDate?: string;
+  offerDate?: string;
   jobUrl?: string;
   status?: JobStatus;
   appliedDate?: string;
@@ -87,6 +103,14 @@ function JobFormBody({
   const defaultResume = resumes.find((r) => r.isDefault);
   const [company, setCompany] = useState(editingJob ? editingJob.company : (initialValues?.company || ''));
   const [role, setRole] = useState(editingJob ? editingJob.role : (initialValues?.role || ''));
+  const [track, setTrack] = useState<'STANDARD' | 'CAMPUS'>(editingJob?.track || initialValues?.track || 'STANDARD');
+  const [placementRounds, setPlacementRounds] = useState((editingJob?.placementRounds || initialValues?.placementRounds || []).join(', '));
+  const [eligibilityCriteria, setEligibilityCriteria] = useState(editingJob?.eligibilityCriteria || initialValues?.eligibilityCriteria || '');
+  const [contactPerson, setContactPerson] = useState(editingJob?.contactPerson || initialValues?.contactPerson || '');
+  const [contactEmail, setContactEmail] = useState(editingJob?.contactEmail || initialValues?.contactEmail || '');
+  const [contactPhone, setContactPhone] = useState(editingJob?.contactPhone || initialValues?.contactPhone || '');
+  const [interviewDate, setInterviewDate] = useState(editingJob?.interviewDate ? new Date(editingJob.interviewDate).toISOString().slice(0, 10) : (initialValues?.interviewDate || ''));
+  const [offerDate, setOfferDate] = useState(editingJob?.offerDate ? new Date(editingJob.offerDate).toISOString().slice(0, 10) : (initialValues?.offerDate || ''));
   const [jobUrl, setJobUrl] = useState(editingJob ? (editingJob.jobUrl || '') : (initialValues?.jobUrl || ''));
   const [status, setStatus] = useState<JobStatus>(editingJob ? editingJob.status : (initialValues?.status || 'APPLIED'));
   const [appliedDate, setAppliedDate] = useState(
@@ -115,6 +139,14 @@ function JobFormBody({
       await onSubmitPayload({
         company: company.trim(),
         role: role.trim(),
+        track,
+        placementRounds: track === 'CAMPUS' ? placementRounds.split(',').map((round) => round.trim()).filter(Boolean) : undefined,
+        eligibilityCriteria: track === 'CAMPUS' ? eligibilityCriteria.trim() || undefined : undefined,
+        contactPerson: track === 'CAMPUS' ? contactPerson.trim() || undefined : undefined,
+        contactEmail: track === 'CAMPUS' ? contactEmail.trim() || undefined : undefined,
+        contactPhone: track === 'CAMPUS' ? contactPhone.trim() || undefined : undefined,
+        interviewDate: track === 'CAMPUS' && interviewDate ? new Date(interviewDate).toISOString() : undefined,
+        offerDate: track === 'CAMPUS' && offerDate ? new Date(offerDate).toISOString() : undefined,
         jobUrl: jobUrl.trim() || undefined,
         status,
         appliedDate: new Date(appliedDate).toISOString(),
@@ -160,6 +192,13 @@ function JobFormBody({
           </select>
         </div>
         <div className="space-y-1">
+          <label className="text-xs font-medium text-muted-foreground">Application Track</label>
+          <select value={track} onChange={(event) => setTrack(event.target.value as 'STANDARD' | 'CAMPUS')} className="w-full h-10 px-3 bg-secondary border border-border rounded-md text-sm text-foreground focus:outline-none">
+            <option value="STANDARD">Standard application</option>
+            <option value="CAMPUS">College placement</option>
+          </select>
+        </div>
+        <div className="space-y-1">
           <label className="text-xs font-medium text-muted-foreground">Applied Date</label>
           <Input type="date" value={appliedDate} onChange={(e) => setAppliedDate(e.target.value)} />
         </div>
@@ -196,6 +235,27 @@ function JobFormBody({
         <label className="text-xs font-medium text-muted-foreground">Application URL (Optional)</label>
         <Input type="url" value={jobUrl} onChange={(e) => setJobUrl(e.target.value)} placeholder="https://careers.google.com/..." />
       </div>
+
+      {track === 'CAMPUS' && (
+        <div className="rounded-lg border border-border p-3 space-y-3">
+          <p className="text-xs font-semibold text-foreground">Campus placement details</p>
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-muted-foreground">Rounds (comma separated)</label>
+            <Input value={placementRounds} onChange={(event) => setPlacementRounds(event.target.value)} placeholder="Aptitude, Technical, HR" />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-muted-foreground">Eligibility criteria</label>
+            <textarea value={eligibilityCriteria} onChange={(event) => setEligibilityCriteria(event.target.value)} rows={2} className="w-full p-3 bg-secondary border border-border rounded-md text-sm text-foreground focus:outline-none" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1"><label className="text-xs font-medium text-muted-foreground">Placement contact</label><Input value={contactPerson} onChange={(event) => setContactPerson(event.target.value)} /></div>
+            <div className="space-y-1"><label className="text-xs font-medium text-muted-foreground">Contact email</label><Input type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} /></div>
+            <div className="space-y-1"><label className="text-xs font-medium text-muted-foreground">Contact phone</label><Input type="tel" value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} /></div>
+            <div className="space-y-1"><label className="text-xs font-medium text-muted-foreground">Interview date</label><Input type="date" value={interviewDate} onChange={(event) => setInterviewDate(event.target.value)} /></div>
+            <div className="space-y-1"><label className="text-xs font-medium text-muted-foreground">Offer date</label><Input type="date" value={offerDate} onChange={(event) => setOfferDate(event.target.value)} /></div>
+          </div>
+        </div>
+      )}
 
       <div className="space-y-1">
         <label className="text-xs font-medium text-muted-foreground">Notes / Status Logs</label>

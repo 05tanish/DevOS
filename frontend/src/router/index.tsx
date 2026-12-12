@@ -1,5 +1,5 @@
 import { Suspense, lazy, Component, type ReactNode } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { ProtectedRoute, AuthRoute, RootEntryRoute } from './guards';
 
 // Auth pages (eager-loaded — small, needed immediately)
@@ -15,7 +15,6 @@ const DSAPage         = lazy(() => import('../pages/DSAPage').then(m => ({ defau
 const NotesPage       = lazy(() => import('../pages/NotesPage').then(m => ({ default: m.NotesPage })));
 const PlannerPage     = lazy(() => import('../pages/PlannerPage').then(m => ({ default: m.PlannerPage })));
 const JobsPage        = lazy(() => import('../pages/JobsPage').then(m => ({ default: m.JobsPage })));
-const EmailEnquiriesPage = lazy(() => import('../pages/EmailEnquiriesPage').then(m => ({ default: m.EmailEnquiriesPage })));
 
 const ResourcesPage   = lazy(() => import('../pages/ResourcesPage').then(m => ({ default: m.ResourcesPage })));
 const BooksPage       = lazy(() => import('../pages/BooksPage').then(m => ({ default: m.BooksPage })));
@@ -26,9 +25,7 @@ const SettingsPage    = lazy(() => import('../pages/SettingsPage').then(m => ({ 
 const ProjectsPage      = lazy(() => import('../pages/ProjectsPage'));
 const HackathonsPage    = lazy(() => import('../pages/HackathonsPage'));
 const DsaConceptsPage  = lazy(() => import('../pages/DsaConceptsPage'));
-const LogsPage         = lazy(() => import('../pages/LogsPage'));
 const ContactsPage     = lazy(() => import('../pages/ContactsPage'));
-const CollegePlacementPage = lazy(() => import('../pages/CollegePlacementPage').then(m => ({ default: m.CollegePlacementPage })));
 const CaptureHistoryPage = lazy(() => import('../pages/CaptureHistoryPage'));
 const LifePage = lazy(() => import('../pages/LifePage'));
 
@@ -149,9 +146,6 @@ export function AppRouter() {
         <Route path="/jobs" element={
           <Suspense fallback={<PageLoader />}><JobsPage /></Suspense>
         } />
-        <Route path="/email-enquiries" element={
-          <Suspense fallback={<PageLoader />}><EmailEnquiriesPage /></Suspense>
-        } />
 
         <Route path="/resources" element={
           <Suspense fallback={<PageLoader />}><ResourcesPage /></Suspense>
@@ -175,15 +169,10 @@ export function AppRouter() {
         <Route path="/hackathons" element={
           <Suspense fallback={<PageLoader />}><HackathonsPage /></Suspense>
         } />
-        <Route path="/logs" element={
-          <Suspense fallback={<PageLoader />}><LogsPage /></Suspense>
-        } />
         <Route path="/contacts" element={
           <Suspense fallback={<PageLoader />}><ContactsPage /></Suspense>
         } />
-        <Route path="/college-placement" element={
-          <Suspense fallback={<PageLoader />}><CollegePlacementPage /></Suspense>
-        } />
+        <Route path="/college-placement" element={<Navigate to="/jobs" replace />} />
         <Route path="/captures" element={
           <Suspense fallback={<PageLoader />}><CaptureHistoryPage /></Suspense>
         } />

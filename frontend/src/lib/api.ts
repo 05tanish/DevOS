@@ -39,7 +39,7 @@ function invalidateCachesForMutation(url: string | undefined) {
 
   // Keep Dashboard & Daily Activity snapshots fresh after any workspace mutation
   if (
-    ['planner', 'jobs', 'email-enquiries', 'dsa', 'github', 'priorities', 'notes', 'books', 'reminders'].includes(
+    ['planner', 'jobs', 'dsa', 'github', 'priorities', 'notes', 'books', 'reminders'].includes(
       rootSegment,
     )
   ) {

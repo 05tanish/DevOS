@@ -3,6 +3,16 @@ import { projectService } from './projects.service';
 import { sendSuccess, sendError } from '../../utils/response';
 
 export const projectController = {
+  async syncGitHubRepositories(req: Request, res: Response) {
+    try {
+      const result = await projectService.syncGitHubRepositories(req.user!.userId);
+      return sendSuccess(res, result, `Imported ${result.imported} GitHub repositories`);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'GitHub repository import failed.';
+      return sendError(res, message, message.startsWith('Add your GitHub username') ? 400 : 502);
+    }
+  },
+
   // GET /api/projects
   async getAll(req: Request, res: Response) {
     try {

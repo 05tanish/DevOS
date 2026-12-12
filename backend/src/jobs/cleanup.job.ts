@@ -1,7 +1,6 @@
 import prisma from '../config/database';
 import { Prisma } from '@prisma/client';
 import { subDays, subMonths } from 'date-fns';
-import { purgeOldLogs } from '../services/activity-log.service';
 import { recordAuditEvent } from '../services/audit.service';
 import * as redis from '../services/redis.service';
 import { deleteFile } from '../services/storage.service';
@@ -242,12 +241,6 @@ export const runDatabaseCleanupJob = async () => {
 
     if (deletedSessions.count > 0) {
       console.log(`  🗑️ Deleted ${deletedSessions.count} expired sessions.`);
-    }
-
-    // 3. Purge activity logs older than 3 weeks
-    const purgedLogs = await purgeOldLogs();
-    if (purgedLogs > 0) {
-      console.log(`  🗑️ Purged ${purgedLogs} activity logs older than 3 weeks.`);
     }
 
     console.log('✅ Database cleanup job completed');

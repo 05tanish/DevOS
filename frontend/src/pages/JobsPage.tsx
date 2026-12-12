@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   Plus, Search, ExternalLink, Calendar, DollarSign, MapPin,
   Trash2, Edit2, Loader2, FileText, Upload, Star, X, Eye, Download, RefreshCw,
-  Camera, AlertTriangle, Briefcase, CheckCircle2, Mail, Link2
+  Camera, AlertTriangle, Briefcase, CheckCircle2, Link2
 } from 'lucide-react';
 import { api, getAxiosErrorMessage } from '../lib/api';
 import { useCachedQuery } from '../lib/queryCache';
@@ -43,7 +43,7 @@ interface ContactOption {
 }
 
 export function JobsPage() {
-  const { data: jobs = [], loading, mutate: setJobs, refetch: fetchJobs } = useCachedQuery<Job[]>(
+  const { data: jobs = [], loading, error: jobsError, mutate: setJobs, refetch: fetchJobs } = useCachedQuery<Job[]>(
     'jobs:list',
     async () => (await api.get('/jobs', { params: { limit: 100 } })).data?.data?.jobs || [],
     { staleTimeMs: 30_000 },
@@ -452,6 +452,18 @@ export function JobsPage() {
         onChange={handleJobResumeFileSelected}
       />
 
+      {jobsError ? (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">
+          <span className="inline-flex items-center gap-2 text-destructive">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            {getAxiosErrorMessage(jobsError, 'Could not load job applications.')}
+          </span>
+          <Button type="button" variant="outline" size="sm" onClick={() => void fetchJobs().catch(() => toast.error('Could not load job applications.'))}>
+            Retry
+          </Button>
+        </div>
+      ) : null}
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/60 pb-4">
         <div>
@@ -464,12 +476,6 @@ export function JobsPage() {
           <p className="text-sm text-muted-foreground mt-0.5">Track applications and attach company-specific custom resumes securely</p>
         </div>
         <div className="flex flex-wrap sm:flex-nowrap gap-2">
-          <Button variant="outline" asChild className="flex-1 sm:flex-initial sm:w-auto">
-            <Link to="/email-enquiries">
-              <Mail className="w-4 h-4 mr-2" />
-              Email Enquiries
-            </Link>
-          </Button>
           <Button
             variant={showImageExtractor || extractingFromImage || showExtractionPreview ? 'default' : 'outline'}
             onClick={() => setShowImageExtractor(v => !v)}
@@ -1000,7 +1006,10 @@ export function JobsPage() {
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
-                          <h4 className="text-xs font-bold text-foreground leading-snug">{job.company}</h4>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <h4 className="text-xs font-bold text-foreground leading-snug truncate">{job.company}</h4>
+                            {job.track === 'CAMPUS' && <Badge variant="outline" className="shrink-0 text-[9px]">Campus</Badge>}
+                          </div>
                           <div className="opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity flex gap-1 shrink-0">
                             <button onClick={() => handleOpenEditModal(job)} className="p-0.5 hover:bg-secondary rounded text-muted-foreground hover:text-foreground" title="Edit details & resume">
                               <Edit2 className="w-3 h-3" />
@@ -1012,20 +1021,6 @@ export function JobsPage() {
                         </div>
                         <p className="text-[11px] text-muted-foreground mt-0.5 leading-normal">{job.role}</p>
                       </div>
-
-                      {/* Linked Email Enquiry Badge */}
-                      {job.sourceEnquiry && (
-                        <div>
-                          <Link
-                            to={`/email-enquiries?enquiryId=${job.sourceEnquiry.id}`}
-                            className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-300 border border-violet-500/25 hover:bg-violet-500/20 transition-colors"
-                            title="View original Email Enquiry"
-                          >
-                            <Mail className="w-2.5 h-2.5" />
-                            <span>From Email Enquiry</span>
-                          </Link>
-                        </div>
-                      )}
 
                       {/* Extraction Status Badge */}
                       {job.extractionStatus && job.extractionStatus !== 'MANUAL' && (
