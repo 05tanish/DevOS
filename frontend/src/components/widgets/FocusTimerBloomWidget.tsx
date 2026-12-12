@@ -63,7 +63,7 @@ export function FocusTimerBloomWidget({
   return (
     <div
       className={cn(
-        'bg-card border border-border rounded-xl p-4 flex min-w-0 flex-col justify-between gap-3 h-full overflow-hidden',
+        'bg-card border border-border rounded-xl p-3 flex min-w-0 flex-col gap-1.5 h-full overflow-hidden',
         className
       )}
     >
@@ -78,7 +78,7 @@ export function FocusTimerBloomWidget({
       </div>
 
       {/* Preset Tabs */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-1">
         {PRESETS.map((p) => {
           const active = presetMinutes === p.minutes;
           return (
@@ -87,22 +87,21 @@ export function FocusTimerBloomWidget({
               type="button"
               onClick={() => selectPreset(p.minutes)}
               className={cn(
-                'min-h-10 px-1.5 py-1 rounded-md text-[10px] font-medium border transition-colors flex flex-col items-center justify-center gap-0.5',
+                'min-h-6 px-1 rounded-md text-[9px] font-medium border transition-colors flex items-center justify-center gap-1',
                 active
                   ? 'bg-primary/15 border-primary/40 text-primary'
                   : 'bg-secondary/40 border-border text-muted-foreground hover:text-foreground'
               )}
             >
-              <span className="truncate max-w-full">{p.label}</span>
-              <span className="font-mono text-[9px] opacity-75">{p.minutes} min</span>
+              <span className="truncate max-w-full">{p.minutes}m {p.label}</span>
             </button>
           );
         })}
       </div>
 
       {/* Dial & Controls */}
-      <div className="flex min-w-0 items-center justify-between gap-3 py-1">
-        <div className="relative w-[88px] h-[88px] shrink-0 flex items-center justify-center">
+      <div className="flex min-h-0 min-w-0 flex-1 items-center justify-between gap-2">
+        <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
           <svg viewBox="0 0 104 104" className="w-full h-full -rotate-90">
             <circle
               cx="52"
@@ -133,19 +132,15 @@ export function FocusTimerBloomWidget({
           </span>
         </div>
 
-        <div className="flex-1 space-y-2">
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {running
-              ? 'Session running — stay locked on one task.'
-              : secondsLeft === 0
-              ? 'Session complete. Log hours or reset.'
-              : 'Select an interval and begin focused work.'}
-          </p>
-          <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
+          <span className="truncate text-[10px] text-muted-foreground">
+            {running ? 'Session running' : secondsLeft === 0 ? 'Session complete' : 'Ready to focus'}
+          </span>
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => setRunning((v) => !v)}
-              className="flex-1 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-primary/90 transition-colors"
+              className="flex-1 min-w-0 h-7 px-2 rounded-md bg-primary text-primary-foreground text-[10px] font-medium inline-flex items-center justify-center gap-1 hover:bg-primary/90 transition-colors"
             >
               {running ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
               <span>{running ? 'Pause' : 'Start'}</span>
@@ -154,7 +149,7 @@ export function FocusTimerBloomWidget({
               type="button"
               onClick={resetTimer}
               aria-label="Reset focus timer"
-              className="h-8 w-8 rounded-md border border-border bg-secondary/50 text-muted-foreground hover:text-foreground inline-flex items-center justify-center transition-colors"
+              className="h-7 w-7 rounded-md border border-border bg-secondary/50 text-muted-foreground hover:text-foreground inline-flex items-center justify-center transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>

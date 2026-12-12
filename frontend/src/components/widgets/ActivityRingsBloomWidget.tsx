@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { CheckCircle2, Flame, Target } from 'lucide-react';
+import { Target } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 export interface RingMetric {
@@ -75,7 +75,7 @@ export function ActivityRingsBloomWidget({
   return (
     <div
       className={cn(
-        'bg-card border border-border rounded-xl p-4 flex min-w-0 flex-col justify-between gap-3 h-full overflow-hidden',
+        'bg-card border border-border rounded-xl p-3 flex min-w-0 flex-col gap-2 h-full overflow-hidden',
         className
       )}
     >
@@ -91,9 +91,9 @@ export function ActivityRingsBloomWidget({
         )}
       </div>
 
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-h-0 min-w-0 flex-1 items-center gap-2">
         {/* Interactive Concentric SVG Rings */}
-        <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
+        <div className="relative w-[76px] h-[76px] shrink-0 flex items-center justify-center">
           <svg viewBox="0 0 132 132" className="w-full h-full -rotate-90">
             {rings.map((ring, idx) => {
               const r = radii[idx];
@@ -138,7 +138,7 @@ export function ActivityRingsBloomWidget({
         </div>
 
         {/* Interactive Legend Buttons */}
-        <div className="flex-1 min-w-0 space-y-2">
+        <div className="flex-1 min-w-0 space-y-1">
           {rings.map((ring) => {
             const active = ring.id === selectedId;
             return (
@@ -146,8 +146,9 @@ export function ActivityRingsBloomWidget({
                 key={ring.id}
                 type="button"
                 onClick={() => setSelectedId(ring.id)}
+                title={ring.detail}
                 className={cn(
-                  'w-full min-h-9 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-left text-xs transition-colors',
+                  'w-full min-h-6 flex items-center justify-between gap-1 px-1.5 py-0.5 rounded-md border text-left text-[10px] transition-colors',
                   active
                     ? 'bg-secondary border-primary/40 text-foreground'
                     : 'bg-secondary/30 border-border/50 text-muted-foreground hover:text-foreground hover:bg-secondary/60'
@@ -169,14 +170,7 @@ export function ActivityRingsBloomWidget({
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground border-t border-border/50 pt-2">
-        {selectedId === 'streak' ? (
-          <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-        ) : (
-          <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />
-        )}
-        <span className="truncate">{activeRing.detail}</span>
-      </div>
+      <span className="sr-only">{activeRing.label}: {activeRing.detail}</span>
     </div>
   );
 }

@@ -857,20 +857,29 @@ function normalizeLayoutBundle(raw: { layout?: LayoutItem[]; widgets?: WidgetCon
     wList.push({ id: 'gfg', type: 'GFG_PROFILE', visible: true, config: {} });
   }
   if (!wList.some((w) => w?.id === 'bloomRings')) {
-    wList.push({ id: 'bloomRings', type: 'BLOOM_RINGS', visible: false, config: {} });
+    wList.push({ id: 'bloomRings', type: 'BLOOM_RINGS', visible: true, config: {} });
   }
   if (!wList.some((w) => w?.id === 'focusTimer')) {
-    wList.push({ id: 'focusTimer', type: 'FOCUS_TIMER', visible: false, config: {} });
+    wList.push({ id: 'focusTimer', type: 'FOCUS_TIMER', visible: true, config: {} });
   }
   const lList = (raw?.layout || []).filter((item) => item?.i !== 'emailEnquiries');
   if (!lList.some((l) => l?.i === 'gfg')) {
     lList.push({ i: 'gfg', x: 0, y: 8, w: 12, h: 5 });
   }
-  if (!lList.some((l) => l?.i === 'bloomRings')) {
-    lList.push({ i: 'bloomRings', x: 0, y: 30, w: 6, h: 6 });
-  }
-  if (!lList.some((l) => l?.i === 'focusTimer')) {
-    lList.push({ i: 'focusTimer', x: 6, y: 30, w: 6, h: 6 });
+  const widgetRowY = lList
+    .filter((entry) => entry.i !== 'bloomRings' && entry.i !== 'focusTimer')
+    .reduce((bottom, entry) => Math.max(bottom, entry.y + entry.h), 0);
+  for (const [id, x] of [['bloomRings', 0], ['focusTimer', 4]] as const) {
+    const widget = wList.find((item) => item?.id === id);
+    if (widget && widget.config?.visibilityCustomized !== true) widget.visible = true;
+
+    const item = lList.find((entry) => entry?.i === id);
+    if (widget?.config?.gridCustomized !== true) {
+      if (!item) lList.push({ i: id, x, y: widgetRowY, w: 4, h: 4 });
+      else Object.assign(item, { x, y: widgetRowY, w: 4, h: 4 });
+    } else if (!item) {
+      lList.push({ i: id, x, y: widgetRowY, w: 4, h: 4 });
+    }
   }
   return { layout: lList, widgets: wList.filter((widget) => widget?.id !== 'emailEnquiries') };
 }
@@ -919,13 +928,26 @@ export function DashboardPage() {
     }));
     if (isEditing) {
       setDraftLayout(mapped);
+      setDraftWidgets((current) => (current ?? widgets).map((widget) => (
+        widget.id === 'bloomRings' || widget.id === 'focusTimer'
+          ? { ...widget, config: { ...widget.config, gridCustomized: true } }
+          : widget
+      )));
     }
   };
 
   const handleToggleWidget = (widgetId: string) => {
     const base = draftWidgets ?? widgets;
     setDraftWidgets(
-      base.map((w) => (w.id === widgetId ? { ...w, visible: !w.visible } : w)),
+      base.map((w) => (w.id === widgetId
+        ? {
+            ...w,
+            visible: !w.visible,
+            config: ['bloomRings', 'focusTimer'].includes(widgetId)
+              ? { ...w.config, visibilityCustomized: true }
+              : w.config,
+          }
+        : w)),
     );
   };
 

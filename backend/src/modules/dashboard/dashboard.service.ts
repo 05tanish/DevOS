@@ -18,6 +18,8 @@ const DEFAULT_WIDGETS = [
   { id: 'placement', type: 'PLACEMENT_PROGRESS', visible: true, config: {} },
   { id: 'jobs', type: 'JOB_APPLICATIONS', visible: true, config: {} },
   { id: 'notes', type: 'NOTES_SUMMARY', visible: true, config: {} },
+  { id: 'bloomRings', type: 'BLOOM_RINGS', visible: true, config: {} },
+  { id: 'focusTimer', type: 'FOCUS_TIMER', visible: true, config: {} },
 ];
 
 const DEFAULT_LAYOUT = [
