@@ -181,16 +181,16 @@ export function CollegePlacementPage() {
 
   const getStatusColor = (status: PlacementStatus) => {
     const colors: Record<PlacementStatus, string> = {
-      APPLIED: 'bg-blue-100 text-blue-800 border-blue-200',
-      SHORTLISTED: 'bg-purple-100 text-purple-800 border-purple-200',
-      INTERVIEW_SCHEDULED: 'bg-yellow-100 text-yellow-800 border-yellow-200',
-      INTERVIEW_COMPLETED: 'bg-orange-100 text-orange-800 border-orange-200',
-      OFFER_RECEIVED: 'bg-green-100 text-green-800 border-green-200',
-      REJECTED: 'bg-red-100 text-red-800 border-red-200',
-      ACCEPTED: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-      WITHDRAWN: 'bg-gray-100 text-gray-800 border-gray-200',
+      APPLIED: 'bg-primary/15 text-primary border-primary/30',
+      SHORTLISTED: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
+      INTERVIEW_SCHEDULED: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+      INTERVIEW_COMPLETED: 'bg-orange-500/15 text-orange-400 border-orange-500/30',
+      OFFER_RECEIVED: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+      REJECTED: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+      ACCEPTED: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
+      WITHDRAWN: 'bg-secondary text-muted-foreground border-border',
     };
-    return colors[status] || 'bg-gray-100 text-gray-800';
+    return colors[status] || 'bg-secondary text-muted-foreground border-border';
   };
 
   const formatDate = (dateStr?: string) => {
@@ -202,19 +202,19 @@ export function CollegePlacementPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+      <div className="flex items-center justify-center min-h-[360px]">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background p-4 md:p-6">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="space-y-6">
+      <div className="space-y-6">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-4">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
+            <h1 className="text-xl sm:text-2xl font-semibold text-foreground">
               College Placement
             </h1>
             <p className="text-muted-foreground mt-1 text-sm">Track your campus placement applications</p>

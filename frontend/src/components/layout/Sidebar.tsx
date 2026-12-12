@@ -6,6 +6,7 @@ import {
   FolderKanban, Trophy, ListOrdered, Lightbulb, ScrollText, UserPlus, GraduationCap
 } from 'lucide-react';
 import { Github } from '../ui/BrandIcons';
+import { DevosLogo } from '../brand/DevosLogo';
 import { cn } from '../../lib/utils';
 import { useUIStore } from '../../stores/uiStore';
 import { useAuthStore } from '../../stores/authStore';
@@ -41,7 +42,11 @@ export function Sidebar() {
   const navigate = useNavigate();
 
   const handleLogout = async () => {
-    try { await api.post('/auth/logout'); } catch (_) {}
+    try {
+      await api.post('/auth/logout');
+    } catch {
+      // ignore offline logout
+    }
     logout();
     navigate('/login');
     toast.success('Logged out successfully');
@@ -60,13 +65,13 @@ export function Sidebar() {
         'flex items-center h-14 px-3 border-b border-border gap-2.5 overflow-hidden shrink-0',
         sidebarCollapsed && 'justify-center'
       )}>
-        <div className="w-7 h-7 rounded-md bg-primary flex items-center justify-center shrink-0 overflow-hidden">
-          {user?.profile?.logoUrl ? (
+        {user?.profile?.logoUrl ? (
+          <div className="w-7 h-7 rounded-md bg-black border border-border flex items-center justify-center shrink-0 overflow-hidden">
             <img src={user.profile.logoUrl} alt="Logo" className="w-full h-full object-contain p-0.5" />
-          ) : (
-            <span className="text-primary-foreground font-bold text-sm leading-none">D</span>
-          )}
-        </div>
+          </div>
+        ) : (
+          <DevosLogo className="w-7 h-7 rounded-md" />
+        )}
         {!sidebarCollapsed && (
           <div className="overflow-hidden">
             <span className="font-bold text-sm text-foreground tracking-tight block">DevOS</span>

@@ -239,8 +239,8 @@ export function MobileBottomNav() {
           <div className="px-4 pt-4 pb-3 border-b border-white/[0.08] space-y-3 shrink-0">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/35 flex items-center justify-center shrink-0">
-                  <span className="font-bold text-sm text-[#E5A23C]">D</span>
+                <div className="w-8 h-8 rounded-xl bg-black border border-white/15 flex items-center justify-center shrink-0 overflow-hidden">
+                  <img src="/logo.png" alt="DevOS" className="w-full h-full object-contain" />
                 </div>
                 <div className="min-w-0">
                   <h1 id="mobile-drawer-title" className="text-base font-semibold text-[#F5F3EE] leading-tight">

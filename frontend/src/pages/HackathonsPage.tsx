@@ -171,11 +171,11 @@ export default function HackathonsPage() {
   };
 
   return (
-    <div className="container mx-auto p-4 md:p-6 space-y-6">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold">Hackathon Hub</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold text-foreground">Hackathon Hub</h1>
           <p className="text-muted-foreground text-sm">Track your hackathon journey</p>
         </div>
         <Button onClick={openCreate} className="w-full sm:w-auto"><Plus className="w-4 h-4 mr-2" />Add Hackathon</Button>

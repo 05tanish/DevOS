@@ -489,7 +489,7 @@ export function NotesPage() {
                   variant="outline"
                   disabled={aiSummarizing}
                   onClick={handleAiSummarize}
-                  className="h-8 px-2.5 sm:px-3 gap-1.5 bg-gradient-to-r from-violet-500/10 to-purple-500/10 border-violet-500/30 hover:border-violet-500/50 text-violet-300 hover:text-violet-200"
+                  className="h-8 px-2.5 sm:px-3 gap-1.5 border-primary/35 bg-primary/10 hover:bg-primary/20 text-primary hover:text-primary"
                 >
                   {aiSummarizing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                   <span className="hidden sm:inline">{aiSummarizing ? 'Summarizing...' : 'AI Summary'}</span>

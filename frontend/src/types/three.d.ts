@@ -2,6 +2,9 @@ declare module 'three' {
   export const ACESFilmicToneMapping: number;
   export const SRGBColorSpace: string;
   export const DoubleSide: number;
+  export const AdditiveBlending: number;
+  export const LinearFilter: number;
+  export const LinearMipmapLinearFilter: number;
 
   export class Color {
     constructor(color?: string | number);
@@ -43,43 +46,19 @@ declare module 'three' {
     lookAt(x: number, y: number, z: number): void;
   }
 
-  export class Shape {
-    moveTo(x: number, y: number): this;
-    lineTo(x: number, y: number): this;
-    quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): this;
-    bezierCurveTo(
-      cp1x: number,
-      cp1y: number,
-      cp2x: number,
-      cp2y: number,
-      x: number,
-      y: number
-    ): this;
-    closePath(): this;
-  }
-
-  export interface ExtrudeGeometryOptions {
-    depth?: number;
-    bevelEnabled?: boolean;
-    bevelSegments?: number;
-    steps?: number;
-    bevelSize?: number;
-    bevelThickness?: number;
-    curveSegments?: number;
+  export class BufferAttribute {
+    constructor(array: ArrayLike<number>, itemSize: number);
   }
 
   export class BufferGeometry {
-    center(): this;
+    setAttribute(name: string, attribute: BufferAttribute): this;
+    center(): void;
     computeVertexNormals(): void;
     dispose(): void;
   }
 
-  export class ExtrudeGeometry extends BufferGeometry {
-    constructor(shapes: Shape | Shape[], options?: ExtrudeGeometryOptions);
-  }
-
-  export class OctahedronGeometry extends BufferGeometry {
-    constructor(radius?: number, detail?: number);
+  export class PlaneGeometry extends BufferGeometry {
+    constructor(width?: number, height?: number, widthSegments?: number, heightSegments?: number);
   }
 
   export class TorusGeometry extends BufferGeometry {
@@ -92,19 +71,50 @@ declare module 'three' {
     );
   }
 
+  export class RingGeometry extends BufferGeometry {
+    constructor(
+      innerRadius?: number,
+      outerRadius?: number,
+      thetaSegments?: number,
+      phiSegments?: number
+    );
+  }
+
+  export class Texture {
+    colorSpace: string;
+    needsUpdate: boolean;
+    minFilter: number;
+    magFilter: number;
+    anisotropy: number;
+    dispose(): void;
+  }
+
+  export class CanvasTexture extends Texture {
+    constructor(canvas: HTMLCanvasElement);
+  }
+
   export class Material {
     dispose(): void;
   }
 
   export interface MeshStandardMaterialParameters {
     color?: number | string;
+    map?: Texture | null;
+    alphaMap?: Texture | null;
+    bumpMap?: Texture | null;
+    bumpScale?: number;
+    displacementMap?: Texture | null;
+    displacementScale?: number;
+    displacementBias?: number;
+    emissive?: number | string;
+    emissiveMap?: Texture | null;
+    emissiveIntensity?: number;
     metalness?: number;
     roughness?: number;
-    emissive?: number | string;
-    emissiveIntensity?: number;
     side?: number;
     transparent?: boolean;
     opacity?: number;
+    depthWrite?: boolean;
   }
 
   export class MeshStandardMaterial extends Material {
@@ -121,15 +131,33 @@ declare module 'three' {
     constructor(parameters?: MeshPhysicalMaterialParameters);
   }
 
+  export class PointsMaterial extends Material {
+    constructor(parameters?: {
+      color?: number | string;
+      size?: number;
+      transparent?: boolean;
+      opacity?: number;
+      blending?: number;
+      depthWrite?: boolean;
+      sizeAttenuation?: boolean;
+    });
+  }
+
+  export class Points extends Object3D {
+    geometry: BufferGeometry;
+    material: Material;
+    constructor(geometry?: BufferGeometry, material?: Material);
+  }
+
   export class Mesh extends Object3D {
     geometry: BufferGeometry;
     material: Material | Material[];
-    castShadow: boolean;
-    receiveShadow: boolean;
     constructor(geometry?: BufferGeometry, material?: Material | Material[]);
   }
 
-  export class Light extends Object3D {}
+  export class Light extends Object3D {
+    intensity: number;
+  }
 
   export class AmbientLight extends Light {
     constructor(color?: number | string, intensity?: number);
@@ -155,6 +183,7 @@ declare module 'three' {
     toneMapping: number;
     toneMappingExposure: number;
     outputColorSpace: string;
+    capabilities: { getMaxAnisotropy(): number };
     constructor(parameters?: WebGLRendererParameters);
     setPixelRatio(value: number): void;
     setSize(width: number, height: number, updateStyle?: boolean): void;

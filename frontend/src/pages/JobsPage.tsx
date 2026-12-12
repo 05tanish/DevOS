@@ -87,6 +87,7 @@ export function JobsPage() {
   const [extractingFromImage, setExtractingFromImage] = useState(false);
   const [extractedJobData, setExtractedJobData] = useState<ExtractedJobDraft | null>(null);
   const [showExtractionPreview, setShowExtractionPreview] = useState(false);
+  const [showImageExtractor, setShowImageExtractor] = useState(false);
   const jobImageInputRef = useRef<HTMLInputElement>(null);
 
   const doResumeUpload = async (file: File) => {
@@ -452,9 +453,9 @@ export function JobsPage() {
       />
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/60 pb-4">
         <div>
-          <h2 className="text-xl font-semibold text-foreground flex items-center gap-2">
+          <h2 className="text-xl font-semibold text-foreground flex items-center gap-2 flex-wrap">
             <span>Job Applications</span>
             <Badge variant="outline" className="text-[10px] font-normal text-primary bg-primary/10 border-primary/20">
               Per-Job Resume Enabled
@@ -468,6 +469,17 @@ export function JobsPage() {
               <Mail className="w-4 h-4 mr-2" />
               Email Enquiries
             </Link>
+          </Button>
+          <Button
+            variant={showImageExtractor || extractingFromImage || showExtractionPreview ? 'default' : 'outline'}
+            onClick={() => setShowImageExtractor(v => !v)}
+            className={cn(
+              'flex-1 sm:flex-initial sm:w-auto',
+              (showImageExtractor || extractingFromImage || showExtractionPreview) && 'bg-secondary text-foreground border-primary/40'
+            )}
+          >
+            <Camera className="w-4 h-4 mr-2 text-primary" />
+            Scan Screenshot
           </Button>
           <Button
             variant={resumeTab ? 'default' : 'outline'}
@@ -486,23 +498,34 @@ export function JobsPage() {
         </div>
       </div>
 
-      {/* ─── AI Job Extraction from Image Panel ─────────────────────────────── */}
-      <div className="bg-gradient-to-br from-primary/5 to-primary/10 border-2 border-primary/20 rounded-xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-primary/20 bg-primary/5">
+      {/* ─── AI Job Extraction from Image Panel (On-Demand) ─────────────────── */}
+      {(showImageExtractor || extractingFromImage || showExtractionPreview) && (
+      <div className="bg-card border border-primary/30 rounded-xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-border bg-secondary/30">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-primary/20">
-              <Camera className="w-5 h-5 text-primary" />
+            <div className="p-2 rounded-lg bg-primary/15 border border-primary/25">
+              <Camera className="w-4 h-4 text-primary" />
             </div>
             <div>
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                 AI-Powered Job Extraction
-                <Badge variant="outline" className="text-[9px] font-normal bg-primary/10 border-primary/30">
+                <Badge variant="outline" className="text-[9px] font-normal bg-primary/10 border-primary/30 text-primary">
                   Gemini Vision
                 </Badge>
               </h3>
               <p className="text-[11px] text-muted-foreground">Drop a screenshot or image of a job posting to auto-extract details</p>
             </div>
           </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setShowImageExtractor(false)}
+            aria-label="Hide screenshot extractor"
+            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+          >
+            <X className="w-4 h-4" />
+          </Button>
         </div>
 
         <div className="p-5">
@@ -658,6 +681,7 @@ export function JobsPage() {
           )}
         </div>
       </div>
+      )}
 
       {/* ─── Resume Vault Panel ─────────────────────────────────────────────── */}
       {resumeTab && (

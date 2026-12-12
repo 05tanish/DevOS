@@ -77,7 +77,7 @@ export default function LandingPage() {
       <header className="sticky top-0 z-30 border-b border-border/80 bg-background/85 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="w-8 h-8 rounded-lg bg-card border border-border flex items-center justify-center p-1">
+            <div className="w-8 h-8 rounded-lg bg-black border border-border flex items-center justify-center overflow-hidden p-0.5">
               <MysticBladeStaticSvg />
             </div>
             <span className="font-semibold text-base tracking-tight text-foreground">DevOS</span>
@@ -191,14 +191,20 @@ export default function LandingPage() {
               </HeroEntrance>
             </div>
 
-            {/* 3D Hero Stage */}
-            <div className="lg:col-span-5">
-              <div className="relative h-[300px] sm:h-[380px] lg:h-[430px] rounded-2xl border border-border/80 bg-card/50 overflow-hidden">
+            {/* Seamless 3D Hero Stage */}
+            <div className="lg:col-span-5 relative flex flex-col items-center justify-center">
+              <div
+                className="relative w-full h-[340px] sm:h-[420px] lg:h-[460px] flex items-center justify-center"
+                style={{
+                  maskImage: 'radial-gradient(closest-side, black 78%, transparent 100%)',
+                  WebkitMaskImage: 'radial-gradient(closest-side, black 78%, transparent 100%)',
+                }}
+              >
                 <HeroBladeCanvas className="w-full h-full" />
-                <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between px-3 py-2 rounded-lg bg-background/80 border border-border/80 text-[11px] font-mono text-muted-foreground pointer-events-none">
-                  <span>MYSTIC BLADE · IDENTITY</span>
-                  <span className="text-primary">WEBGL / SVG FALLBACK</span>
-                </div>
+              </div>
+              <div className="mt-1 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-card/80 border border-border/80 text-[10px] font-mono text-muted-foreground">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                <span>MYSTIC HOODED BLADE · INTERACTIVE 3D RELIEF</span>
               </div>
             </div>
           </div>
@@ -429,7 +435,9 @@ export default function LandingPage() {
 
           <footer className="pt-10 border-t border-border/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
             <span className="flex items-center gap-2">
-              <span className="w-5 h-5 inline-block"><MysticBladeStaticSvg /></span>
+              <span className="w-6 h-6 rounded-md bg-black border border-border overflow-hidden inline-flex items-center justify-center p-0.5">
+                <MysticBladeStaticSvg />
+              </span>
               <span>DevOS Personal Operating System</span>
             </span>
             <span className="font-mono text-[11px]">Private Workspace · Three.js + React + PWA</span>

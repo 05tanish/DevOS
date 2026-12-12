@@ -299,7 +299,7 @@ export function BooksPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/60 pb-4">
         <div>
           <h2 className="text-xl font-semibold text-foreground">Book Library</h2>
           <p className="text-sm text-muted-foreground mt-0.5">Track and organize technical reference books, guidelines, and productivity titles</p>

@@ -7,6 +7,7 @@ import { usePwaStore } from '../../stores/pwaStore';
 import { installOrShowInstructions } from '../../lib/pwa';
 import { NotificationCenterDrawer } from '../notifications/NotificationCenterDrawer';
 import { MobileProfileSheet } from './MobileProfileSheet';
+import { DevosLogo } from '../brand/DevosLogo';
 import { Button } from '../ui/button';
 import { cn } from '../../lib/utils';
 
@@ -23,6 +24,7 @@ const PAGE_TITLES: Record<string, { title: string; mobileTitle?: string; desc: s
   '/college-placement': { title: 'Campus Drives', mobileTitle: 'Campus Drives', desc: 'College placement tracking'          },
   '/contacts':  { title: 'Contacts',       mobileTitle: 'Network & Contacts', desc: 'Referrals, HRs & mentors'              },
   '/jobs':      { title: 'Job Tracker',    mobileTitle: 'Job Tracker',        desc: 'Track applications & follow-ups'       },
+  '/email-enquiries': { title: 'Email Enquiries', mobileTitle: 'Email Enquiries', desc: 'Outreach tracking & follow-ups'    },
   '/projects':  { title: 'Projects',       mobileTitle: 'Projects',           desc: 'Milestones & build progress'           },
   '/hackathons':{ title: 'Hackathons',     mobileTitle: 'Hackathons',         desc: 'Events, teams & submissions'           },
   '/books':     { title: 'Book Library',   mobileTitle: 'Reading List',       desc: 'Read, annotate & track your books'     },
@@ -48,13 +50,16 @@ export function Topbar() {
     <>
       {/* Mobile Editorial Top Header (<768px) */}
       <header className="flex md:hidden items-center justify-between gap-3 px-4 pt-[max(0.85rem,env(safe-area-inset-top))] pb-3 bg-[#0e0e0d]/90 backdrop-blur-md border-b border-white/[0.06] shrink-0">
-        <div className="min-w-0">
-          <h1 className="font-editorial-serif italic text-[28px] leading-none font-normal text-[#F5F3EE] tracking-tight">
-            {page.mobileTitle || page.title}
-          </h1>
-          {page.desc && (
-            <p className="text-[11px] text-stone-400 mt-1 truncate">{page.desc}</p>
-          )}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <DevosLogo className="w-8 h-8 rounded-lg border-white/15" />
+          <div className="min-w-0">
+            <h1 className="font-editorial-serif italic text-[24px] leading-none font-normal text-[#F5F3EE] tracking-tight truncate">
+              {page.mobileTitle || page.title}
+            </h1>
+            {page.desc && (
+              <p className="text-[11px] text-stone-400 mt-1 truncate">{page.desc}</p>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">

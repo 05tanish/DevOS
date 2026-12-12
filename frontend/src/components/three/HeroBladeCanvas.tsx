@@ -61,8 +61,8 @@ export function HeroBladeCanvas({ className }: HeroBladeCanvasProps) {
   }, []);
 
   const fallback = (
-    <div className="w-full h-full flex items-center justify-center p-10">
-      <MysticBladeStaticSvg className="w-56 h-56 drop-shadow-2xl" />
+    <div className="w-full h-full flex items-center justify-center p-6">
+      <MysticBladeStaticSvg className="w-64 h-64 sm:w-72 sm:h-72 drop-shadow-2xl" />
     </div>
   );
 

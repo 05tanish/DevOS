@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { cn } from '../../lib/utils';
+import { loadEmblemTextureSet } from './emblemTextures';
 
 interface HeroBladeSceneProps {
   className?: string;
@@ -8,12 +9,12 @@ interface HeroBladeSceneProps {
 }
 
 /**
- * Full cinematic Three.js hero environment around the DevOS Mystic Hooded Blade Emblem:
- * - Precision faceted cowl & brushed-titanium central blade centerpiece
- * - Flanking architectural obsidian monolith planes for layered spatial depth
- * - Controlled cobalt rim + key + underfill lighting (zero neon/bloom clutter)
- * - Scroll-depth camera drift + damped pointer parallax
- * - Full resource disposal & IntersectionObserver pause
+ * High-craft Three.js Hero Centerpiece sculpted directly from the real
+ * Mystic Hooded Blade Emblem artwork (`/logo.png`):
+ * - 96x96 high-density displaced chiseled steel relief sculpture
+ * - Offset shadow silhouette backing for real-time 3D parallax depth
+ * - Precision forged obsidian-steel orbital ring + fine dust motes
+ * - Dynamic pointer-swept key & cobalt rim lights across razor steel edges
  */
 export default function HeroBladeScene({ className, onWebglError }: HeroBladeSceneProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -38,7 +39,7 @@ export default function HeroBladeScene({ className, onWebglError }: HeroBladeSce
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
     renderer.setClearColor(0x000000, 0);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.2;
+    renderer.toneMappingExposure = 1.28;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const w0 = Math.max(container.clientWidth, 120);
@@ -50,222 +51,142 @@ export default function HeroBladeScene({ className, onWebglError }: HeroBladeSce
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, w0 / h0, 0.1, 60);
-    camera.position.set(0, 0.12, 6.2);
+    const camera = new THREE.PerspectiveCamera(30, w0 / h0, 0.1, 60);
+    camera.position.set(0, 0, 6.2);
     camera.lookAt(0, 0, 0);
 
-    // Three-point studio rig + subtle rim light aligned to DevOS primary cobalt (#2563eb)
-    const ambient = new THREE.AmbientLight(0x7c8aa5, 0.85);
-    const keyLight = new THREE.DirectionalLight(0xe2e8f0, 2.35);
-    keyLight.position.set(3.2, 4.0, 4.8);
+    // Dramatic silver-steel studio lighting + restrained cobalt rim
+    const ambient = new THREE.AmbientLight(0xcbd5e1, 0.95);
+    const keySpot = new THREE.DirectionalLight(0xf8fafc, 2.8);
+    keySpot.position.set(2.8, 3.2, 4.4);
 
-    const cobaltRim = new THREE.DirectionalLight(0x2563eb, 2.4);
-    cobaltRim.position.set(-3.6, 1.4, -2.8);
+    const rimLeft = new THREE.DirectionalLight(0x2563eb, 2.1);
+    rimLeft.position.set(-3.4, 0.8, 2.0);
 
-    const steelUnderfill = new THREE.PointLight(0x94a3b8, 1.35, 16, 2);
-    steelUnderfill.position.set(0.8, -2.8, 2.6);
+    const rimBottom = new THREE.PointLight(0x94a3b8, 1.5, 16, 2);
+    rimBottom.position.set(0.4, -2.9, 2.5);
 
-    scene.add(ambient, keyLight, cobaltRim, steelUnderfill);
+    scene.add(ambient, keySpot, rimLeft, rimBottom);
 
     const disposables: Array<{ dispose: () => void }> = [];
-    const rootGroup = new THREE.Group();
-    const emblemGroup = new THREE.Group();
-    rootGroup.add(emblemGroup);
-    scene.add(rootGroup);
+    const heroGroup = new THREE.Group();
+    scene.add(heroGroup);
 
-    // 1. Sculpted Outer Hood Silhouette
-    const hoodShape = new THREE.Shape();
-    hoodShape.moveTo(0, 1.36);
-    hoodShape.bezierCurveTo(0.52, 1.06, 0.9, 0.52, 1.02, -0.52);
-    hoodShape.lineTo(0.56, -0.94);
-    hoodShape.lineTo(0.38, -0.48);
-    hoodShape.bezierCurveTo(0.44, 0.1, 0.32, 0.6, 0, 0.85);
-    hoodShape.bezierCurveTo(-0.32, 0.6, -0.44, 0.1, -0.38, -0.48);
-    hoodShape.lineTo(-0.56, -0.94);
-    hoodShape.lineTo(-1.02, -0.52);
-    hoodShape.bezierCurveTo(-0.9, 0.52, -0.52, 1.06, 0, 1.36);
-    hoodShape.closePath();
-
-    const hoodGeo = new THREE.ExtrudeGeometry(hoodShape, {
-      depth: 0.38,
-      bevelEnabled: true,
-      bevelSegments: 3,
-      bevelSize: 0.055,
-      bevelThickness: 0.06,
-      curveSegments: 18,
-    });
-    hoodGeo.center();
-    disposables.push(hoodGeo);
-
-    const hoodMat = new THREE.MeshStandardMaterial({
-      color: 0x1c1e26,
-      metalness: 0.62,
-      roughness: 0.42,
-    });
-    disposables.push(hoodMat);
-
-    const hoodMesh = new THREE.Mesh(hoodGeo, hoodMat);
-    hoodMesh.position.set(0, 0.08, -0.06);
-    emblemGroup.add(hoodMesh);
-
-    // 2. Deep Shadow Recess Core
-    const coreShape = new THREE.Shape();
-    coreShape.moveTo(0, 0.78);
-    coreShape.lineTo(0.4, 0.14);
-    coreShape.lineTo(0.28, -0.66);
-    coreShape.lineTo(0, -0.82);
-    coreShape.lineTo(-0.28, -0.66);
-    coreShape.lineTo(-0.4, 0.14);
-    coreShape.closePath();
-
-    const coreGeo = new THREE.ExtrudeGeometry(coreShape, { depth: 0.16, bevelEnabled: false });
-    coreGeo.center();
-    disposables.push(coreGeo);
-
-    const coreMat = new THREE.MeshStandardMaterial({
-      color: 0x08090c,
-      metalness: 0.15,
-      roughness: 0.94,
-    });
-    disposables.push(coreMat);
-
-    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-    coreMesh.position.set(0, 0.0, -0.14);
-    emblemGroup.add(coreMesh);
-
-    // 3. Double-Edged Titanium Central Blade
-    const bladeShape = new THREE.Shape();
-    bladeShape.moveTo(0, 1.06);
-    bladeShape.lineTo(0.21, 0.34);
-    bladeShape.lineTo(0.13, -0.94);
-    bladeShape.lineTo(0, -1.44);
-    bladeShape.lineTo(-0.13, -0.94);
-    bladeShape.lineTo(-0.21, 0.34);
-    bladeShape.closePath();
-
-    const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
-      depth: 0.14,
-      bevelEnabled: true,
-      bevelSegments: 2,
-      bevelSize: 0.062,
-      bevelThickness: 0.085,
-    });
-    bladeGeo.center();
-    disposables.push(bladeGeo);
-
-    const bladeMat = new THREE.MeshPhysicalMaterial({
-      color: 0xdbe4f0,
-      metalness: 0.94,
-      roughness: 0.18,
-      clearcoat: 0.6,
-      clearcoatRoughness: 0.15,
-    });
-    disposables.push(bladeMat);
-
-    const bladeMesh = new THREE.Mesh(bladeGeo, bladeMat);
-    bladeMesh.position.set(0, -0.06, 0.22);
-    emblemGroup.add(bladeMesh);
-
-    // 4. Cobalt Guard Hilt
-    const guardShape = new THREE.Shape();
-    guardShape.moveTo(0, 0.12);
-    guardShape.lineTo(0.42, 0.26);
-    guardShape.lineTo(0.36, 0.08);
-    guardShape.lineTo(0, -0.05);
-    guardShape.lineTo(-0.36, 0.08);
-    guardShape.lineTo(-0.42, 0.26);
-    guardShape.closePath();
-
-    const guardGeo = new THREE.ExtrudeGeometry(guardShape, {
-      depth: 0.22,
-      bevelEnabled: true,
-      bevelSegments: 2,
-      bevelSize: 0.02,
-      bevelThickness: 0.025,
-    });
-    guardGeo.center();
-    disposables.push(guardGeo);
-
-    const guardMat = new THREE.MeshStandardMaterial({
-      color: 0x2563eb,
-      metalness: 0.74,
-      roughness: 0.24,
-      emissive: 0x1d4ed8,
-      emissiveIntensity: 0.22,
-    });
-    disposables.push(guardMat);
-
-    const guardMesh = new THREE.Mesh(guardGeo, guardMat);
-    guardMesh.position.set(0, 0.22, 0.18);
-    emblemGroup.add(guardMesh);
-
-    // 5. Concentric Architectural Framing Rings
-    const outerRingGeo = new THREE.TorusGeometry(1.62, 0.014, 12, 72);
-    const innerRingGeo = new THREE.TorusGeometry(1.36, 0.01, 10, 64);
-    disposables.push(outerRingGeo, innerRingGeo);
-
+    // Fine outer orbital instrument ring (restrained dark steel)
+    const outerRingGeo = new THREE.TorusGeometry(1.78, 0.008, 10, 96);
     const outerRingMat = new THREE.MeshStandardMaterial({
-      color: 0x333847,
-      metalness: 0.85,
-      roughness: 0.28,
+      color: 0x3b4252,
+      metalness: 0.9,
+      roughness: 0.25,
+      transparent: true,
+      opacity: 0.72,
     });
-    const innerRingMat = new THREE.MeshStandardMaterial({
+    disposables.push(outerRingGeo, outerRingMat);
+    const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
+    outerRing.position.set(0, 0, -0.26);
+    heroGroup.add(outerRing);
+
+    const accentRingGeo = new THREE.RingGeometry(1.52, 1.532, 96);
+    const accentRingMat = new THREE.MeshStandardMaterial({
       color: 0x2563eb,
+      emissive: 0x1d4ed8,
+      emissiveIntensity: 0.35,
       metalness: 0.7,
       roughness: 0.3,
       transparent: true,
+      opacity: 0.35,
+      side: THREE.DoubleSide,
+    });
+    disposables.push(accentRingGeo, accentRingMat);
+    const accentRing = new THREE.Mesh(accentRingGeo, accentRingMat);
+    accentRing.position.set(0, 0, -0.18);
+    heroGroup.add(accentRing);
+
+    // Subtle floating atmospheric dust motes behind emblem
+    const dustCount = isMobile ? 28 : 56;
+    const dustPositions = new Float32Array(dustCount * 3);
+    for (let i = 0; i < dustCount; i += 1) {
+      dustPositions[i * 3] = (Math.random() - 0.5) * 4.4;
+      dustPositions[i * 3 + 1] = (Math.random() - 0.5) * 3.8;
+      dustPositions[i * 3 + 2] = -0.3 - Math.random() * 1.8;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+    const dustMat = new THREE.PointsMaterial({
+      color: 0x94a3b8,
+      size: 0.022,
+      transparent: true,
       opacity: 0.45,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      sizeAttenuation: true,
     });
-    disposables.push(outerRingMat, innerRingMat);
+    disposables.push(dustGeo, dustMat);
+    const dustPoints = new THREE.Points(dustGeo, dustMat);
+    scene.add(dustPoints);
 
-    const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
-    outerRing.position.set(0, 0, -0.35);
-    const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
-    innerRing.position.set(0, 0, -0.24);
-    innerRing.rotation.x = 0.22;
-    rootGroup.add(outerRing, innerRing);
+    // Load actual Mystic Hooded Blade Emblem (`/logo.png`) as displaced 3D relief
+    let disposed = false;
+    const emblemGroup = new THREE.Group();
+    heroGroup.add(emblemGroup);
 
-    // 6. Subtle Flanking Architectural Monolith Shards (depth framing, low poly)
-    const shardShape = new THREE.Shape();
-    shardShape.moveTo(0, 0.5);
-    shardShape.lineTo(0.14, 0);
-    shardShape.lineTo(0, -0.5);
-    shardShape.lineTo(-0.14, 0);
-    shardShape.closePath();
+    void loadEmblemTextureSet(renderer.capabilities.getMaxAnisotropy())
+      .then((textures) => {
+        if (disposed) {
+          textures.colorMap.dispose();
+          textures.alphaMap.dispose();
+          textures.depthMap.dispose();
+          return;
+        }
+        disposables.push(textures.colorMap, textures.alphaMap, textures.depthMap);
 
-    const shardGeo = new THREE.ExtrudeGeometry(shardShape, {
-      depth: 0.06,
-      bevelEnabled: true,
-      bevelSegments: 1,
-      bevelSize: 0.015,
-      bevelThickness: 0.015,
-    });
-    shardGeo.center();
-    disposables.push(shardGeo);
+        const reliefGeo = new THREE.PlaneGeometry(3.05, 3.05, isMobile ? 56 : 96, isMobile ? 56 : 96);
+        disposables.push(reliefGeo);
 
-    const shardMat = new THREE.MeshStandardMaterial({
-      color: 0x22252e,
-      metalness: 0.78,
-      roughness: 0.34,
-    });
-    disposables.push(shardMat);
+        const reliefMat = new THREE.MeshPhysicalMaterial({
+          map: textures.colorMap,
+          alphaMap: textures.alphaMap,
+          bumpMap: textures.depthMap,
+          bumpScale: 0.09,
+          displacementMap: textures.depthMap,
+          displacementScale: 0.28,
+          emissive: 0x94a3b8,
+          emissiveMap: textures.colorMap,
+          emissiveIntensity: 0.12,
+          metalness: 0.9,
+          roughness: 0.22,
+          clearcoat: 0.72,
+          clearcoatRoughness: 0.14,
+          transparent: true,
+          side: THREE.DoubleSide,
+        });
+        disposables.push(reliefMat);
 
-    const leftShard = new THREE.Mesh(shardGeo, shardMat);
-    leftShard.position.set(-1.95, 0.38, -0.75);
-    leftShard.rotation.set(0.18, 0.4, 0.14);
+        const reliefMesh = new THREE.Mesh(reliefGeo, reliefMat);
+        reliefMesh.position.set(0, 0, 0.08);
+        emblemGroup.add(reliefMesh);
 
-    const rightShard = new THREE.Mesh(shardGeo, shardMat);
-    rightShard.position.set(1.92, -0.32, -0.68);
-    rightShard.rotation.set(-0.14, -0.38, -0.12);
+        // Shadow offset backing plate for clean dimensional depth on tilt
+        const shadowGeo = new THREE.PlaneGeometry(3.05, 3.05, 1, 1);
+        const shadowMat = new THREE.MeshStandardMaterial({
+          alphaMap: textures.alphaMap,
+          color: 0x050608,
+          metalness: 0.2,
+          roughness: 0.85,
+          transparent: true,
+          opacity: 0.94,
+        });
+        disposables.push(shadowGeo, shadowMat);
+        const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+        shadowMesh.position.set(0, -0.02, -0.1);
+        emblemGroup.add(shadowMesh);
 
-    const topApexGeo = new THREE.OctahedronGeometry(0.11, 0);
-    disposables.push(topApexGeo);
-    const topApex = new THREE.Mesh(topApexGeo, bladeMat);
-    topApex.position.set(0, 1.72, -0.1);
+        renderer.render(scene, camera);
+      })
+      .catch(() => {
+        if (!disposed) onWebglError?.();
+      });
 
-    rootGroup.add(leftShard, rightShard, topApex);
-
-    // ResizeObserver
     const resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (!entry) return;
@@ -277,7 +198,6 @@ export default function HeroBladeScene({ className, onWebglError }: HeroBladeSce
     });
     resizeObserver.observe(container);
 
-    // Pointer parallax & subtle scroll depth
     let pointerX = 0;
     let pointerY = 0;
     let scrollFactor = 0;
@@ -287,8 +207,8 @@ export default function HeroBladeScene({ className, onWebglError }: HeroBladeSce
       const rect = container.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
-      pointerX = Math.max(-1, Math.min(1, (e.clientX - cx) / Math.max(window.innerWidth * 0.45, 220)));
-      pointerY = Math.max(-1, Math.min(1, (e.clientY - cy) / Math.max(window.innerHeight * 0.45, 220)));
+      pointerX = Math.max(-1, Math.min(1, (e.clientX - cx) / Math.max(window.innerWidth * 0.42, 220)));
+      pointerY = Math.max(-1, Math.min(1, (e.clientY - cy) / Math.max(window.innerHeight * 0.42, 220)));
     };
 
     const handleScroll = () => {
@@ -303,7 +223,7 @@ export default function HeroBladeScene({ className, onWebglError }: HeroBladeSce
     let isVisible = true;
     let isTabVisible = !document.hidden;
     let rafId = 0;
-    const startTime = performance.now();
+    const start = performance.now();
 
     const intersectionObserver = new IntersectionObserver(
       (entries) => {
@@ -322,29 +242,26 @@ export default function HeroBladeScene({ className, onWebglError }: HeroBladeSce
       rafId = window.requestAnimationFrame(animate);
       if (!isVisible || !isTabVisible) return;
 
-      const t = (now - startTime) * 0.001;
+      const t = (now - start) * 0.001;
 
-      // Controlled ceremonial hover + damped pointer + scroll parallax
-      const idleYaw = Math.sin(t * 0.55) * 0.14;
-      const idlePitch = Math.cos(t * 0.42) * 0.045;
-      const floatY = Math.sin(t * 1.05) * 0.045;
+      const targetYaw = Math.sin(t * 0.5) * 0.14 + pointerX * 0.34;
+      const targetPitch = Math.cos(t * 0.4) * 0.05 + pointerY * 0.2 + scrollFactor * 0.14;
+      const floatY = Math.sin(t * 1.0) * 0.04;
 
-      const targetYaw = idleYaw + pointerX * 0.38;
-      const targetPitch = idlePitch + pointerY * 0.2 + scrollFactor * 0.16;
-
-      emblemGroup.rotation.y += (targetYaw - emblemGroup.rotation.y) * 0.055;
-      emblemGroup.rotation.x += (targetPitch - emblemGroup.rotation.x) * 0.055;
+      emblemGroup.rotation.y += (targetYaw - emblemGroup.rotation.y) * 0.06;
+      emblemGroup.rotation.x += (targetPitch - emblemGroup.rotation.x) * 0.06;
       emblemGroup.position.y += (floatY - emblemGroup.position.y) * 0.08;
 
-      outerRing.rotation.z = t * 0.06;
-      innerRing.rotation.z = -t * 0.09;
-      innerRing.rotation.y = Math.sin(t * 0.35) * 0.18 + pointerX * 0.15;
+      // Sweeping metallic light response on pointer + subtle idle orbit
+      keySpot.position.x = Math.sin(t * 0.45) * 1.4 + pointerX * 2.8;
+      keySpot.position.y = 2.6 - pointerY * 1.8;
 
-      leftShard.position.y = 0.38 + Math.sin(t * 0.9) * 0.07;
-      rightShard.position.y = -0.32 + Math.cos(t * 0.85) * 0.07;
-      topApex.rotation.y = t * 0.45;
+      outerRing.rotation.y = pointerX * 0.15;
+      outerRing.rotation.x = pointerY * 0.1;
+      accentRing.rotation.y = -pointerX * 0.18;
+      dustPoints.rotation.y = t * 0.025;
 
-      camera.position.z = 6.2 + scrollFactor * 0.65;
+      camera.position.z = 6.2 + scrollFactor * 0.55;
 
       renderer.render(scene, camera);
     };
@@ -353,6 +270,7 @@ export default function HeroBladeScene({ className, onWebglError }: HeroBladeSce
     rafId = window.requestAnimationFrame(animate);
 
     return () => {
+      disposed = true;
       window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       intersectionObserver.disconnect();

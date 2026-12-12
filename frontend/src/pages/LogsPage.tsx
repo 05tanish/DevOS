@@ -201,16 +201,16 @@ export default function LogsPage() {
   };
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="max-w-6xl mx-auto p-4 md:p-6 space-y-6">
+    <div className="space-y-6">
+      <div className="space-y-6">
         {/* ── Header ─────────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500/20 to-purple-600/20 border border-violet-500/30 flex items-center justify-center">
-              <ScrollText className="w-5 h-5 text-violet-400" />
+            <div className="w-10 h-10 rounded-xl bg-primary/15 border border-primary/25 flex items-center justify-center shrink-0">
+              <ScrollText className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-foreground">Activity Logs</h1>
+              <h1 className="text-xl font-semibold text-foreground">Activity Logs</h1>
               <p className="text-xs text-muted-foreground">
                 System activity timeline • Auto-purges after 3 weeks
               </p>

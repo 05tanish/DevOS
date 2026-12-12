@@ -36,8 +36,10 @@ function PageLoader() {
   return (
     <div className="flex items-center justify-center h-full min-h-[400px]">
       <div className="flex flex-col items-center gap-3">
-        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <div className="w-11 h-11 rounded-xl bg-black border border-border overflow-hidden p-1 shadow-sm animate-pulse">
+          <img src="/logo.png" alt="DevOS" className="w-full h-full object-contain" />
+        </div>
+        <p className="text-xs font-mono text-muted-foreground">Loading workspace…</p>
       </div>
     </div>
   );
