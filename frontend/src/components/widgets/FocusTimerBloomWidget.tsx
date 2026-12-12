@@ -63,7 +63,7 @@ export function FocusTimerBloomWidget({
   return (
     <div
       className={cn(
-        'bg-card border border-border rounded-xl p-4 flex flex-col justify-between gap-3 h-full',
+        'bg-card border border-border rounded-xl p-4 flex min-w-0 flex-col justify-between gap-3 h-full overflow-hidden',
         className
       )}
     >
@@ -72,13 +72,13 @@ export function FocusTimerBloomWidget({
           <Clock className="w-4 h-4 text-primary shrink-0" />
           <span className="text-xs font-semibold text-foreground truncate">Focus Timer</span>
         </div>
-        <span className="text-[10px] text-muted-foreground font-mono truncate max-w-[140px]">
+        <span className="text-[10px] text-muted-foreground font-mono truncate max-w-[42%]" title={contextLabel}>
           {contextLabel}
         </span>
       </div>
 
       {/* Preset Tabs */}
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className="grid grid-cols-3 gap-2">
         {PRESETS.map((p) => {
           const active = presetMinutes === p.minutes;
           return (
@@ -87,21 +87,22 @@ export function FocusTimerBloomWidget({
               type="button"
               onClick={() => selectPreset(p.minutes)}
               className={cn(
-                'px-2 py-1 rounded-md text-[11px] font-medium border transition-colors',
+                'min-h-10 px-1.5 py-1 rounded-md text-[10px] font-medium border transition-colors flex flex-col items-center justify-center gap-0.5',
                 active
                   ? 'bg-primary/15 border-primary/40 text-primary'
                   : 'bg-secondary/40 border-border text-muted-foreground hover:text-foreground'
               )}
             >
-              {p.minutes}m
+              <span className="truncate max-w-full">{p.label}</span>
+              <span className="font-mono text-[9px] opacity-75">{p.minutes} min</span>
             </button>
           );
         })}
       </div>
 
       {/* Dial & Controls */}
-      <div className="flex items-center justify-between gap-4 py-1">
-        <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
+      <div className="flex min-w-0 items-center justify-between gap-3 py-1">
+        <div className="relative w-[88px] h-[88px] shrink-0 flex items-center justify-center">
           <svg viewBox="0 0 104 104" className="w-full h-full -rotate-90">
             <circle
               cx="52"
@@ -133,7 +134,7 @@ export function FocusTimerBloomWidget({
         </div>
 
         <div className="flex-1 space-y-2">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             {running
               ? 'Session running — stay locked on one task.'
               : secondsLeft === 0

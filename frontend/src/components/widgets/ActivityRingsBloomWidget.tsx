@@ -75,7 +75,7 @@ export function ActivityRingsBloomWidget({
   return (
     <div
       className={cn(
-        'bg-card border border-border rounded-xl p-4 flex flex-col justify-between gap-3 h-full',
+        'bg-card border border-border rounded-xl p-4 flex min-w-0 flex-col justify-between gap-3 h-full overflow-hidden',
         className
       )}
     >
@@ -91,9 +91,9 @@ export function ActivityRingsBloomWidget({
         )}
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="flex min-w-0 items-center gap-3">
         {/* Interactive Concentric SVG Rings */}
-        <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
+        <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
           <svg viewBox="0 0 132 132" className="w-full h-full -rotate-90">
             {rings.map((ring, idx) => {
               const r = radii[idx];
@@ -138,7 +138,7 @@ export function ActivityRingsBloomWidget({
         </div>
 
         {/* Interactive Legend Buttons */}
-        <div className="flex-1 min-w-0 space-y-1.5">
+        <div className="flex-1 min-w-0 space-y-2">
           {rings.map((ring) => {
             const active = ring.id === selectedId;
             return (
@@ -147,7 +147,7 @@ export function ActivityRingsBloomWidget({
                 type="button"
                 onClick={() => setSelectedId(ring.id)}
                 className={cn(
-                  'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-left text-xs transition-colors',
+                  'w-full min-h-9 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-left text-xs transition-colors',
                   active
                     ? 'bg-secondary border-primary/40 text-foreground'
                     : 'bg-secondary/30 border-border/50 text-muted-foreground hover:text-foreground hover:bg-secondary/60'

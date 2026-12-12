@@ -867,10 +867,10 @@ function normalizeLayoutBundle(raw: { layout?: LayoutItem[]; widgets?: WidgetCon
     lList.push({ i: 'gfg', x: 0, y: 8, w: 12, h: 5 });
   }
   if (!lList.some((l) => l?.i === 'bloomRings')) {
-    lList.push({ i: 'bloomRings', x: 4, y: 30, w: 4, h: 6 });
+    lList.push({ i: 'bloomRings', x: 0, y: 30, w: 6, h: 6 });
   }
   if (!lList.some((l) => l?.i === 'focusTimer')) {
-    lList.push({ i: 'focusTimer', x: 8, y: 30, w: 4, h: 6 });
+    lList.push({ i: 'focusTimer', x: 6, y: 30, w: 6, h: 6 });
   }
   return { layout: lList, widgets: wList.filter((widget) => widget?.id !== 'emailEnquiries') };
 }
