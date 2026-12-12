@@ -938,7 +938,7 @@ export function JobsPage() {
       )}
 
       {/* Search Filter & Pipeline Toggle */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card border border-border p-3.5 rounded-lg">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card border border-border p-4 rounded-lg">
         <div className="relative w-full sm:max-w-sm">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
@@ -986,28 +986,28 @@ export function JobsPage() {
           {visibleColumns.map(col => {
             const colJobs = filteredJobs.filter(j => j.status === col.status);
             return (
-              <div key={col.status} className="w-72 lg:flex-1 lg:min-w-[230px] shrink-0 flex flex-col gap-3 bg-secondary/10 p-3 rounded-xl border border-border">
+              <div key={col.status} className="w-72 lg:flex-1 lg:min-w-[260px] shrink-0 flex flex-col gap-3.5 bg-secondary/10 p-3.5 rounded-xl border border-border">
                 {/* Column Title */}
-                <div className={cn("border-t-2 pt-2 px-1 flex items-center justify-between", col.color)}>
-                  <span className="text-xs font-bold text-foreground uppercase tracking-wider">{col.label}</span>
+                <div className={cn("border-t-2 pt-2.5 px-1 flex items-center justify-between", col.color)}>
+                  <span className="text-[13px] font-bold text-foreground uppercase tracking-wider">{col.label}</span>
                   <Badge variant="secondary" className="text-[10px] bg-secondary/60">{colJobs.length}</Badge>
                 </div>
 
                 {/* Column Items */}
-                <div className="flex-1 space-y-3 overflow-y-auto max-h-[65vh] pr-1 min-h-[200px] scrollbar-thin">
+                <div className="flex-1 space-y-3.5 overflow-y-auto max-h-[68vh] pr-1 min-h-[220px] scrollbar-thin">
                   {colJobs.map(job => (
                     <div
                       id={`job-card-${job.id}`}
                       key={job.id}
                       className={cn(
-                        "bg-card border rounded-lg p-3.5 flex flex-col gap-2.5 hover:border-muted-foreground/30 transition-all group relative",
+                        "bg-card border rounded-lg p-4 flex flex-col gap-3 hover:border-muted-foreground/30 transition-all group relative",
                         highlightJobId === job.id ? "border-primary ring-2 ring-primary/40" : "border-border"
                       )}
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <h4 className="text-xs font-bold text-foreground leading-snug truncate">{job.company}</h4>
+                            <h4 className="text-[13px] font-bold text-foreground leading-snug truncate">{job.company}</h4>
                             {job.track === 'CAMPUS' && <Badge variant="outline" className="shrink-0 text-[9px]">Campus</Badge>}
                           </div>
                           <div className="opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity flex gap-1 shrink-0">
@@ -1019,7 +1019,7 @@ export function JobsPage() {
                             </button>
                           </div>
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-0.5 leading-normal">{job.role}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{job.role}</p>
                       </div>
 
                       {/* Extraction Status Badge */}
@@ -1055,7 +1055,7 @@ export function JobsPage() {
                       )}
 
                       {/* Details row */}
-                      <div className="space-y-1 text-[10px] text-muted-foreground border-t border-border/40 pt-2">
+                      <div className="space-y-1.5 text-[11px] text-muted-foreground border-t border-border/40 pt-2.5">
                         {job.location && (
                           <div className="flex items-center gap-1.5">
                             <MapPin className="w-3 h-3 shrink-0" />

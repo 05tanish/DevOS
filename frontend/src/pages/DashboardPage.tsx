@@ -74,7 +74,7 @@ interface WidgetProps {
 function Widget({ title, icon: Icon, children, className, isEditing }: WidgetProps) {
   return (
     <div className={cn(
-      'bg-card border border-border rounded-xl p-4 flex flex-col gap-3 h-full transition-all duration-200 shadow-sm hover:border-muted-foreground/30 hover:translate-y-[-1px]',
+      'bg-card border border-border rounded-xl p-4 flex flex-col gap-3.5 h-full transition-all duration-200 shadow-sm hover:border-muted-foreground/30 hover:translate-y-[-1px]',
       isEditing && 'border-primary/80 bg-primary/[0.02] cursor-grab active:cursor-grabbing select-none hover:translate-y-0',
       className
     )}>
@@ -1146,7 +1146,7 @@ export function DashboardPage() {
           className="layout"
           layout={visibleLayout}
           cols={12}
-          rowHeight={38}
+          rowHeight={40}
           isDraggable={isEditing}
           isResizable={isEditing}
           onLayoutChange={handleLayoutChange}
