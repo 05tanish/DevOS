@@ -85,6 +85,7 @@ export type MessageType =
   | 'DETECT_PAGE_RESULT'
   | 'EXTRACT_JOB'
   | 'EXTRACT_JOB_RESULT'
+  | 'EXTRACT_CONTACT'
   | 'CAPTURE_AND_SAVE'
   | 'CAPTURE_RESULT'
   | 'CHECK_AUTH'

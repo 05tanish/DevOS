@@ -5,32 +5,49 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DevOS Job Capture</title>
   <link rel="stylesheet" href="popup.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 </head>
 <body>
   <div id="app">
     <!-- Header -->
     <div class="header">
       <div class="header-title">
-        <span class="header-icon">💼</span>
-        <span>Job Capture</span>
+        <img src="../../assets/icon-48.png" alt="DevOS" class="header-logo" />
+        <span>DevOS Job Capture</span>
       </div>
-      <div class="connection-status" id="connectionStatus">
-        <span class="status-dot disconnected"></span>
-        <span id="connectionText">Not connected</span>
+      <div class="header-actions">
+        <div class="connection-status" id="connectionStatus">
+          <span class="status-dot disconnected"></span>
+          <span id="connectionText">Not connected</span>
+        </div>
+        <button id="disconnectBtn" type="button" class="btn-link hidden" title="Disconnect or change server">Switch</button>
       </div>
     </div>
 
     <!-- Not Connected State -->
     <div id="notConnectedView" class="view">
       <div class="empty-state">
-        <div class="empty-icon">🔗</div>
-        <p>Extension not connected to DevOS</p>
-        <p class="hint">Go to DevOS Settings → Chrome Extension to connect</p>
+        <div class="empty-logo-wrap">
+          <img src="../../assets/icon-48.png" alt="DevOS Emblem" class="empty-logo" />
+        </div>
+        <p class="empty-heading">Connect to DevOS</p>
+        <p class="hint">Generate a token in DevOS Settings → Chrome Extension and choose your backend server.</p>
+
+        <div class="server-presets">
+          <button type="button" id="presetProdBtn" class="preset-btn">Production (Railway)</button>
+          <button type="button" id="presetLocalBtn" class="preset-btn">Local (:4000)</button>
+        </div>
+
+        <div class="field-stack">
+          <label for="backendUrlInput" class="field-label">Backend Server URL</label>
+          <input type="url" id="backendUrlInput" class="field-input" placeholder="https://devos-backend-production-6025.up.railway.app" />
+        </div>
+
         <div class="token-input-group">
           <input type="text" id="tokenInput" placeholder="Paste extension token..." />
           <button id="connectBtn" class="btn btn-primary btn-sm">Connect</button>
         </div>
+
+        <div id="connectError" class="connect-error hidden"></div>
       </div>
     </div>
 

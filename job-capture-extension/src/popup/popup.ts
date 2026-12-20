@@ -4,15 +4,28 @@ import type {
   CaptureStage,
   JobImportResponse,
 } from '../types/job.js';
-import { getContacts, createContact } from '../services/api.js';
+import {
+  DEFAULT_BACKEND_URL,
+  LOCAL_BACKEND_URL,
+  getContacts,
+  createContact,
+  getBackendUrl,
+  clearAuth,
+  normalizeBackendUrl,
+} from '../services/api.js';
 
 // ─── DOM Elements ───
 const $connectionStatus = document.getElementById('connectionStatus')!;
 const $connectionText = document.getElementById('connectionText')!;
+const $disconnectBtn = document.getElementById('disconnectBtn') as HTMLButtonElement;
 const $notConnectedView = document.getElementById('notConnectedView')!;
 const $captureView = document.getElementById('captureView')!;
+const $backendUrlInput = document.getElementById('backendUrlInput') as HTMLInputElement;
+const $presetProdBtn = document.getElementById('presetProdBtn') as HTMLButtonElement;
+const $presetLocalBtn = document.getElementById('presetLocalBtn') as HTMLButtonElement;
 const $tokenInput = document.getElementById('tokenInput') as HTMLInputElement;
 const $connectBtn = document.getElementById('connectBtn')!;
+const $connectError = document.getElementById('connectError')!;
 const $siteName = document.getElementById('siteName')!;
 const $pageStatus = document.getElementById('pageStatus')!;
 const $pageStatusText = document.getElementById('pageStatusText')!;
@@ -59,12 +72,39 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 // ─── Auth ───
+function syncPresetHighlight(currentUrl: string): void {
+  const norm = normalizeBackendUrl(currentUrl);
+  $presetProdBtn.classList.toggle('active', norm === DEFAULT_BACKEND_URL);
+  $presetLocalBtn.classList.toggle('active', norm === LOCAL_BACKEND_URL);
+}
+
+$presetProdBtn.addEventListener('click', () => {
+  $backendUrlInput.value = DEFAULT_BACKEND_URL;
+  syncPresetHighlight(DEFAULT_BACKEND_URL);
+  $connectError.classList.add('hidden');
+});
+
+$presetLocalBtn.addEventListener('click', () => {
+  $backendUrlInput.value = LOCAL_BACKEND_URL;
+  syncPresetHighlight(LOCAL_BACKEND_URL);
+  $connectError.classList.add('hidden');
+});
+
+$backendUrlInput.addEventListener('input', () => {
+  syncPresetHighlight($backendUrlInput.value);
+  $connectError.classList.add('hidden');
+});
+
 async function checkAuth(): Promise<void> {
-  const result = await chrome.storage.local.get(['extensionToken', 'backendUrl']);
+  const storedBackendUrl = await getBackendUrl();
+  $backendUrlInput.value = storedBackendUrl;
+  syncPresetHighlight(storedBackendUrl);
+
+  const result = await chrome.storage.local.get(['extensionToken']);
   const token = result.extensionToken as string | undefined;
 
   if (token) {
-    showConnected();
+    showConnected(storedBackendUrl);
     await loadContacts();
     await detectPage();
   } else {
@@ -72,13 +112,23 @@ async function checkAuth(): Promise<void> {
   }
 }
 
-function showConnected(): void {
+function formatHostLabel(urlStr: string): string {
+  try {
+    return new URL(urlStr).host;
+  } catch {
+    return urlStr;
+  }
+}
+
+function showConnected(backendUrl: string): void {
   const dot = $connectionStatus.querySelector('.status-dot')!;
   dot.classList.remove('disconnected');
   dot.classList.add('connected');
-  $connectionText.textContent = 'Connected';
+  $connectionText.textContent = formatHostLabel(backendUrl);
+  $disconnectBtn.classList.remove('hidden');
   $notConnectedView.classList.add('hidden');
   $captureView.classList.remove('hidden');
+  $connectError.classList.add('hidden');
 }
 
 function showDisconnected(): void {
@@ -86,33 +136,54 @@ function showDisconnected(): void {
   dot.classList.remove('connected');
   dot.classList.add('disconnected');
   $connectionText.textContent = 'Not connected';
+  $disconnectBtn.classList.add('hidden');
   $notConnectedView.classList.remove('hidden');
   $captureView.classList.add('hidden');
+  $contactCaptureView.classList.add('hidden');
+}
+
+$disconnectBtn.addEventListener('click', async () => {
+  await clearAuth();
+  showDisconnected();
+});
+
+function showConnectError(message: string): void {
+  $connectError.textContent = message;
+  $connectError.classList.remove('hidden');
 }
 
 // Connect button handler
 $connectBtn.addEventListener('click', async () => {
   const token = $tokenInput.value.trim();
-  if (!token) return;
+  const backendUrl = normalizeBackendUrl($backendUrlInput.value || DEFAULT_BACKEND_URL);
 
+  if (!token) {
+    showConnectError('Please paste an extension token from DevOS Settings → Chrome Extension.');
+    return;
+  }
+
+  $connectError.classList.add('hidden');
   $connectBtn.textContent = 'Connecting...';
   ($connectBtn as HTMLButtonElement).disabled = true;
 
   try {
-    // Verify token with backend
-    const msg: ExtensionMessage = { type: 'CHECK_AUTH', payload: { token } };
+    // Verify token & chosen backendUrl with service worker
+    const msg: ExtensionMessage = { type: 'CHECK_AUTH', payload: { token, backendUrl } };
     const response = await chrome.runtime.sendMessage(msg);
 
     if (response?.success) {
-      await chrome.storage.local.set({ extensionToken: token });
-      showConnected();
+      await chrome.storage.local.set({ extensionToken: token, backendUrl });
+      showConnected(backendUrl);
+      await loadContacts();
       await detectPage();
     } else {
+      showConnectError(response?.error || 'Could not verify token or reach backend.');
       $tokenInput.style.borderColor = '#ef4444';
       setTimeout(() => { $tokenInput.style.borderColor = ''; }, 2000);
     }
-  } catch (err) {
+  } catch (err: any) {
     console.error('Connect error:', err);
+    showConnectError(err?.message || 'Extension communication failed. Reload unpacked dist/.');
   } finally {
     $connectBtn.textContent = 'Connect';
     ($connectBtn as HTMLButtonElement).disabled = false;

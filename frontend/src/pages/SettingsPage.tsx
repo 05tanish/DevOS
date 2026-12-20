@@ -1042,9 +1042,9 @@ export function SettingsPage() {
                   </div>
                 </div>
 
-                <div className="bg-secondary/30 rounded-lg p-4 mb-6 border border-border/50 text-sm text-zinc-300">
-                  <p className="mb-2">The Job Capture Extension allows you to one-click save jobs from any career site straight into your DevOS Job Tracker.</p>
-                  <p>To connect the extension, generate an access token below and paste it into the extension popup.</p>
+                <div className="bg-secondary/30 rounded-lg p-4 mb-6 border border-border/50 text-sm text-zinc-300 space-y-1.5">
+                  <p>The Job Capture Extension lets you one-click save jobs from career sites directly into your DevOS Job Tracker.</p>
+                  <p className="text-xs text-muted-foreground">Load <code className="font-mono text-foreground">job-capture-extension/dist</code> as an unpacked extension in <code className="font-mono text-foreground">chrome://extensions</code>, choose your server URL (Production or Local <code className="font-mono text-foreground">http://localhost:4000</code>), and paste a generated token below.</p>
                 </div>
 
                 <div className="space-y-6">

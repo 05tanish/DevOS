@@ -10,6 +10,14 @@ import type {
   CaptureMetadata,
   QueuedCapture,
 } from '../types/job.js';
+import {
+  getBackendUrl,
+  getExtensionToken,
+  normalizeBackendUrl,
+  setBackendUrl,
+  setExtensionToken,
+  formatFetchError,
+} from '../services/api.js';
 
 const EXTENSION_VERSION = '1.0.0';
 
@@ -47,18 +55,51 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
 });
 
 // ─── Auth Verification ───
-async function handleCheckAuth(payload: { token: string }): Promise<{ success: boolean }> {
+async function handleCheckAuth(payload: {
+  token: string;
+  backendUrl?: string;
+}): Promise<{ success: boolean; error?: string; backendUrl?: string }> {
+  const backendUrl = payload?.backendUrl
+    ? normalizeBackendUrl(payload.backendUrl)
+    : await getBackendUrl();
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+
   try {
-    const backendUrl = await getBackendUrl();
     const response = await fetch(`${backendUrl}/api/auth/extension-verify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token: payload.token }),
+      signal: controller.signal,
     });
+
+    if (!response.ok) {
+      let msg = `Server rejected token (HTTP ${response.status})`;
+      try {
+        const errBody = await response.json();
+        if (errBody?.message) msg = errBody.message;
+      } catch {
+        // ignore parse failure
+      }
+      return { success: false, error: msg, backendUrl };
+    }
+
     const data = await response.json();
-    return { success: data.success === true };
-  } catch {
-    return { success: false };
+    if (data.success === true) {
+      await setBackendUrl(backendUrl);
+      await setExtensionToken(payload.token);
+      return { success: true, backendUrl };
+    }
+    return { success: false, error: data.message || 'Verification failed', backendUrl };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: formatFetchError(err, backendUrl),
+      backendUrl,
+    };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -174,14 +215,17 @@ async function handleCaptureAndSave(payload: {
 
 // ─── Backend Communication ───
 async function sendToBackend(payload: JobImportPayload): Promise<any> {
+  const backendUrl = await getBackendUrl();
+  const token = await getExtensionToken();
+
+  if (!token) {
+    return { success: false, error: 'Not authenticated. Please connect the extension.' };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+
   try {
-    const backendUrl = await getBackendUrl();
-    const token = await getExtensionToken();
-
-    if (!token) {
-      return { success: false, error: 'Not authenticated. Please connect the extension.' };
-    }
-
     // Send as JSON — service workers don't have FormData/Blob
     const body = {
       job: payload.job,
@@ -198,6 +242,7 @@ async function sendToBackend(payload: JobImportPayload): Promise<any> {
         'X-Extension-Token': token,
       },
       body: JSON.stringify(body),
+      signal: controller.signal,
     });
 
     if (!response.ok) {
@@ -214,16 +259,18 @@ async function sendToBackend(payload: JobImportPayload): Promise<any> {
     }
 
     return { success: true, result: data.data };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Backend send failed:', err);
 
     // Queue for offline retry
     await queueForRetry(payload);
     return {
       success: false,
-      error: 'Backend unavailable. Saved locally for retry.',
+      error: `${formatFetchError(err, backendUrl)} Saved locally for retry.`,
       stage: 'error',
     };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -332,15 +379,6 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 });
 
 // ─── Utilities ───
-async function getBackendUrl(): Promise<string> {
-  return 'https://devos-backend-production-6025.up.railway.app';
-}
-
-async function getExtensionToken(): Promise<string | null> {
-  const result = await chrome.storage.local.get('extensionToken');
-  return result.extensionToken || null;
-}
-
 function detectSiteFromUrl(url: string): string {
   try {
     const hostname = new URL(url).hostname.toLowerCase();
