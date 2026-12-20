@@ -394,6 +394,26 @@ body {
   letter-spacing: 0.05em;
 }
 
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.server-health {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.server-health.ok {
+  color: var(--success);
+}
+
+.server-health.fail {
+  color: #fca5a5;
+}
+
 .field-input {
   width: 100%;
   padding: 7px 9px;

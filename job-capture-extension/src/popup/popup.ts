@@ -13,6 +13,7 @@ import {
   clearAuth,
   normalizeBackendUrl,
 } from '../services/api.js';
+import { connectWithToken } from '../services/auth.js';
 
 // ─── DOM Elements ───
 const $connectionStatus = document.getElementById('connectionStatus')!;
@@ -21,6 +22,7 @@ const $disconnectBtn = document.getElementById('disconnectBtn') as HTMLButtonEle
 const $notConnectedView = document.getElementById('notConnectedView')!;
 const $captureView = document.getElementById('captureView')!;
 const $backendUrlInput = document.getElementById('backendUrlInput') as HTMLInputElement;
+const $serverHealth = document.getElementById('serverHealth')!;
 const $presetProdBtn = document.getElementById('presetProdBtn') as HTMLButtonElement;
 const $presetLocalBtn = document.getElementById('presetLocalBtn') as HTMLButtonElement;
 const $tokenInput = document.getElementById('tokenInput') as HTMLInputElement;
@@ -71,7 +73,36 @@ document.addEventListener('DOMContentLoaded', async () => {
   await checkPendingQueue();
 });
 
-// ─── Auth ───
+// ─── Auth & Server Health ───
+let healthSeq = 0;
+
+async function probeServerHealth(rawUrl: string): Promise<void> {
+  const seq = ++healthSeq;
+  const target = normalizeBackendUrl(rawUrl);
+  $serverHealth.textContent = 'Checking…';
+  $serverHealth.className = 'server-health';
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    const res = await fetch(`${target}/health`, { signal: controller.signal });
+    if (seq !== healthSeq) return;
+    if (res.ok) {
+      $serverHealth.textContent = '● Reachable';
+      $serverHealth.className = 'server-health ok';
+    } else {
+      $serverHealth.textContent = `● HTTP ${res.status}`;
+      $serverHealth.className = 'server-health fail';
+    }
+  } catch {
+    if (seq !== healthSeq) return;
+    $serverHealth.textContent = '● Unreachable';
+    $serverHealth.className = 'server-health fail';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function syncPresetHighlight(currentUrl: string): void {
   const norm = normalizeBackendUrl(currentUrl);
   $presetProdBtn.classList.toggle('active', norm === DEFAULT_BACKEND_URL);
@@ -82,17 +113,25 @@ $presetProdBtn.addEventListener('click', () => {
   $backendUrlInput.value = DEFAULT_BACKEND_URL;
   syncPresetHighlight(DEFAULT_BACKEND_URL);
   $connectError.classList.add('hidden');
+  void probeServerHealth(DEFAULT_BACKEND_URL);
 });
 
 $presetLocalBtn.addEventListener('click', () => {
   $backendUrlInput.value = LOCAL_BACKEND_URL;
   syncPresetHighlight(LOCAL_BACKEND_URL);
   $connectError.classList.add('hidden');
+  void probeServerHealth(LOCAL_BACKEND_URL);
 });
 
 $backendUrlInput.addEventListener('input', () => {
   syncPresetHighlight($backendUrlInput.value);
   $connectError.classList.add('hidden');
+});
+
+$backendUrlInput.addEventListener('blur', () => {
+  if ($backendUrlInput.value.trim()) {
+    void probeServerHealth($backendUrlInput.value);
+  }
 });
 
 async function checkAuth(): Promise<void> {
@@ -109,6 +148,7 @@ async function checkAuth(): Promise<void> {
     await detectPage();
   } else {
     showDisconnected();
+    void probeServerHealth(storedBackendUrl);
   }
 }
 
@@ -145,6 +185,7 @@ function showDisconnected(): void {
 $disconnectBtn.addEventListener('click', async () => {
   await clearAuth();
   showDisconnected();
+  void probeServerHealth($backendUrlInput.value || DEFAULT_BACKEND_URL);
 });
 
 function showConnectError(message: string): void {
@@ -152,7 +193,7 @@ function showConnectError(message: string): void {
   $connectError.classList.remove('hidden');
 }
 
-// Connect button handler
+// Connect button handler — verifies directly via popup fetch (no SW wakeup bottleneck)
 $connectBtn.addEventListener('click', async () => {
   const token = $tokenInput.value.trim();
   const backendUrl = normalizeBackendUrl($backendUrlInput.value || DEFAULT_BACKEND_URL);
@@ -167,23 +208,21 @@ $connectBtn.addEventListener('click', async () => {
   ($connectBtn as HTMLButtonElement).disabled = true;
 
   try {
-    // Verify token & chosen backendUrl with service worker
-    const msg: ExtensionMessage = { type: 'CHECK_AUTH', payload: { token, backendUrl } };
-    const response = await chrome.runtime.sendMessage(msg);
+    const res = await connectWithToken(token, backendUrl);
 
-    if (response?.success) {
-      await chrome.storage.local.set({ extensionToken: token, backendUrl });
+    if (res.success) {
       showConnected(backendUrl);
       await loadContacts();
       await detectPage();
     } else {
-      showConnectError(response?.error || 'Could not verify token or reach backend.');
+      showConnectError(res.error || `Verification failed against ${backendUrl}.`);
       $tokenInput.style.borderColor = '#ef4444';
       setTimeout(() => { $tokenInput.style.borderColor = ''; }, 2000);
+      void probeServerHealth(backendUrl);
     }
   } catch (err: any) {
     console.error('Connect error:', err);
-    showConnectError(err?.message || 'Extension communication failed. Reload unpacked dist/.');
+    showConnectError(err?.message || `Failed to reach ${backendUrl}.`);
   } finally {
     $connectBtn.textContent = 'Connect';
     ($connectBtn as HTMLButtonElement).disabled = false;
