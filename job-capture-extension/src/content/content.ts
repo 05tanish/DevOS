@@ -2,6 +2,8 @@
 // Injected into job pages. Listens for extraction requests from the service worker.
 
 import { extractJobFromPage } from './extractor.js';
+import { scanApplicationForm } from './autofill/field-recognizer.js';
+import { attachDocumentToFileInput, executeAutofillInstructions } from './autofill/dom-filler.js';
 import type { ExtensionMessage, ExtractionResult } from '../types/job.js';
 
 // Listen for messages from the service worker / popup
@@ -75,6 +77,44 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendRe
       pageTitle: document.title,
       url: window.location.href,
     });
+    return false;
+  }
+
+  if (message.type === 'SCAN_AUTOFILL_FORM') {
+    try {
+      const result = scanApplicationForm(
+        document,
+        window.location.href,
+        message.payload.bundle,
+        message.payload.previouslyFilledSignatures || []
+      );
+      sendResponse({ success: true, data: result });
+    } catch (err: any) {
+      sendResponse({ success: false, error: err?.message || 'Failed to scan page form' });
+    }
+    return false;
+  }
+
+  if (message.type === 'EXECUTE_AUTOFILL') {
+    try {
+      const instructions = Array.isArray(message.payload?.instructions)
+        ? message.payload.instructions
+        : [];
+      const outcome = executeAutofillInstructions(document, instructions);
+      sendResponse({ success: true, data: outcome });
+    } catch (err: any) {
+      sendResponse({ success: false, error: err?.message || 'Failed to fill fields' });
+    }
+    return false;
+  }
+
+  if (message.type === 'ATTACH_DOCUMENT_TO_INPUT') {
+    try {
+      const res = attachDocumentToFileInput(document, message.payload);
+      sendResponse(res);
+    } catch (err: any) {
+      sendResponse({ success: false, error: err?.message || 'Failed to attach document' });
+    }
     return false;
   }
 });

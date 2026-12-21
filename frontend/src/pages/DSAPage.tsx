@@ -114,10 +114,9 @@ export function DSAPage() {
       if (filterMode === 'QUICK_REVIEW') params.tag = 'quick-review';
 
       const res = await api.get('/dsa', { params });
-      // Backend returns { problems: [...], pagination: {...} }
       const data = res.data.data;
       setProblems(Array.isArray(data) ? data : (data?.problems || []));
-    } catch (err) {
+    } catch {
       toast.error('Failed to load problems');
     }
   };
@@ -126,7 +125,7 @@ export function DSAPage() {
     try {
       const res = await api.get('/dsa/stats');
       setStats(res.data.data);
-    } catch (err) {
+    } catch {
       // ignore
     }
   };
@@ -135,16 +134,7 @@ export function DSAPage() {
     try {
       const res = await api.get('/dsa/daily-goal');
       setDailyGoal(res.data.data);
-    } catch (err) {
-      // ignore
-    }
-  };
-
-  const fetchProfileStats = async () => {
-    try {
-      const res = await api.get('/dsa/profile-stats');
-      setProfileStats(res.data.data);
-    } catch (err) {
+    } catch {
       // ignore
     }
   };
@@ -157,7 +147,7 @@ export function DSAPage() {
       await api.post('/dsa/daily-goal', { completed: nextStatus });
       toast.success(nextStatus ? 'Daily practice completed!' : 'Daily practice reset');
       fetchDailyGoal();
-    } catch (err) {
+    } catch {
       toast.error('Failed to update daily goal');
     } finally {
       setTogglingGoal(false);
@@ -165,13 +155,40 @@ export function DSAPage() {
   };
 
   useEffect(() => {
-    setLoading(true);
+    let active = true;
+    const params: Record<string, string> = {};
+    if (search) params.search = search;
+    if (difficultyFilter) params.difficulty = difficultyFilter;
+    if (platformFilter) params.platform = platformFilter;
+    if (topicFilter) params.topic = topicFilter;
+    if (filterMode === 'ONE_TIME_REVISION') params.tag = 'one-time-revision';
+    if (filterMode === 'BEFORE_PLACEMENT') params.tag = 'before-placement';
+    if (filterMode === 'QUICK_REVIEW') params.tag = 'quick-review';
+
     Promise.all([
-      fetchProblems(),
-      fetchStats(),
-      fetchDailyGoal(),
-      fetchProfileStats()
-    ]).finally(() => setLoading(false));
+      api.get('/dsa', { params }),
+      api.get('/dsa/stats').catch(() => null),
+      api.get('/dsa/daily-goal').catch(() => null),
+      api.get('/dsa/profile-stats').catch(() => null),
+    ])
+      .then(([probRes, statsRes, goalRes, profRes]) => {
+        if (!active) return;
+        const data = probRes.data.data;
+        setProblems(Array.isArray(data) ? data : (data?.problems || []));
+        if (statsRes) setStats(statsRes.data.data);
+        if (goalRes) setDailyGoal(goalRes.data.data);
+        if (profRes) setProfileStats(profRes.data.data);
+      })
+      .catch(() => {
+        if (active) toast.error('Failed to load problems');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [search, difficultyFilter, platformFilter, topicFilter, filterMode]);
 
   const handleOpenAddModal = () => {
@@ -253,8 +270,9 @@ export function DSAPage() {
       setIsOpen(false);
       fetchProblems();
       fetchStats();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to save problem');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(msg || 'Failed to save problem');
     }
   };
 
@@ -265,7 +283,7 @@ export function DSAPage() {
       toast.success('Problem deleted');
       fetchProblems();
       fetchStats();
-    } catch (err) {
+    } catch {
       toast.error('Failed to delete problem');
     }
   };
@@ -284,7 +302,7 @@ export function DSAPage() {
       toast.success('Revision marked as completed!');
       fetchProblems();
       fetchStats();
-    } catch (err) {
+    } catch {
       toast.error('Failed to complete revision');
     }
   };

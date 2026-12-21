@@ -207,8 +207,8 @@ async function planAssistantTurn(
           }
         }
       }
-    } catch (err) {
-      console.warn('Gemini assistant planning failed, checking fallback:', err);
+    } catch {
+      console.warn('Gemini assistant planning failed; checking fallback.');
     }
   }
 
@@ -251,8 +251,8 @@ async function planAssistantTurn(
           }
         }
       }
-    } catch (err) {
-      console.warn('OpenAI assistant planning failed, using deterministic intent:', err);
+    } catch {
+      console.warn('OpenAI assistant planning failed; using deterministic intent.');
     }
   }
 
@@ -331,6 +331,7 @@ export async function sendAssistantMessage(params: {
   userId: string;
   conversationId?: string;
   content: string;
+  idempotencyKey?: string;
   inputMode: 'TEXT' | 'VOICE';
   ip?: string;
   userAgent?: string;
@@ -338,6 +339,20 @@ export async function sendAssistantMessage(params: {
   const { userId, content, inputMode, ip, userAgent } = params;
   const trimmed = content.trim();
   if (!trimmed) throw new AppError('Message cannot be empty', 400);
+  const idempotencyKey = params.idempotencyKey || crypto.randomUUID();
+
+  const priorAction = await prisma.assistantAction.findUnique({
+    where: { userId_idempotencyKey: { userId, idempotencyKey } },
+  });
+  if (priorAction) {
+    return {
+      conversationId: priorAction.conversationId,
+      userMessage: null,
+      assistantMessage: null,
+      action: priorAction,
+      idempotentReplay: true,
+    };
+  }
 
   let conversation = params.conversationId
     ? await prisma.assistantConversation.findFirst({
@@ -397,7 +412,6 @@ export async function sendAssistantMessage(params: {
       if (!parsedArgs.success) {
         finalReply = `Could not validate parameters for "${tool.name}". Please provide more specific details.`;
       } else {
-        const idempotencyKey = crypto.randomUUID();
         const summary = tool.describeAction(parsedArgs.data);
 
         if (tool.requiresConfirmation) {
@@ -415,19 +429,25 @@ export async function sendAssistantMessage(params: {
           });
           finalReply = `Confirmation required before executing: ${summary}`;
         } else {
+          actionRecord = await prisma.assistantAction.create({
+            data: {
+              conversationId: conversation.id,
+              userId,
+              toolName: tool.name,
+              riskLevel: tool.riskLevel,
+              status: 'EXECUTING',
+              arguments: parsedArgs.data as Prisma.InputJsonValue,
+              summary,
+              idempotencyKey,
+            },
+          });
           try {
             const result = await tool.execute(userId, parsedArgs.data);
-            actionRecord = await prisma.assistantAction.create({
+            actionRecord = await prisma.assistantAction.update({
+              where: { id: actionRecord.id },
               data: {
-                conversationId: conversation.id,
-                userId,
-                toolName: tool.name,
-                riskLevel: tool.riskLevel,
                 status: 'EXECUTED',
-                arguments: parsedArgs.data as Prisma.InputJsonValue,
-                summary,
                 result: result as Prisma.InputJsonValue,
-                idempotencyKey,
                 executedAt: new Date(),
               },
             });
@@ -441,21 +461,15 @@ export async function sendAssistantMessage(params: {
               ip,
               userAgent,
             });
-          } catch (err: any) {
-            actionRecord = await prisma.assistantAction.create({
+          } catch {
+            actionRecord = await prisma.assistantAction.update({
+              where: { id: actionRecord.id },
               data: {
-                conversationId: conversation.id,
-                userId,
-                toolName: tool.name,
-                riskLevel: tool.riskLevel,
                 status: 'FAILED',
-                arguments: parsedArgs.data as Prisma.InputJsonValue,
-                summary,
-                errorMessage: err?.message || 'Tool execution failed',
-                idempotencyKey,
+                errorMessage: 'Tool execution failed',
               },
             });
-            finalReply = `Action "${summary}" failed: ${err?.message || 'Unexpected error'}`;
+            finalReply = `Action "${summary}" failed. Please try again or contact support if it continues.`;
           }
         }
       }
@@ -541,6 +555,18 @@ export async function resolvePendingAction(params: {
     throw new AppError('Stored action arguments failed validation', 400);
   }
 
+  // Atomically claim the confirmed action before running a tool. A concurrent
+  // confirmation or retry after a process crash must not execute the write twice.
+  const claimed = await prisma.assistantAction.updateMany({
+    where: { id: action.id, userId, status: 'PENDING_CONFIRMATION' },
+    data: { status: 'EXECUTING' },
+  });
+  if (claimed.count === 0) {
+    const current = await prisma.assistantAction.findFirst({ where: { id: action.id, userId } });
+    if (!current) throw new AppError('Assistant action not found', 404);
+    return { action: current, idempotentReplay: true };
+  }
+
   try {
     const result = await tool.execute(userId, parsedArgs.data);
     const executed = await prisma.assistantAction.update({
@@ -572,12 +598,12 @@ export async function resolvePendingAction(params: {
     });
 
     return { action: executed, idempotentReplay: false };
-  } catch (err: any) {
+  } catch {
     const failed = await prisma.assistantAction.update({
       where: { id: action.id },
       data: {
         status: 'FAILED',
-        errorMessage: err?.message || 'Execution error',
+        errorMessage: 'Tool execution failed',
       },
     });
     return { action: failed, idempotentReplay: false };

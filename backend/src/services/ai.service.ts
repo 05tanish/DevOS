@@ -59,7 +59,7 @@ export const aiService = {
       
       return this.parseAIResponse(content, query);
     } catch (error) {
-      console.error('❌ AI Research Error:', error);
+      console.error('AI research provider failed.');
       return this.getFallbackResearch(query);
     }
   },
@@ -124,8 +124,8 @@ Keep each section concise and practical.`;
       sections.resourceLinks = (resourcesText.match(urlRegex) || []).slice(0, 3);
 
       return sections;
-    } catch (error) {
-      console.error('❌ Parse error:', error);
+    } catch {
+      console.error('AI research response could not be parsed.');
       return this.getFallbackResearch(query);
     }
   },
@@ -181,7 +181,7 @@ Keep each section concise and practical.`;
 
       return text;
     } catch (error) {
-      console.error('❌ AI Generation Error:', error);
+      console.error('AI content generation failed.');
       throw error;
     }
   }

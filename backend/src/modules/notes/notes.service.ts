@@ -18,16 +18,24 @@ function sanitizeNotePayload(data: Record<string, any>): Record<string, any> {
 export const create = async (userId: string, data: any) => {
   const { tags, ...rest } = data || {};
   const clean = sanitizeNotePayload(rest);
-  return prisma.note.create({
+  const requestedId = typeof data?.id === 'string' && /^offline_[a-z0-9-]{16,64}$/i.test(data.id) ? data.id : undefined;
+  try { return await prisma.note.create({
     data: {
       ...(clean as any),
+      ...(requestedId ? { id: requestedId } : {}),
       userId,
       ...(Array.isArray(tags) && tags.length > 0
         ? { tags: { createMany: { data: tags.map((t: string) => ({ tag: String(t) })) } } }
         : {}),
     },
     include: { tags: true, attachments: true },
-  });
+  }); } catch (error) {
+    if (requestedId && (error as Prisma.PrismaClientKnownRequestError).code === 'P2002') {
+      const existing = await prisma.note.findFirst({ where: { id: requestedId, userId }, include: { tags: true, attachments: true } });
+      if (existing) return existing;
+    }
+    throw error;
+  }
 };
 
 export const list = async (userId: string, q: any) => {
@@ -70,6 +78,13 @@ export const getOne = async (userId: string, id: string) => {
 export const update = async (userId: string, id: string, data: any) => {
   const note = await prisma.note.findFirst({ where: { id, userId } });
   if (!note) throw new AppError('Note not found.', 404);
+  if (data?.expectedUpdatedAt) {
+    const claimed = await prisma.note.updateMany({
+      where: { id, userId, updatedAt: new Date(data.expectedUpdatedAt) },
+      data: { updatedAt: new Date(Math.max(Date.now(), note.updatedAt.getTime() + 1)) },
+    });
+    if (claimed.count !== 1) throw new AppError('Note changed on another device.', 409);
+  }
 
   const { tags, ...rest } = data || {};
   const clean = sanitizeNotePayload(rest);

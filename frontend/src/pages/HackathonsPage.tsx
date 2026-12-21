@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Plus, Search, Users, Trophy, Calendar, ExternalLink, Edit2, Trash2, Link as LinkIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -52,10 +52,9 @@ const emptyForm = {
 
 export default function HackathonsPage() {
   const [hackathons, setHackathons] = useState<Hackathon[]>([]);
-  const [filtered, setFiltered] = useState<Hackathon[]>([]);
   const [activeStatus, setActiveStatus] = useState('all');
   const [search, setSearch] = useState('');
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<{ total?: number; registered?: number; building?: number; submitted?: number; won?: number } | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Hackathon | null>(null);
@@ -63,9 +62,6 @@ export default function HackathonsPage() {
   const [detailItem, setDetailItem] = useState<Hackathon | null>(null);
 
   const [form, setForm] = useState({ ...emptyForm });
-
-  useEffect(() => { fetchAll(); fetchStats(); }, []);
-  useEffect(() => { applyFilter(); }, [hackathons, activeStatus, search]);
 
   const fetchAll = async () => {
     try {
@@ -81,12 +77,28 @@ export default function HackathonsPage() {
     } catch { /* silent */ }
   };
 
-  const applyFilter = () => {
+  useEffect(() => {
+    let active = true;
+    Promise.all([api.get('/hackathons'), api.get('/hackathons/stats')])
+      .then(([listRes, statsRes]) => {
+        if (!active) return;
+        setHackathons(listRes.data.data);
+        setStats(statsRes.data.data);
+      })
+      .catch(() => {
+        if (active) toast.error('Failed to load hackathons');
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filtered = useMemo(() => {
     let f = [...hackathons];
     if (activeStatus !== 'all') f = f.filter(h => h.status === activeStatus.toUpperCase());
     if (search) f = f.filter(h => h.name.toLowerCase().includes(search.toLowerCase()) || h.idea?.toLowerCase().includes(search.toLowerCase()));
-    setFiltered(f);
-  };
+    return f;
+  }, [hackathons, activeStatus, search]);
 
   const openCreate = () => { setEditing(null); setForm({ ...emptyForm }); setFormOpen(true); };
 
@@ -140,7 +152,7 @@ export default function HackathonsPage() {
       if (editing) {
         await api.patch(`/hackathons/${editing.id}`, payload);
         toast.success('Hackathon updated');
-        if (detailItem?.id === editing.id) setDetailItem({ ...detailItem, ...payload } as any);
+        if (detailItem?.id === editing.id) setDetailItem({ ...detailItem, ...payload } as Hackathon);
       } else {
         await api.post('/hackathons', payload);
         toast.success('Hackathon added');
@@ -148,8 +160,9 @@ export default function HackathonsPage() {
       setFormOpen(false);
       fetchAll();
       fetchStats();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to save hackathon');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(msg || 'Failed to save hackathon');
     }
   };
 

@@ -4,15 +4,35 @@ import type {
   CaptureStage,
   JobImportResponse,
 } from '../types/job.js';
-import { getContacts, createContact } from '../services/api.js';
+import {
+  DEFAULT_BACKEND_URL,
+  LOCAL_BACKEND_URL,
+  getContacts,
+  createContact,
+  getBackendUrl,
+  clearAuth,
+  normalizeBackendUrl,
+} from '../services/api.js';
+import { connectWithToken } from '../services/auth.js';
+import { initAutofillPanel } from './autofill-panel.js';
 
 // ─── DOM Elements ───
 const $connectionStatus = document.getElementById('connectionStatus')!;
 const $connectionText = document.getElementById('connectionText')!;
+const $disconnectBtn = document.getElementById('disconnectBtn') as HTMLButtonElement;
+const $modeTabs = document.getElementById('modeTabs')!;
+const $tabAutofillBtn = document.getElementById('tabAutofillBtn')!;
+const $tabCaptureBtn = document.getElementById('tabCaptureBtn')!;
+const $autofillView = document.getElementById('autofillView')!;
 const $notConnectedView = document.getElementById('notConnectedView')!;
 const $captureView = document.getElementById('captureView')!;
+const $backendUrlInput = document.getElementById('backendUrlInput') as HTMLInputElement;
+const $serverHealth = document.getElementById('serverHealth')!;
+const $presetProdBtn = document.getElementById('presetProdBtn') as HTMLButtonElement;
+const $presetLocalBtn = document.getElementById('presetLocalBtn') as HTMLButtonElement;
 const $tokenInput = document.getElementById('tokenInput') as HTMLInputElement;
 const $connectBtn = document.getElementById('connectBtn')!;
+const $connectError = document.getElementById('connectError')!;
 const $siteName = document.getElementById('siteName')!;
 const $pageStatus = document.getElementById('pageStatus')!;
 const $pageStatusText = document.getElementById('pageStatusText')!;
@@ -58,27 +78,131 @@ document.addEventListener('DOMContentLoaded', async () => {
   await checkPendingQueue();
 });
 
-// ─── Auth ───
+// ─── Auth & Server Health ───
+let healthSeq = 0;
+
+async function probeServerHealth(rawUrl: string): Promise<void> {
+  const seq = ++healthSeq;
+  const target = normalizeBackendUrl(rawUrl);
+  $serverHealth.textContent = 'Checking…';
+  $serverHealth.className = 'server-health';
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    const res = await fetch(`${target}/health`, {
+      credentials: 'omit',
+      signal: controller.signal,
+    });
+    if (seq !== healthSeq) return;
+    if (res.ok) {
+      $serverHealth.textContent = '● Reachable';
+      $serverHealth.className = 'server-health ok';
+    } else {
+      $serverHealth.textContent = `● HTTP ${res.status}`;
+      $serverHealth.className = 'server-health fail';
+    }
+  } catch {
+    if (seq !== healthSeq) return;
+    $serverHealth.textContent = '● Unreachable';
+    $serverHealth.className = 'server-health fail';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function syncPresetHighlight(currentUrl: string): void {
+  const norm = normalizeBackendUrl(currentUrl);
+  $presetProdBtn.classList.toggle('active', norm === DEFAULT_BACKEND_URL);
+  $presetLocalBtn.classList.toggle('active', norm === LOCAL_BACKEND_URL);
+}
+
+$presetProdBtn.addEventListener('click', () => {
+  $backendUrlInput.value = DEFAULT_BACKEND_URL;
+  syncPresetHighlight(DEFAULT_BACKEND_URL);
+  $connectError.classList.add('hidden');
+  void probeServerHealth(DEFAULT_BACKEND_URL);
+});
+
+$presetLocalBtn.addEventListener('click', () => {
+  $backendUrlInput.value = LOCAL_BACKEND_URL;
+  syncPresetHighlight(LOCAL_BACKEND_URL);
+  $connectError.classList.add('hidden');
+  void probeServerHealth(LOCAL_BACKEND_URL);
+});
+
+$backendUrlInput.addEventListener('input', () => {
+  syncPresetHighlight($backendUrlInput.value);
+  $connectError.classList.add('hidden');
+});
+
+$backendUrlInput.addEventListener('blur', () => {
+  if ($backendUrlInput.value.trim()) {
+    void probeServerHealth($backendUrlInput.value);
+  }
+});
+
 async function checkAuth(): Promise<void> {
-  const result = await chrome.storage.local.get(['extensionToken', 'backendUrl']);
+  const storedBackendUrl = await getBackendUrl();
+  $backendUrlInput.value = storedBackendUrl;
+  syncPresetHighlight(storedBackendUrl);
+
+  const result = await chrome.storage.local.get(['extensionToken']);
   const token = result.extensionToken as string | undefined;
 
   if (token) {
-    showConnected();
+    showConnected(storedBackendUrl);
     await loadContacts();
     await detectPage();
   } else {
     showDisconnected();
+    void probeServerHealth(storedBackendUrl);
   }
 }
 
-function showConnected(): void {
+function formatHostLabel(urlStr: string): string {
+  try {
+    return new URL(urlStr).host;
+  } catch {
+    return urlStr;
+  }
+}
+
+function switchPopupMode(mode: 'autofill' | 'capture') {
+  const isAutofill = mode === 'autofill';
+  $tabAutofillBtn.classList.toggle('active', isAutofill);
+  $tabCaptureBtn.classList.toggle('active', !isAutofill);
+  $autofillView.classList.toggle('hidden', !isAutofill);
+  $captureView.classList.toggle('hidden', isAutofill);
+  $contactCaptureView.classList.add('hidden');
+}
+
+const autofillPanel = initAutofillPanel({
+  onSessionExpired: () => {
+    showDisconnected();
+  },
+});
+
+$tabAutofillBtn.addEventListener('click', () => {
+  switchPopupMode('autofill');
+  void autofillPanel.refresh();
+});
+
+$tabCaptureBtn.addEventListener('click', () => {
+  switchPopupMode('capture');
+});
+
+function showConnected(backendUrl: string): void {
   const dot = $connectionStatus.querySelector('.status-dot')!;
   dot.classList.remove('disconnected');
   dot.classList.add('connected');
-  $connectionText.textContent = 'Connected';
+  $connectionText.textContent = formatHostLabel(backendUrl);
+  $disconnectBtn.classList.remove('hidden');
+  $modeTabs.classList.remove('hidden');
   $notConnectedView.classList.add('hidden');
-  $captureView.classList.remove('hidden');
+  $connectError.classList.add('hidden');
+  switchPopupMode('autofill');
+  void autofillPanel.refresh();
 }
 
 function showDisconnected(): void {
@@ -86,33 +210,55 @@ function showDisconnected(): void {
   dot.classList.remove('connected');
   dot.classList.add('disconnected');
   $connectionText.textContent = 'Not connected';
+  $disconnectBtn.classList.add('hidden');
+  $modeTabs.classList.add('hidden');
   $notConnectedView.classList.remove('hidden');
+  $autofillView.classList.add('hidden');
   $captureView.classList.add('hidden');
+  $contactCaptureView.classList.add('hidden');
 }
 
-// Connect button handler
+$disconnectBtn.addEventListener('click', async () => {
+  await clearAuth();
+  showDisconnected();
+  void probeServerHealth($backendUrlInput.value || DEFAULT_BACKEND_URL);
+});
+
+function showConnectError(message: string): void {
+  $connectError.textContent = message;
+  $connectError.classList.remove('hidden');
+}
+
+// Connect button handler — verifies directly via popup fetch (no SW wakeup bottleneck)
 $connectBtn.addEventListener('click', async () => {
   const token = $tokenInput.value.trim();
-  if (!token) return;
+  const backendUrl = normalizeBackendUrl($backendUrlInput.value || DEFAULT_BACKEND_URL);
 
+  if (!token) {
+    showConnectError('Please paste an extension token from DevOS Settings → Chrome Extension.');
+    return;
+  }
+
+  $connectError.classList.add('hidden');
   $connectBtn.textContent = 'Connecting...';
   ($connectBtn as HTMLButtonElement).disabled = true;
 
   try {
-    // Verify token with backend
-    const msg: ExtensionMessage = { type: 'CHECK_AUTH', payload: { token } };
-    const response = await chrome.runtime.sendMessage(msg);
+    const res = await connectWithToken(token, backendUrl);
 
-    if (response?.success) {
-      await chrome.storage.local.set({ extensionToken: token });
-      showConnected();
+    if (res.success) {
+      showConnected(backendUrl);
+      await loadContacts();
       await detectPage();
     } else {
+      showConnectError(res.error || `Verification failed against ${backendUrl}.`);
       $tokenInput.style.borderColor = '#ef4444';
       setTimeout(() => { $tokenInput.style.borderColor = ''; }, 2000);
+      void probeServerHealth(backendUrl);
     }
-  } catch (err) {
+  } catch (err: any) {
     console.error('Connect error:', err);
+    showConnectError(err?.message || `Failed to reach ${backendUrl}.`);
   } finally {
     $connectBtn.textContent = 'Connect';
     ($connectBtn as HTMLButtonElement).disabled = false;
@@ -157,6 +303,7 @@ async function detectPage(): Promise<void> {
       $captureBtn.disabled = false;
     } else if (hostname.includes('linkedin.com') && url.pathname.startsWith('/in/')) {
       showPageStatus('detected', '✓', 'LinkedIn Profile detected');
+      $autofillView.classList.add('hidden');
       $captureView.classList.add('hidden');
       $contactCaptureView.classList.remove('hidden');
       

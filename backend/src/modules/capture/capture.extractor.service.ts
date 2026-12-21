@@ -237,10 +237,10 @@ export async function extractCaptureContent(
     try {
       const geminiResult = await extractWithGemini(buffer, mimeType, category);
       if (geminiResult.success) return geminiResult;
-      if (!env.OPENAI_API_KEY) return geminiResult;
-    } catch (err: any) {
+      if (!env.OPENAI_API_KEY) return { ...geminiResult, error: 'AI extraction failed. The file remains available for manual review.' };
+    } catch {
       if (!env.OPENAI_API_KEY) {
-        return { success: false, provider: 'gemini', error: err?.message || 'Gemini extraction failed' };
+        return { success: false, provider: 'gemini', error: 'AI extraction failed. The file remains available for manual review.' };
       }
     }
   }
@@ -248,8 +248,8 @@ export async function extractCaptureContent(
   if (env.OPENAI_API_KEY) {
     try {
       return await extractWithOpenAI(buffer, mimeType, category);
-    } catch (err: any) {
-      return { success: false, provider: 'openai', error: err?.message || 'OpenAI extraction failed' };
+    } catch {
+      return { success: false, provider: 'openai', error: 'AI extraction failed. The file remains available for manual review.' };
     }
   }
 

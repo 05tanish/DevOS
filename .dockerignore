@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+**/.env
+**/.env.*
+node_modules
+**/node_modules
+frontend
+job-capture-extension
+uploads
+private_uploads
+**/uploads
+**/private_uploads
+npm-debug.log

@@ -73,6 +73,11 @@ model User {
   assistantConversations AssistantConversation[]
   assistantMessages      AssistantMessage[]
   assistantActions       AssistantAction[]
+  applicationProfile     ApplicationProfile?
+  applicationAnswers     ApplicationAnswer[]
+  autofillMappings       AutofillFieldMapping[]
+  autofillDocuments      AutofillDocument[]
+  autofillSitePolicies   AutofillSitePolicy[]
 }
 
 model Session {
@@ -1514,6 +1519,7 @@ enum AssistantRiskLevel {
 
 enum AssistantActionStatus {
   PENDING_CONFIRMATION
+  EXECUTING
   CONFIRMED
   EXECUTED
   REJECTED
@@ -1570,4 +1576,127 @@ model AssistantAction {
   @@unique([userId, idempotencyKey])
   @@index([conversationId, createdAt])
   @@index([userId, status])
+}
+
+// ─────────────────────────────────────────────
+// JOB APPLICATION AUTOFILL ASSISTANT
+// ─────────────────────────────────────────────
+
+enum AutofillAnswerCategory {
+  GENERAL
+  BEHAVIORAL
+  LOGISTICS
+  COMPANY_SPECIFIC
+  TECHNICAL
+}
+
+enum AutofillDocumentType {
+  RESUME
+  COVER_LETTER
+  TRANSCRIPT
+  PORTFOLIO
+  CERTIFICATE
+  OTHER
+}
+
+enum AutofillSiteMode {
+  ASK_ALWAYS
+  ALLOW
+  BLOCK
+}
+
+model ApplicationProfile {
+  id               String    @id @default(cuid())
+  userId           String    @unique
+  encryptedPayload String
+  version          Int       @default(1)
+  completeness     Int       @default(0)
+  encryptionKeyVer Int       @default(1)
+  lastSyncedAt     DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ApplicationAnswer {
+  id              String                 @id @default(cuid())
+  userId          String
+  questionKey     String
+  questionPrompt  String
+  category        AutofillAnswerCategory @default(GENERAL)
+  encryptedAnswer String
+  tags            String[]               @default([])
+  isApproved      Boolean                @default(true)
+  isAiGenerated   Boolean                @default(false)
+  usageCount      Int                    @default(0)
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  user            User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionKey])
+  @@index([userId, category])
+}
+
+model AutofillFieldMapping {
+  id             String    @id @default(cuid())
+  userId         String
+  domain         String
+  portalType     String    @default("generic")
+  fieldSignature String
+  rawLabel       String
+  targetPath     String
+  confidence     Float     @default(1.0)
+  approvedByUser Boolean   @default(true)
+  usageCount     Int       @default(0)
+  lastUsedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, domain, fieldSignature])
+  @@index([userId, domain])
+}
+
+model AutofillDocument {
+  id              String               @id @default(cuid())
+  userId          String
+  docType         AutofillDocumentType @default(RESUME)
+  label           String
+  versionLabel    String               @default("v1")
+  fileName        String
+  mimeType        String
+  fileSize        Int
+  sha256          String
+  storageProvider String               @default("local_private")
+  storageKey      String
+  isEncrypted     Boolean              @default(true)
+  isDefault       Boolean              @default(false)
+  notes           String?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, docType])
+}
+
+model AutofillSitePolicy {
+  id             String           @id @default(cuid())
+  userId         String
+  domain         String
+  mode           AutofillSiteMode @default(ASK_ALWAYS)
+  portalType     String?
+  lastAccessedAt DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, domain])
+  @@index([userId])
+}
+
+model ScheduledJobLease {
+  name       String   @id
+  owner      String
+  lockedUntil DateTime
+  updatedAt  DateTime @updatedAt
 }

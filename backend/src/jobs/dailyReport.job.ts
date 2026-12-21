@@ -4,6 +4,7 @@ import { generateDailySnapshot } from '../modules/analytics/analytics.service';
 import { sendEmail } from '../services/email.service';
 import { sendTelegramMessage } from '../services/telegram.service';
 import { startOfDay, subDays } from 'date-fns';
+import { runDistributedJob } from './distributedJob';
 
 export const runDailyReportJob = async (targetUserId?: string) => {
   console.log('📧 Running daily productivity report job...');
@@ -141,5 +142,5 @@ export const runDailyReportJob = async (targetUserId?: string) => {
 
 export const startDailyReportJob = () => {
   // Runs every day at 4:00 AM (morning reset time)
-  cron.schedule('0 4 * * *', () => runDailyReportJob());
+  cron.schedule('0 4 * * *', () => runDistributedJob('daily-report', () => runDailyReportJob()));
 };

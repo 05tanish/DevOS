@@ -1,38 +1,69 @@
 // ─── Extension Auth Service ───
 // Manages connection/disconnection between the Chrome Extension and DevOS.
 
-import { getBackendUrl, setExtensionToken, clearAuth, getExtensionToken } from './api.js';
+import {
+  getBackendUrl,
+  normalizeBackendUrl,
+  setBackendUrl,
+  setExtensionToken,
+  clearAuth,
+  getExtensionToken,
+  formatFetchError,
+} from './api.js';
 
-/** Verify a token and store it if valid */
-export async function connectWithToken(token: string): Promise<{
+/** Verify a token against the specified or stored backend URL and persist both if valid */
+export async function connectWithToken(
+  token: string,
+  requestedBackendUrl?: string
+): Promise<{
   success: boolean;
   error?: string;
 }> {
-  const backendUrl = await getBackendUrl();
+  const backendUrl = requestedBackendUrl
+    ? normalizeBackendUrl(requestedBackendUrl)
+    : await getBackendUrl();
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
 
   try {
     const response = await fetch(`${backendUrl}/api/auth/extension-verify`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'omit',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Extension-Token': token,
+      },
       body: JSON.stringify({ token }),
+      signal: controller.signal,
     });
 
     if (!response.ok) {
-      return { success: false, error: 'Invalid or expired token' };
+      let serverMsg = 'Invalid or expired token';
+      try {
+        const errJson = await response.json();
+        if (errJson?.message) serverMsg = errJson.message;
+      } catch {
+        // ignore non-json
+      }
+      return { success: false, error: serverMsg };
     }
 
     const data = await response.json();
     if (data.success) {
+      await setBackendUrl(backendUrl);
       await setExtensionToken(token);
       return { success: true };
     }
 
     return { success: false, error: data.message || 'Verification failed' };
-  } catch (err: any) {
+  } catch (err: unknown) {
     return {
       success: false,
-      error: `Cannot reach DevOS backend at ${backendUrl}. Is it running?`,
+      error: formatFetchError(err, backendUrl),
     };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

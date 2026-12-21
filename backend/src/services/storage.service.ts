@@ -111,10 +111,9 @@ async function uploadToSupabase(
       .getPublicUrl(fullPath);
 
     const url = publicUrlData.publicUrl;
-    console.log(`✅ [Supabase] Uploaded → ${url}`);
     return url; // raw Supabase URL — no prefix needed, detected by domain
-  } catch (err: any) {
-    console.warn(`⚠️  [Supabase] Upload failed: ${err?.message ?? err}`);
+  } catch {
+    console.warn('Supabase upload failed; trying the next storage provider.');
     return null;
   }
 }
@@ -146,10 +145,9 @@ async function uploadToCloudinary(
 
     // Prefix publicId so deleteFile can identify Cloudinary URLs
     const url = `cloudinary:${result.public_id}||${result.secure_url}`;
-    console.log(`✅ [Cloudinary] Uploaded → ${result.secure_url} (id: ${result.public_id})`);
     return url;
-  } catch (err: any) {
-    console.warn(`⚠️  [Cloudinary] Upload failed: ${err?.message ?? err}`);
+  } catch {
+    console.warn('Cloudinary upload failed; trying the next storage provider.');
     return null;
   }
 }
@@ -169,7 +167,6 @@ async function uploadToLocal(
   if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
   fs.writeFileSync(path.join(uploadDir, filename), file.buffer);
   const url = `${getBackendBase()}/uploads/${safeFolder}/${filename}`;
-  console.log(`✅ [Local] Saved → ${url}`);
   return url;
 }
 
@@ -231,19 +228,19 @@ export const deleteFile = async (fileUrl: string): Promise<void> => {
           resource_type: resourceType,
           invalidate: true,
         });
-        if (res?.result === 'ok') {
-          console.log(`🗑️  [Cloudinary] Deleted (${resourceType}): ${cloudinaryTarget.publicId}`);
+        if (res?.result === 'ok' || res?.result === 'not found') {
           return;
         }
-      } catch (err: any) {
-        console.error(`❌ [Cloudinary] Delete failed (${resourceType}): ${err?.message ?? err}`);
+      } catch {
+        // Try the next resource type without logging provider details or asset identifiers.
       }
     }
-    return;
+    throw new Error('Stored file could not be deleted.');
   }
 
   // ── Supabase — URL contains supabase.co domain ──
-  if (supabase && fileUrl.includes('supabase.co')) {
+  if (fileUrl.includes('supabase.co')) {
+    if (!supabase) throw new Error('Stored file provider is unavailable.');
     try {
       const bucket = env.SUPABASE_STORAGE_BUCKET ?? 'devos-files';
       const prefix = `/storage/v1/object/public/${bucket}/`;
@@ -253,10 +250,11 @@ export const deleteFile = async (fileUrl: string): Promise<void> => {
         const filePath = pathname.split(prefix)[1];
         const { error } = await supabase.storage.from(bucket).remove([filePath]);
         if (error) throw error;
-        console.log(`🗑️  [Supabase] Deleted: ${filePath}`);
+        return;
       }
-    } catch (err: any) {
-      console.error(`❌ [Supabase] Delete failed: ${err?.message ?? err}`);
+      throw new Error('Stored file path is invalid.');
+    } catch {
+      throw new Error('Stored file could not be deleted.');
     }
     return;
   }
@@ -270,11 +268,10 @@ export const deleteFile = async (fileUrl: string): Promise<void> => {
       const localPath = path.resolve(process.cwd(), relativePath);
       if (localPath.startsWith(uploadsRoot + path.sep) && fs.existsSync(localPath)) {
         fs.unlinkSync(localPath);
-        console.log(`🗑️  [Local] Deleted: ${localPath}`);
       }
     }
-  } catch (err: any) {
-    console.error(`❌ [Local] Delete failed: ${err?.message ?? err}`);
+  } catch {
+    throw new Error('Stored file could not be deleted.');
   }
 };
 

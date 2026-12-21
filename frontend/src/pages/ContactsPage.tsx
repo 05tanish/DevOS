@@ -75,13 +75,13 @@ export function ContactsPage() {
 
   const fetchContacts = async () => {
     try {
-      const params: any = {};
+      const params: Record<string, string> = {};
       if (search) params.search = search;
       if (filterRelation) params.relation = filterRelation;
-      
+
       const response = await api.get('/contacts', { params });
       setContacts(response.data.data || []);
-    } catch (error) {
+    } catch {
       toast.error('Failed to load contacts');
     } finally {
       setLoading(false);
@@ -89,7 +89,24 @@ export function ContactsPage() {
   };
 
   useEffect(() => {
-    fetchContacts();
+    let active = true;
+    const params: Record<string, string> = {};
+    if (search) params.search = search;
+    if (filterRelation) params.relation = filterRelation;
+    api
+      .get('/contacts', { params })
+      .then((res) => {
+        if (active) setContacts(res.data.data || []);
+      })
+      .catch(() => {
+        if (active) toast.error('Failed to load contacts');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [search, filterRelation]);
 
   const resetForm = () => {
@@ -160,8 +177,9 @@ export function ContactsPage() {
       setIsOpen(false);
       resetForm();
       fetchContacts();
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to save contact');
+    } catch (error: unknown) {
+      const msg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(msg || 'Failed to save contact');
     } finally {
       setSubmitting(false);
     }
@@ -174,7 +192,7 @@ export function ContactsPage() {
       await api.delete(`/contacts/${id}`);
       toast.success('Contact deleted');
       fetchContacts();
-    } catch (error) {
+    } catch {
       toast.error('Failed to delete contact');
     }
   };

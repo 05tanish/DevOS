@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/devos
+      DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/devos
+      HEALTH_DATABASE_URL: postgresql://ci:ci@127.0.0.1:5433/devos_health
+      JWT_SECRET: ci-only-secret-with-at-least-32-characters
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace devos-backend
+      - run: npm test --workspace devos-backend
+      - run: npm run lint --workspace frontend
+      - run: npm run build --workspace frontend

@@ -9,6 +9,8 @@ import { useAuthStore } from '../../stores/authStore';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
 import { WORKSPACE_SECTIONS } from './workspaceNavigation';
+import { confirmOfflineLogout } from '../../lib/offlineMutations';
+import { clearOfflineAccount } from '../../lib/offlineStore';
 
 export function Sidebar() {
   const { sidebarCollapsed, toggleSidebar } = useUIStore();
@@ -16,11 +18,13 @@ export function Sidebar() {
   const navigate = useNavigate();
 
   const handleLogout = async () => {
+    if (!(await confirmOfflineLogout(user?.id))) return;
     try {
       await api.post('/auth/logout');
     } catch {
       // ignore offline logout
     }
+    if (user?.id) await clearOfflineAccount(user.id).catch(() => undefined);
     logout();
     navigate('/login');
     toast.success('Logged out successfully');

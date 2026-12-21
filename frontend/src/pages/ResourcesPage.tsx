@@ -46,7 +46,7 @@ export function ResourcesPage() {
     try {
       const res = await api.get('/resources/folders');
       setFolders(res.data.data || []);
-    } catch (err) {
+    } catch {
       // ignore
     }
   };
@@ -65,14 +65,38 @@ export function ResourcesPage() {
 
       const res = await api.get('/resources', { params });
       setResources(res.data.data.resources || []);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load resources');
     }
   };
 
   useEffect(() => {
-    setLoading(true);
-    Promise.all([fetchFolders(), fetchResources()]).finally(() => setLoading(false));
+    let active = true;
+    const params: Record<string, string> = { limit: '100' };
+    if (selectedFolderId !== 'all') params.folderId = selectedFolderId;
+    if (search) params.search = search;
+    if (selectedType) params.type = selectedType;
+    if (selectedStatus) params.status = selectedStatus;
+
+    Promise.all([
+      api.get('/resources/folders').catch(() => null),
+      api.get('/resources', { params }),
+    ])
+      .then(([foldRes, resRes]) => {
+        if (!active) return;
+        if (foldRes) setFolders(foldRes.data.data || []);
+        setResources(resRes.data.data.resources || []);
+      })
+      .catch(() => {
+        if (active) toast.error('Failed to load resources');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [selectedFolderId, search, selectedType, selectedStatus]);
 
   const handleOpenAddResource = () => {
@@ -123,8 +147,9 @@ export function ResourcesPage() {
       }
       setIsResourceOpen(false);
       fetchResources();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to save resource');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(msg || 'Failed to save resource');
     }
   };
 
@@ -137,7 +162,7 @@ export function ResourcesPage() {
       setFolderName('');
       setIsFolderOpen(false);
       fetchFolders();
-    } catch (err) {
+    } catch {
       toast.error('Failed to create folder');
     }
   };
@@ -148,7 +173,7 @@ export function ResourcesPage() {
       await api.delete(`/resources/${id}`);
       toast.success('Resource deleted');
       fetchResources();
-    } catch (err) {
+    } catch {
       toast.error('Failed to delete resource');
     }
   };
@@ -161,7 +186,7 @@ export function ResourcesPage() {
       if (selectedFolderId === id) setSelectedFolderId('all');
       fetchFolders();
       fetchResources();
-    } catch (err) {
+    } catch {
       toast.error('Failed to delete folder');
     }
   };
@@ -171,7 +196,7 @@ export function ResourcesPage() {
       await api.patch(`/resources/${r.id}`, { isFavorite: !r.isFavorite });
       toast.success(r.isFavorite ? 'Removed from favorites' : 'Marked as favorite');
       fetchResources();
-    } catch (err) {
+    } catch {
       toast.error('Failed to update favorite status');
     }
   };

@@ -4,10 +4,12 @@
  *  - Cache only versioned public static assets & offline fallback.
  */
 
-const CACHE_VERSION = 'devos-static-v2';
+const CACHE_VERSION = 'devos-static-v3';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE_URLS = [
+  '/',
+  '/index.html',
   OFFLINE_URL,
   '/site.webmanifest',
   '/favicon.png',
@@ -29,7 +31,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_VERSION)
+          .filter((key) => key.startsWith('devos-static-') && key !== CACHE_VERSION)
           .map((oldKey) => caches.delete(oldKey))
       )
     ).then(() => self.clients.claim())
@@ -57,6 +59,17 @@ function isCacheableStaticAsset(url) {
   );
 }
 
+function safeAppUrl(value) {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || /[\u0000-\u001f\\]/.test(value)) return '/';
+  try {
+    const url = new URL(value, self.location.origin);
+    if (url.origin !== self.location.origin || url.username || url.password || !url.pathname.startsWith('/')) return '/';
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return '/';
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -68,12 +81,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests: network-first, fall back to offline.html when offline
+  // Navigation requests: network-first, fall back to the cached app shell.
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).catch(async () => {
         const cache = await caches.open(CACHE_VERSION);
-        const offline = await cache.match(OFFLINE_URL);
+        const offline = await cache.match(request, { ignoreSearch: true }) || await cache.match('/') || await cache.match('/index.html') || await cache.match(OFFLINE_URL);
         return offline || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
       })
     );
@@ -135,7 +148,7 @@ self.addEventListener('push', (event) => {
       payload = {
         title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.slice(0, 80) : payload.title,
         body: typeof parsed.body === 'string' && parsed.body.trim() ? parsed.body.slice(0, 140) : payload.body,
-        url: typeof parsed.url === 'string' && parsed.url.startsWith('/') ? parsed.url : '/',
+        url: safeAppUrl(parsed.url),
         tag: typeof parsed.tag === 'string' ? parsed.tag : payload.tag,
       };
     } catch {
@@ -158,7 +171,7 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const rawUrl = event.notification?.data?.url;
-  const targetUrl = typeof rawUrl === 'string' && rawUrl.startsWith('/') ? rawUrl : '/';
+  const targetUrl = safeAppUrl(rawUrl);
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {

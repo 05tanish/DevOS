@@ -22,7 +22,7 @@ interface AssistantActionItem {
   id: string;
   toolName: string;
   riskLevel: 'READ' | 'WRITE_LOW' | 'WRITE_HIGH';
-  status: 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'EXECUTED' | 'REJECTED' | 'FAILED';
+  status: 'PENDING_CONFIRMATION' | 'EXECUTING' | 'CONFIRMED' | 'EXECUTED' | 'REJECTED' | 'FAILED';
   summary: string;
   errorMessage?: string | null;
 }
@@ -44,6 +44,7 @@ export function AssistantDrawer() {
   const { assistantOpen, closeAssistant } = usePwaStore();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const pendingRequestRef = useRef<{ content: string; key: string } | null>(null);
 
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
@@ -113,10 +114,14 @@ export function AssistantDrawer() {
   const handleSend = async (overrideText?: string) => {
     const text = (overrideText ?? input).trim();
     if (!text || sending) return;
+    if (pendingRequestRef.current?.content !== text) {
+      pendingRequestRef.current = { content: text, key: crypto.randomUUID() };
+    }
 
     setSending(true);
     try {
       const res = await api.post('/assistant/message', {
+        idempotencyKey: pendingRequestRef.current.key,
         ...(activeConvId ? { conversationId: activeConvId } : {}),
         content: text,
         inputMode: usedVoice && !overrideText ? 'VOICE' : 'TEXT',
@@ -131,11 +136,15 @@ export function AssistantDrawer() {
       ]);
       if (data?.action) {
         setActions((prev) => [data.action, ...prev]);
+        if (data.action.status === 'EXECUTING') {
+          toast.info('This action has already started and was not run again.');
+        }
       }
       if (!overrideText) {
         setInput('');
         setUsedVoice(false);
       }
+      pendingRequestRef.current = null;
       if (data?.assistantMessage?.content) {
         speakText(data.assistantMessage.content);
       }
@@ -182,6 +191,7 @@ export function AssistantDrawer() {
   };
 
   const pendingActions = actions.filter((a) => a.status === 'PENDING_CONFIRMATION');
+  const executingActions = actions.filter((a) => a.status === 'EXECUTING');
 
   return (
     <dialog
@@ -328,6 +338,14 @@ export function AssistantDrawer() {
               </div>
             ))
           )}
+
+          {executingActions.map((act) => (
+            <div key={act.id} className="rounded-xl border border-blue-600/40 bg-blue-950/20 p-3 text-xs">
+              <p className="font-semibold text-blue-200">Action started</p>
+              <p className="text-blue-100/80 mt-1">{act.summary}</p>
+              <p className="text-[10px] text-blue-300/70 mt-1">DevOS will not run this action again automatically.</p>
+            </div>
+          ))}
 
           {/* Confirmation Cards */}
           {pendingActions.map((act) => (

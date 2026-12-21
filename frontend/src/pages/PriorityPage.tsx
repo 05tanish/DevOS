@@ -104,7 +104,9 @@ function SortablePriorityCard({
 
         <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
           {priority.deadline && priority.status !== 'COMPLETED' && (() => {
-            const days = Math.ceil((new Date(priority.deadline).getTime() - Date.now()) / 86400000);
+            const deadlineTime = new Date(priority.deadline).getTime();
+            const todayMidnight = new Date().setHours(0, 0, 0, 0);
+            const days = Math.ceil((deadlineTime - todayMidnight) / 86400000);
             const isOverdue = days < 0;
             return (
               <span className={cn(
@@ -279,7 +281,7 @@ export default function PriorityPage() {
       ]);
       setPriorities(listRes.data.data.priorities || []);
       setStats(statsRes.data.data || null);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load priorities');
     } finally {
       setLoading(false);
@@ -287,7 +289,33 @@ export default function PriorityPage() {
   };
 
   useEffect(() => {
-    fetchAll();
+    let active = true;
+    Promise.all([
+      api.get('/priorities', {
+        params: {
+          ...(search ? { search } : {}),
+          ...(levelFilter !== 'ALL' ? { priorityLevel: levelFilter } : {}),
+          ...(statusFilter !== 'ALL' ? { status: statusFilter } : {}),
+          sortBy: sort,
+          limit: 100,
+        },
+      }),
+      api.get('/priorities/stats'),
+    ])
+      .then(([listRes, statsRes]) => {
+        if (!active) return;
+        setPriorities(listRes.data.data.priorities || []);
+        setStats(statsRes.data.data || null);
+      })
+      .catch(() => {
+        if (active) toast.error('Failed to load priorities');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [search, levelFilter, statusFilter, sort]);
 
   const openCreateDialog = () => {
@@ -334,7 +362,7 @@ export default function PriorityPage() {
       }
       setDialogOpen(false);
       fetchAll();
-    } catch (err) {
+    } catch {
       toast.error('Failed to save priority');
     }
   };
@@ -344,7 +372,7 @@ export default function PriorityPage() {
       await api.patch(`/priorities/${id}/complete`);
       toast.success('Priority marked completed! Next priority activated.');
       fetchAll();
-    } catch (err) {
+    } catch {
       toast.error('Failed to complete priority');
     }
   };
@@ -355,7 +383,7 @@ export default function PriorityPage() {
       await api.patch(`/priorities/${p.id}`, { status: nextStatus });
       toast.success(`Priority ${nextStatus === 'PAUSED' ? 'paused' : 'resumed'}`);
       fetchAll();
-    } catch (err) {
+    } catch {
       toast.error('Failed to update status');
     }
   };
@@ -365,7 +393,7 @@ export default function PriorityPage() {
       await api.post(`/priorities/${id}/duplicate`);
       toast.success('Priority duplicated to queue');
       fetchAll();
-    } catch (err) {
+    } catch {
       toast.error('Failed to duplicate priority');
     }
   };
@@ -408,7 +436,7 @@ export default function PriorityPage() {
         items: reordered.map((p) => ({ id: p.id, queuePosition: p.queuePosition })),
       });
       toast.success('Queue order updated');
-    } catch (err) {
+    } catch {
       toast.error('Failed to save queue order');
       fetchAll();
     }

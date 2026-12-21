@@ -8,7 +8,7 @@ import {
 import { Github, Linkedin } from '../components/ui/BrandIcons';
 import { NotificationSettingsPanel } from '../components/settings/NotificationSettingsPanel';
 import { PrivacyDevicesPanel } from '../components/settings/PrivacyDevicesPanel';
-import { api } from '../lib/api';
+import { api, getAxiosErrorMessage } from '../lib/api';
 import { useAuthStore } from '../stores/authStore';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -16,6 +16,33 @@ import { toast } from 'sonner';
 import { cn } from '../lib/utils';
 
 type SettingsTab = 'profile' | 'password' | 'users' | 'extension' | 'notifications' | 'privacy';
+
+interface ExtensionTokenSummary {
+  id: string;
+  name: string;
+  lastUsed?: string | null;
+  createdAt?: string;
+  expiresAt?: string;
+}
+
+interface ManagedUser {
+  id: string;
+  email: string;
+  role: 'USER' | 'ADMIN';
+  createdAt?: string;
+  profile?: { name?: string | null } | null;
+}
+
+interface DsaSyncResult {
+  leetcode?: {
+    totalSolved?: number;
+    easySolved?: number;
+    mediumSolved?: number;
+    hardSolved?: number;
+    ranking?: number;
+  } | null;
+  gfg?: { totalSolved?: number } | null;
+}
 
 const VALID_SETTINGS_TABS: SettingsTab[] = [
   'profile', 'password', 'users', 'extension', 'notifications', 'privacy',
@@ -32,15 +59,9 @@ export function SettingsPage() {
   useEffect(() => {
     const nextTab = searchParams.get('tab') as SettingsTab | null;
     if (nextTab && VALID_SETTINGS_TABS.includes(nextTab)) {
-      setActiveTab(nextTab);
+      queueMicrotask(() => setActiveTab(nextTab));
     }
   }, [searchParams]);
-
-  useEffect(() => {
-    if (activeTab === 'users' && user?.role === 'ADMIN' && usersList.length === 0) {
-      void loadUsers();
-    }
-  }, [activeTab, user?.role]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -68,7 +89,7 @@ export function SettingsPage() {
   const [pinCopied, setPinCopied] = useState(false);
 
   // Chrome Extension State
-  const [extensionTokens, setExtensionTokens] = useState<any[]>([]);
+  const [extensionTokens, setExtensionTokens] = useState<ExtensionTokenSummary[]>([]);
   const [extensionTokenName, setExtensionTokenName] = useState('Chrome Extension');
   const [extensionToken, setExtensionToken] = useState('');
   const [extensionTokenGenerating, setExtensionTokenGenerating] = useState(false);
@@ -80,7 +101,7 @@ export function SettingsPage() {
 
   // DSA Sync Test State
   const [syncTesting, setSyncTesting] = useState(false);
-  const [syncResult, setSyncResult] = useState<{ leetcode: any; gfg: any } | null>(null);
+  const [syncResult, setSyncResult] = useState<DsaSyncResult | null>(null);
 
   // Manual Alert Trigger State
   const [testingAlerts, setTestingAlerts] = useState(false);
@@ -92,7 +113,7 @@ export function SettingsPage() {
   const [passwordSaving, setPasswordSaving] = useState(false);
 
   // Admin User Management State
-  const [usersList, setUsersList] = useState<any[]>([]);
+  const [usersList, setUsersList] = useState<ManagedUser[]>([]);
   const [usersLoading, setUsersLoading] = useState(false);
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
   const [newUserEmail, setNewUserEmail] = useState('');
@@ -101,16 +122,25 @@ export function SettingsPage() {
   const [newUserName, setNewUserName] = useState('');
   const [userCreating, setUserCreating] = useState(false);
 
-  const [editingUser, setEditingUser] = useState<any | null>(null);
+  const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
   const [editUserPassword, setEditUserPassword] = useState('');
   const [editUserRole, setEditUserRole] = useState<'USER' | 'ADMIN'>('USER');
   const [editUserName, setEditUserName] = useState('');
   const [userUpdating, setUserUpdating] = useState(false);
 
-  const loadProfile = () => {
-    setLoading(true);
+  const loadExtensionStatus = () => {
+    api.get('/auth/extension-status')
+      .then(res => {
+        setExtensionTokens(res.data.data.tokens || []);
+      })
+      .catch(console.error);
+  };
+
+  useEffect(() => {
+    let active = true;
     api.get('/profile')
       .then(res => {
+        if (!active) return;
         const p = res.data.data;
         setName(p.name || '');
         setBio(p.bio || '');
@@ -128,22 +158,22 @@ export function SettingsPage() {
         setReminderTime(p.reminderTime || '21:00');
         setTelegramNotifInterval(p.telegramNotifInterval || 1);
       })
-      .catch(() => toast.error('Failed to load profile details'))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (active) toast.error('Failed to load profile details');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-    loadExtensionStatus();
-  };
-
-  const loadExtensionStatus = () => {
     api.get('/auth/extension-status')
       .then(res => {
-        setExtensionTokens(res.data.data.tokens || []);
+        if (active) setExtensionTokens(res.data.data.tokens || []);
       })
       .catch(console.error);
-  };
 
-  useEffect(() => {
-    loadProfile();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const loadUsers = async () => {
@@ -151,12 +181,27 @@ export function SettingsPage() {
     try {
       const res = await api.get('/users');
       setUsersList(res.data.data);
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to load users');
+    } catch (err: unknown) {
+      toast.error(getAxiosErrorMessage(err, 'Failed to load users'));
     } finally {
       setUsersLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (activeTab !== 'users' || user?.role !== 'ADMIN' || usersList.length > 0) return;
+    let active = true;
+    api.get('/users')
+      .then(res => {
+        if (active) setUsersList(res.data.data);
+      })
+      .catch((err: unknown) => {
+        if (active) toast.error(getAxiosErrorMessage(err, 'Failed to load users'));
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, user?.role, usersList.length]);
 
   const handleProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -194,8 +239,8 @@ export function SettingsPage() {
           }
         });
       }
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to update profile');
+    } catch (err: unknown) {
+      toast.error(getAxiosErrorMessage(err, 'Failed to update profile'));
     } finally {
       setSaving(false);
     }
@@ -218,8 +263,8 @@ export function SettingsPage() {
       } else {
         toast.error('Could not fetch stats. Check usernames and try again.');
       }
-    } catch (e: any) {
-      toast.error(e.response?.data?.message || 'Sync test failed');
+    } catch (e: unknown) {
+      toast.error(getAxiosErrorMessage(e, 'Sync test failed'));
     } finally {
       setSyncTesting(false);
     }
@@ -251,8 +296,8 @@ export function SettingsPage() {
           }
         });
       }
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to upload logo');
+    } catch (err: unknown) {
+      toast.error(getAxiosErrorMessage(err, 'Failed to upload logo'));
     } finally {
       setLogoUploading(false);
     }
@@ -277,8 +322,8 @@ export function SettingsPage() {
       setOldPassword('');
       setNewPassword('');
       setConfirmPassword('');
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to update password');
+    } catch (err: unknown) {
+      toast.error(getAxiosErrorMessage(err, 'Failed to update password'));
     } finally {
       setPasswordSaving(false);
     }
@@ -305,8 +350,8 @@ export function SettingsPage() {
       setNewUserRole('USER');
       setIsAddUserOpen(false);
       loadUsers();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to create user');
+    } catch (err: unknown) {
+      toast.error(getAxiosErrorMessage(err, 'Failed to create user'));
     } finally {
       setUserCreating(false);
     }
@@ -327,8 +372,8 @@ export function SettingsPage() {
       setEditingUser(null);
       setEditUserPassword('');
       loadUsers();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to update user');
+    } catch (err: unknown) {
+      toast.error(getAxiosErrorMessage(err, 'Failed to update user'));
     } finally {
       setUserUpdating(false);
     }
@@ -343,8 +388,8 @@ export function SettingsPage() {
       await api.delete(`/users/${targetId}`);
       toast.success('User deleted successfully');
       loadUsers();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to delete user');
+    } catch (err: unknown) {
+      toast.error(getAxiosErrorMessage(err, 'Failed to delete user'));
     }
   };
 
@@ -654,8 +699,8 @@ export function SettingsPage() {
                                 setTelegramPin(res.data.data.token);
                                 setTelegramPinExpiry(new Date(res.data.data.expiresAt));
                                 toast.success('PIN generated — expires in 15 minutes');
-                              } catch (e: any) {
-                                toast.error(e.response?.data?.message || 'Failed to generate PIN');
+                              } catch (e: unknown) {
+                                toast.error(getAxiosErrorMessage(e, 'Failed to generate PIN'));
                               } finally {
                                 setPinGenerating(false);
                               }
@@ -692,8 +737,8 @@ export function SettingsPage() {
                               try {
                                 await api.post('/profile/trigger-report');
                                 toast.success('Daily report triggered! Check your Email & Telegram.');
-                              } catch (e: any) {
-                                toast.error(e.response?.data?.message || 'Failed to trigger report');
+                              } catch (e: unknown) {
+                                toast.error(getAxiosErrorMessage(e, 'Failed to trigger report'));
                               } finally {
                                 setTestingAlerts(false);
                               }
@@ -1042,9 +1087,9 @@ export function SettingsPage() {
                   </div>
                 </div>
 
-                <div className="bg-secondary/30 rounded-lg p-4 mb-6 border border-border/50 text-sm text-zinc-300">
-                  <p className="mb-2">The Job Capture Extension allows you to one-click save jobs from any career site straight into your DevOS Job Tracker.</p>
-                  <p>To connect the extension, generate an access token below and paste it into the extension popup.</p>
+                <div className="bg-secondary/30 rounded-lg p-4 mb-6 border border-border/50 text-sm text-zinc-300 space-y-1.5">
+                  <p>The Job Capture Extension lets you one-click save jobs from career sites directly into your DevOS Job Tracker.</p>
+                  <p className="text-xs text-muted-foreground">Load <code className="font-mono text-foreground">job-capture-extension/dist</code> as an unpacked extension in <code className="font-mono text-foreground">chrome://extensions</code>, choose your server URL (Production or Local <code className="font-mono text-foreground">http://localhost:4000</code>), and paste a generated token below.</p>
                 </div>
 
                 <div className="space-y-6">

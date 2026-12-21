@@ -217,11 +217,11 @@ test.before(async () => {
     return null;
   }) as any;
 
-  const { signToken } = await import('../src/utils/jwt');
+  const { signToken, hashToken } = await import('../src/utils/jwt');
   tokenA = signToken({ userId: USER_A.id, email: USER_A.email, role: USER_A.role });
   tokenB = signToken({ userId: USER_B.id, email: USER_B.email, role: USER_B.role });
-  activeSessions.set(tokenA, { userId: USER_A.id, email: USER_A.email, role: USER_A.role, expiresAt: new Date(Date.now() + 86400_000) });
-  activeSessions.set(tokenB, { userId: USER_B.id, email: USER_B.email, role: USER_B.role, expiresAt: new Date(Date.now() + 86400_000) });
+  activeSessions.set(hashToken(tokenA), { userId: USER_A.id, email: USER_A.email, role: USER_A.role, expiresAt: new Date(Date.now() + 86400_000) });
+  activeSessions.set(hashToken(tokenB), { userId: USER_B.id, email: USER_B.email, role: USER_B.role, expiresAt: new Date(Date.now() + 86400_000) });
 
   const { default: app } = await import('../src/app');
   await new Promise<void>((resolve) => {

@@ -6,6 +6,7 @@ import * as service from './assistant.service';
 import { ASSISTANT_TOOLS } from './assistant.registry';
 
 const SendMessageSchema = z.object({
+  idempotencyKey: z.string().min(16).max(128).optional(),
   conversationId: z.string().max(64).optional(),
   content: z.string().trim().min(1, 'Message is required').max(4000),
   inputMode: z.enum(['TEXT', 'VOICE']).optional().default('TEXT'),
@@ -63,6 +64,7 @@ export const sendMessage = async (req: AuthRequest, res: Response, next: NextFun
       userId: req.user!.userId,
       conversationId: parsed.data.conversationId,
       content: parsed.data.content,
+      idempotencyKey: parsed.data.idempotencyKey,
       inputMode: parsed.data.inputMode,
       ip: req.ip,
       userAgent: req.headers['user-agent'],

@@ -138,4 +138,7 @@ test('PWA artifacts: manifest, icons, offline page, and safe service worker rule
   assert.match(swSource, /url\.pathname\.startsWith\('\/uploads\/'\)/);
   assert.match(swSource, /SKIP_WAITING/);
   assert.match(swSource, /notificationclick/);
+  assert.match(swSource, /function safeAppUrl/);
+  assert.match(swSource, /url\.origin !== self\.location\.origin/);
+  assert.match(swSource, /value\.startsWith\('\/\/'\)/);
 });

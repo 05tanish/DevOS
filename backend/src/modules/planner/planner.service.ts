@@ -31,6 +31,7 @@ function sanitizeTaskPayload(data: Record<string, any>): Record<string, any> {
 
 export const createTask = async (userId: string, data: any) => {
   const clean = sanitizeTaskPayload(data || {});
+  const requestedId = typeof data?.id === 'string' && /^offline_[a-z0-9-]{16,64}$/i.test(data.id) ? data.id : undefined;
   if (clean.priorityId) {
     const ownedPriority = await prisma.priority.findFirst({
       where: { id: String(clean.priorityId), userId },
@@ -50,7 +51,16 @@ export const createTask = async (userId: string, data: any) => {
   if (payload.status === 'DONE' && !payload.completedAt) {
     payload.completedAt = new Date();
   }
-  const task = await prisma.task.create({ data: payload as any });
+  let task;
+  try {
+    task = await prisma.task.create({ data: { ...payload, ...(requestedId ? { id: requestedId } : {}) } as any });
+  } catch (error) {
+    if (requestedId && (error as Prisma.PrismaClientKnownRequestError).code === 'P2002') {
+      const existing = await prisma.task.findFirst({ where: { id: requestedId, userId } });
+      if (existing) return existing;
+    }
+    throw error;
+  }
   await invalidateDashboardStatsCache(userId);
   
   // Send Telegram alert for high/critical priority tasks
@@ -108,6 +118,13 @@ export const getTasks = async (
 export const updateTask = async (userId: string, id: string, data: any) => {
   const task = await prisma.task.findFirst({ where: { id, userId } });
   if (!task) throw new AppError('Task not found.', 404);
+  if (data?.expectedUpdatedAt) {
+    const claimed = await prisma.task.updateMany({
+      where: { id, userId, updatedAt: new Date(data.expectedUpdatedAt) },
+      data: { updatedAt: new Date(Math.max(Date.now(), task.updatedAt.getTime() + 1)) },
+    });
+    if (claimed.count !== 1) throw new AppError('Task changed on another device.', 409);
+  }
   const payload = sanitizeTaskPayload(data || {});
   if (payload.priorityId) {
     const ownedPriority = await prisma.priority.findFirst({

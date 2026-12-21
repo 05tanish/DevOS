@@ -35,7 +35,7 @@ export function JobReviewModal({ job, open, onClose, onSaved }: JobReviewModalPr
 
     setSaving(true);
     try {
-      const payload: Record<string, any> = {
+      const payload: Record<string, unknown> = {
         role: title.trim(),
         company: company.trim(),
         location: location.trim() || null,

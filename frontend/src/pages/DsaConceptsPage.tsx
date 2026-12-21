@@ -118,8 +118,18 @@ export function DsaConceptsPage() {
   }, [search, filterCategory, filterTag, filterDifficulty, filterFavorites, sortBy]);
 
   useEffect(() => {
-    setLoading(true);
-    fetchConcepts().finally(() => setLoading(false));
+    let active = true;
+    Promise.resolve()
+      .then(() => {
+        if (active) setLoading(true);
+        return fetchConcepts();
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [fetchConcepts]);
 
   // ── CRUD Handlers ────────────────────────────────────────────────────────
@@ -189,8 +199,8 @@ export function DsaConceptsPage() {
 
       setFormOpen(false);
       fetchConcepts();
-    } catch (err: any) {
-      const msg = err.response?.data?.message || 'Failed to save concept';
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Failed to save concept';
       toast.error(msg);
     } finally {
       setSaving(false);
@@ -244,8 +254,9 @@ export function DsaConceptsPage() {
       const res = await api.post('/ai/explain-dsa', { concept: topic });
       setAiExplanation(res.data.data.explanation);
       toast.success('AI explanation generated!');
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || 'AI explanation failed');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(msg || 'AI explanation failed');
     } finally {
       setAiExplaining(false);
     }
