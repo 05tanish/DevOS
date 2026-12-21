@@ -42,6 +42,7 @@ function setupStubs(prisma: any) {
     return null;
   };
   prisma.extensionToken.update = async () => ({});
+  prisma.contact.findMany = async () => [];
 
   prisma.applicationProfile.findUnique = async ({ where }: any) =>
     profileStore.get(where.userId) || null;
@@ -324,6 +325,11 @@ test('autofill HTTP API: enforces encryption, versioning conflict, blocked site 
     headers: { Cookie: sessionCookieB, Origin: 'http://localhost:5173' },
   });
   assert.equal(idorDel.status, 404);
+
+  const contactsExtRes = await fetch(`${baseUrl}/api/contacts`, {
+    headers: { 'X-Extension-Token': extRawTokenA },
+  });
+  assert.equal(contactsExtRes.status, 200);
 
   // Extension reads bundle for allowed site via X-Extension-Token (without cookie)
   const bundleOk = await fetch(`${baseUrl}/api/autofill/extension-bundle?domain=boards.greenhouse.io`, {

@@ -93,7 +93,7 @@ export function initAutofillPanel(callbacks: AutofillPanelCallbacks) {
 
     const bundleRes = await getAutofillBundle(currentDomain);
     if (!bundleRes.success) {
-      if (bundleRes.error?.toLowerCase().includes('session revoked')) {
+      if (bundleRes.error?.toLowerCase().includes('revoked or expired')) {
         callbacks.onSessionExpired();
         return;
       }
