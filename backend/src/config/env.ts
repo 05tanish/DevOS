@@ -13,6 +13,7 @@ const envSchema = z.object({
   JWT_SECRET:     z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_EXPIRY:     z.string().default('7d'),
   ALLOWED_EMAILS: z.string().default(''),
+  AUTOFILL_ENCRYPTION_KEY: z.string().optional(),
 
   // App
   PORT:         z.string().default('8080').transform(Number),

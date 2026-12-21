@@ -74,8 +74,8 @@ export async function importJob(
   if (screenshotFile) {
     try {
       screenshotUrl = await uploadFile(screenshotFile, 'job-screenshots');
-    } catch (err) {
-      console.error('❌ Screenshot upload failed:', err);
+    } catch {
+      console.error('Screenshot upload failed.');
       // Don't fail the entire import for a screenshot upload error
     }
   }
@@ -155,10 +155,10 @@ export async function importJob(
         extractionMethod = 'screenshot_ai';
         extractionError = aiResult.error || 'AI extraction failed';
       }
-    } catch (err: any) {
-      console.error('❌ AI extraction error:', err);
+    } catch {
+      console.error('Screenshot AI extraction failed.');
       extractionStatus = 'NEEDS_REVIEW';
-      extractionError = err.message;
+      extractionError = 'Screenshot AI extraction failed.';
     }
   } else {
     // No screenshot, insufficient DOM data
@@ -204,8 +204,8 @@ export async function importJob(
         status: (data.status as any) || 'WISHLIST',
       },
     });
-  } catch (err: any) {
-    console.error('❌ Failed to save comprehensive job data, falling back to minimal save:', err);
+  } catch {
+    console.error('Comprehensive job import failed; attempting minimal save.');
     // Fallback: minimal save so we don't lose the screenshot and basic reference
     created = await prisma.job.create({
       data: {
@@ -217,7 +217,7 @@ export async function importJob(
         sourceUrl: metadata.sourceUrl,
         screenshotUrl,
         extractionStatus: 'NEEDS_REVIEW',
-        extractionError: 'Failed to save rich data: ' + err.message,
+        extractionError: 'Failed to save rich job data.',
         capturedAt: metadata.capturedAt ? new Date(metadata.capturedAt) : new Date(),
         contactId: data.contactId || null,
         status: (data.status as any) || 'WISHLIST',

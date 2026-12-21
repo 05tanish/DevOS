@@ -29,7 +29,11 @@ export async function connectWithToken(
   try {
     const response = await fetch(`${backendUrl}/api/auth/extension-verify`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'omit',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Extension-Token': token,
+      },
       body: JSON.stringify({ token }),
       signal: controller.signal,
     });

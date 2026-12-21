@@ -2,6 +2,7 @@ import cron from 'node-cron';
 import prisma from '../config/database';
 import { sendTelegramMessage } from '../services/telegram.service';
 import { startOfDay, startOfWeek, endOfWeek, format } from 'date-fns';
+import { runDistributedJob } from './distributedJob';
 
 // Start all cron jobs
 export const startV2Jobs = () => {
@@ -11,7 +12,7 @@ export const startV2Jobs = () => {
   console.log('✅ All V2 cron jobs started');
 };
 export const startDailyAIMentor = () => {
-  cron.schedule('0 23 * * *', async () => {
+  cron.schedule('0 23 * * *', () => runDistributedJob('daily-ai-mentor', async () => {
     console.log('🤖 Running daily AI mentor...');
     
     try {
@@ -71,12 +72,12 @@ export const startDailyAIMentor = () => {
     } catch (error) {
       console.error('❌ Daily AI mentor failed:', error);
     }
-  });
+  }));
 };
 
 // Phase 12: Weekly Review - Every Sunday at 8 PM
 export const startWeeklyReview = () => {
-  cron.schedule('0 20 * * 0', async () => {
+  cron.schedule('0 20 * * 0', () => runDistributedJob('weekly-review', async () => {
     console.log('📊 Running weekly review...');
     
     try {
@@ -157,7 +158,7 @@ export const startWeeklyReview = () => {
     } catch (error) {
       console.error('❌ Weekly review failed:', error);
     }
-  });
+  }));
 };
 
 // Helper functions

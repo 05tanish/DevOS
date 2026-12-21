@@ -9,6 +9,9 @@ import { MobileBottomNav } from '../pwa/MobileBottomNav';
 import { CaptureModal } from '../capture/CaptureModal';
 import { AssistantDrawer } from '../assistant/AssistantDrawer';
 import { usePwaStore } from '../../stores/pwaStore';
+import { useAuthStore } from '../../stores/authStore';
+import { syncOfflineWrites } from '../../lib/offlineMutations';
+import { invalidateQueryCache } from '../../lib/queryCache';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -19,6 +22,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   const { openCaptureModal, openAssistant } = usePwaStore();
+  const userId = useAuthStore((state) => state.user?.id);
 
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0, behavior: 'auto' });
@@ -36,6 +40,25 @@ export function AppLayout({ children }: AppLayoutProps) {
       setSearchParams(searchParams, { replace: true });
     }
   }, [searchParams, setSearchParams, openCaptureModal, openAssistant]);
+
+  useEffect(() => {
+    if (!userId) return;
+    let syncing = false;
+    const sync = async () => {
+      if (syncing || !navigator.onLine) return;
+      syncing = true;
+      try {
+        const result = await syncOfflineWrites(userId);
+        if (result.synced) invalidateQueryCache(['planner', 'notes', 'dashboard', 'analytics']);
+        window.dispatchEvent(new CustomEvent('devos:offline-conflicts', { detail: result.conflicts }));
+      } finally {
+        syncing = false;
+      }
+    };
+    void sync();
+    window.addEventListener('online', sync);
+    return () => window.removeEventListener('online', sync);
+  }, [userId]);
 
   return (
     <div className="flex h-[100dvh] overflow-hidden bg-background">

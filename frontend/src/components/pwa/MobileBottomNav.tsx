@@ -19,6 +19,8 @@ import { usePwaStore } from '../../stores/pwaStore';
 import { useAuthStore } from '../../stores/authStore';
 import { installOrShowInstructions } from '../../lib/pwa';
 import { api } from '../../lib/api';
+import { confirmOfflineLogout } from '../../lib/offlineMutations';
+import { clearOfflineAccount } from '../../lib/offlineStore';
 import { toast } from 'sonner';
 import { WORKSPACE_SECTIONS } from '../layout/workspaceNavigation';
 
@@ -66,11 +68,13 @@ export function MobileBottomNav() {
   };
 
   const handleLogout = async () => {
+    if (!(await confirmOfflineLogout(user?.id))) return;
     try {
       await api.post('/auth/logout');
     } catch {
       // ignore logout error
     }
+    if (user?.id) await clearOfflineAccount(user.id).catch(() => undefined);
     setMobileNavOpen(false);
     logout();
     navigate('/login');

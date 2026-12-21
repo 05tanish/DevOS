@@ -3,6 +3,7 @@ import app from './app';
 import { env } from './config/env';
 import prisma from './config/database';
 import { initScheduler } from './jobs/scheduler';
+import { disconnectHealthPrisma } from './config/health-database';
 
 const MAX_DB_RETRIES = 8;
 const RETRY_DELAY_MS = 8000; // Neon free tier can take 30-60s to wake up from cold start
@@ -14,8 +15,8 @@ const connectWithRetry = async (): Promise<void> => {
       await prisma.$connect();
       console.log('✅ Database connection successful.');
       return;
-    } catch (err: any) {
-      console.error(`❌ DB connection failed (attempt ${attempt}): ${err.message}`);
+    } catch (err) {
+      console.error(`❌ DB connection failed (attempt ${attempt}/${MAX_DB_RETRIES}).`);
       if (attempt < MAX_DB_RETRIES) {
         console.log(`⏳ Retrying in ${RETRY_DELAY_MS / 1000}s...`);
         await new Promise(r => setTimeout(r, RETRY_DELAY_MS));
@@ -48,7 +49,7 @@ const startServer = async () => {
       if (err.code === 'EADDRINUSE') {
         console.error(`❌ Port ${PORT} is already in use. Kill the existing process or change PORT.`);
       } else {
-        console.error('❌ Server error:', err);
+        console.error('❌ Server error.');
       }
       process.exit(1);
     });
@@ -61,10 +62,10 @@ const startServer = async () => {
         try {
           const { stopTelegramBot } = await import('./services/telegram.service');
           await stopTelegramBot();
-        } catch (e) {
-          console.error('Error stopping telegram bot:', e);
+        } catch {
+          console.error('Error stopping telegram bot.');
         }
-        await prisma.$disconnect();
+        await Promise.allSettled([prisma.$disconnect(), disconnectHealthPrisma()]);
         console.log('🔌 Database connection closed.');
         process.exit(0);
       });
@@ -79,8 +80,8 @@ const startServer = async () => {
     process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
     process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
-  } catch (error) {
-    console.error('❌ Failed to start the server:', error);
+  } catch {
+    console.error('❌ Failed to start the server.');
     // Don't exit immediately in dev — let tsx watch restart
     if (env.NODE_ENV === 'production') {
       process.exit(1);

@@ -14,11 +14,16 @@ import {
   normalizeBackendUrl,
 } from '../services/api.js';
 import { connectWithToken } from '../services/auth.js';
+import { initAutofillPanel } from './autofill-panel.js';
 
 // ─── DOM Elements ───
 const $connectionStatus = document.getElementById('connectionStatus')!;
 const $connectionText = document.getElementById('connectionText')!;
 const $disconnectBtn = document.getElementById('disconnectBtn') as HTMLButtonElement;
+const $modeTabs = document.getElementById('modeTabs')!;
+const $tabAutofillBtn = document.getElementById('tabAutofillBtn')!;
+const $tabCaptureBtn = document.getElementById('tabCaptureBtn')!;
+const $autofillView = document.getElementById('autofillView')!;
 const $notConnectedView = document.getElementById('notConnectedView')!;
 const $captureView = document.getElementById('captureView')!;
 const $backendUrlInput = document.getElementById('backendUrlInput') as HTMLInputElement;
@@ -85,7 +90,10 @@ async function probeServerHealth(rawUrl: string): Promise<void> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 6000);
   try {
-    const res = await fetch(`${target}/health`, { signal: controller.signal });
+    const res = await fetch(`${target}/health`, {
+      credentials: 'omit',
+      signal: controller.signal,
+    });
     if (seq !== healthSeq) return;
     if (res.ok) {
       $serverHealth.textContent = '● Reachable';
@@ -160,15 +168,41 @@ function formatHostLabel(urlStr: string): string {
   }
 }
 
+function switchPopupMode(mode: 'autofill' | 'capture') {
+  const isAutofill = mode === 'autofill';
+  $tabAutofillBtn.classList.toggle('active', isAutofill);
+  $tabCaptureBtn.classList.toggle('active', !isAutofill);
+  $autofillView.classList.toggle('hidden', !isAutofill);
+  $captureView.classList.toggle('hidden', isAutofill);
+  $contactCaptureView.classList.add('hidden');
+}
+
+const autofillPanel = initAutofillPanel({
+  onSessionExpired: () => {
+    showDisconnected();
+  },
+});
+
+$tabAutofillBtn.addEventListener('click', () => {
+  switchPopupMode('autofill');
+  void autofillPanel.refresh();
+});
+
+$tabCaptureBtn.addEventListener('click', () => {
+  switchPopupMode('capture');
+});
+
 function showConnected(backendUrl: string): void {
   const dot = $connectionStatus.querySelector('.status-dot')!;
   dot.classList.remove('disconnected');
   dot.classList.add('connected');
   $connectionText.textContent = formatHostLabel(backendUrl);
   $disconnectBtn.classList.remove('hidden');
+  $modeTabs.classList.remove('hidden');
   $notConnectedView.classList.add('hidden');
-  $captureView.classList.remove('hidden');
   $connectError.classList.add('hidden');
+  switchPopupMode('autofill');
+  void autofillPanel.refresh();
 }
 
 function showDisconnected(): void {
@@ -177,7 +211,9 @@ function showDisconnected(): void {
   dot.classList.add('disconnected');
   $connectionText.textContent = 'Not connected';
   $disconnectBtn.classList.add('hidden');
+  $modeTabs.classList.add('hidden');
   $notConnectedView.classList.remove('hidden');
+  $autofillView.classList.add('hidden');
   $captureView.classList.add('hidden');
   $contactCaptureView.classList.add('hidden');
 }
@@ -267,6 +303,7 @@ async function detectPage(): Promise<void> {
       $captureBtn.disabled = false;
     } else if (hostname.includes('linkedin.com') && url.pathname.startsWith('/in/')) {
       showPageStatus('detected', '✓', 'LinkedIn Profile detected');
+      $autofillView.classList.add('hidden');
       $captureView.classList.add('hidden');
       $contactCaptureView.classList.remove('hidden');
       

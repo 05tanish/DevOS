@@ -43,6 +43,29 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
           sendResponse({ success: true });
           break;
 
+        case 'GET_STEP_STATE': {
+          const key = String(message.payload?.appKey || '');
+          const store = await chrome.storage.local.get('autofillStepProgress');
+          const all = (store.autofillStepProgress || {}) as Record<string, { filled: string[]; updatedAt: number }>;
+          const entry = all[key];
+          const valid = entry && Date.now() - entry.updatedAt < 24 * 60 * 60 * 1000 ? entry.filled : [];
+          sendResponse({ success: true, filled: valid });
+          break;
+        }
+
+        case 'SAVE_STEP_STATE': {
+          const key = String(message.payload?.appKey || '');
+          const filled = Array.isArray(message.payload?.filled) ? message.payload.filled : [];
+          const store = await chrome.storage.local.get('autofillStepProgress');
+          const all = (store.autofillStepProgress || {}) as Record<string, { filled: string[]; updatedAt: number }>;
+          const existing = all[key]?.filled || [];
+          const merged = Array.from(new Set([...existing, ...filled])).slice(0, 200);
+          all[key] = { filled: merged, updatedAt: Date.now() };
+          await chrome.storage.local.set({ autofillStepProgress: all });
+          sendResponse({ success: true, filled: merged });
+          break;
+        }
+
         default:
           sendResponse({ success: false, error: 'Unknown message type' });
       }
@@ -69,7 +92,11 @@ async function handleCheckAuth(payload: {
   try {
     const response = await fetch(`${backendUrl}/api/auth/extension-verify`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'omit',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Extension-Token': payload.token,
+      },
       body: JSON.stringify({ token: payload.token }),
       signal: controller.signal,
     });
@@ -237,6 +264,7 @@ async function sendToBackend(payload: JobImportPayload): Promise<any> {
 
     const response = await fetch(`${backendUrl}/api/jobs/import`, {
       method: 'POST',
+      credentials: 'omit',
       headers: {
         'Content-Type': 'application/json',
         'X-Extension-Token': token,
@@ -353,6 +381,7 @@ async function sendToBackendDirect(payload: JobImportPayload): Promise<any> {
 
   const response = await fetch(`${backendUrl}/api/jobs/import`, {
     method: 'POST',
+    credentials: 'omit',
     headers: {
       'Content-Type': 'application/json',
       'X-Extension-Token': token,

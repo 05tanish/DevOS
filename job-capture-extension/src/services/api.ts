@@ -44,9 +44,9 @@ export async function setBackendUrl(url: string): Promise<void> {
   await chrome.storage.local.set({ backendUrl: normalizeBackendUrl(url) });
 }
 
-/** Clear stored auth data (preserve chosen backendUrl) */
+/** Clear stored auth data and ephemeral autofill state (preserve chosen backendUrl) */
 export async function clearAuth(): Promise<void> {
-  await chrome.storage.local.remove(['extensionToken']);
+  await chrome.storage.local.remove(['extensionToken', 'autofillStepProgress']);
 }
 
 /** Format user-friendly network/timeout errors */
@@ -90,12 +90,14 @@ export async function apiRequest<T = any>(
   try {
     const response = await fetch(url, {
       ...options,
+      credentials: 'omit',
       headers,
       signal: controller.signal,
     });
 
     if (response.status === 401) {
-      return { success: false, error: 'Authentication expired. Please reconnect.' };
+      await clearAuth();
+      return { success: false, error: 'Session revoked or expired. Please reconnect.' };
     }
 
     if (!response.ok) {
@@ -123,4 +125,108 @@ export async function createContact(contactData: any): Promise<{ success: boolea
     method: 'POST',
     body: JSON.stringify(contactData),
   });
+}
+
+// ─── Autofill Assistant API Helpers ───
+
+export async function getAutofillBundle(domain: string) {
+  const qs = domain ? `?domain=${encodeURIComponent(domain)}` : '';
+  return apiRequest(`/api/autofill/extension-bundle${qs}`);
+}
+
+export async function saveFieldMapping(payload: {
+  domain: string;
+  portalType: string;
+  fieldSignature: string;
+  rawLabel: string;
+  targetPath: string;
+}) {
+  return apiRequest('/api/autofill/mappings', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function saveSitePolicy(payload: {
+  domain: string;
+  mode: 'ASK_ALWAYS' | 'ALLOW' | 'BLOCK';
+  portalType?: string;
+}) {
+  return apiRequest('/api/autofill/site-policies', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function draftAiAnswer(payload: {
+  question: string;
+  companyName?: string;
+  roleTitle?: string;
+  jobDescription?: string;
+}) {
+  return apiRequest<{ draft: string; note?: string }>('/api/autofill/ai/draft-answer', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }, 20000);
+}
+
+export async function recordFillAudit(payload: {
+  domain: string;
+  portalType: string;
+  pageUrl?: string;
+  filledCount: number;
+  skippedCount: number;
+  stepLabel?: string;
+  documentIds?: string[];
+}) {
+  return apiRequest('/api/autofill/audit/fill', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchDocumentBase64(docId: string): Promise<{
+  success: boolean;
+  data?: { bytesBase64: string; mimeType: string };
+  error?: string;
+}> {
+  const backendUrl = await getBackendUrl();
+  const token = await getExtensionToken();
+  if (!token) return { success: false, error: 'Not authenticated' };
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(`${backendUrl}/api/autofill/documents/${encodeURIComponent(docId)}/file`, {
+      method: 'GET',
+      credentials: 'omit',
+      headers: { 'X-Extension-Token': token },
+      signal: controller.signal,
+    });
+    if (res.status === 401) {
+      await clearAuth();
+      return { success: false, error: 'Session revoked or expired. Please reconnect.' };
+    }
+    if (!res.ok) {
+      return { success: false, error: `Document fetch failed (${res.status}).` };
+    }
+    const buf = await res.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    }
+    return {
+      success: true,
+      data: {
+        bytesBase64: btoa(binary),
+        mimeType: res.headers.get('content-type') || 'application/pdf',
+      },
+    };
+  } catch (err) {
+    return { success: false, error: formatFetchError(err, backendUrl) };
+  } finally {
+    clearTimeout(timer);
+  }
 }

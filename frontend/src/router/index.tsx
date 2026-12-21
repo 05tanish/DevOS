@@ -28,6 +28,7 @@ const DsaConceptsPage  = lazy(() => import('../pages/DsaConceptsPage'));
 const ContactsPage     = lazy(() => import('../pages/ContactsPage'));
 const CaptureHistoryPage = lazy(() => import('../pages/CaptureHistoryPage'));
 const LifePage = lazy(() => import('../pages/LifePage'));
+const AutofillPage = lazy(() => import('../pages/AutofillPage'));
 
 function PageLoader() {
   return (
@@ -178,6 +179,9 @@ export function AppRouter() {
         } />
         <Route path="/life" element={
           <Suspense fallback={<PageLoader />}><LifePage /></Suspense>
+        } />
+        <Route path="/autofill" element={
+          <Suspense fallback={<PageLoader />}><AutofillPage /></Suspense>
         } />
       </Route>
     </Routes>

@@ -244,42 +244,14 @@ export async function dispatchNotification(params: {
     profile?.quietHoursEnd
   );
 
-  let pushStatus: 'NONE' | 'PENDING' | 'SENT' | 'SKIPPED_QUIET_HOURS' | 'FAILED' = 'NONE';
-  let pushAttempts = 0;
-  const channelsAttempted: string[] = [];
-
-  if (inAppEnabled) channelsAttempted.push('IN_APP');
-
-  if (pushEnabled) {
-    if (quiet && priority !== 'URGENT') {
-      pushStatus = 'SKIPPED_QUIET_HOURS';
-    } else {
-      channelsAttempted.push('WEB_PUSH');
-      const pushPayload = buildGenericPushPayload(params.source, params.actionUrl);
-      const result = await sendWebPushToUser(params.userId, pushPayload);
-      pushAttempts = result.attempted > 0 ? 1 : 0;
-      if (result.delivered > 0) {
-        pushStatus = 'SENT';
-      } else if (result.attempted > 0) {
-        pushStatus = 'FAILED';
-      } else {
-        pushStatus = 'NONE';
-      }
-    }
-  }
-
-  if (telegramEnabled && profile?.telegramChatId && (!quiet || priority === 'URGENT')) {
-    channelsAttempted.push('TELEGRAM');
-    await sendTelegramMessage(
-      profile.telegramChatId,
-      `🔔 <b>${params.title}</b>\n\n${params.message}`
-    ).catch(() => undefined);
-  }
-
-  if (!inAppEnabled && channelsAttempted.length === 0) {
+  const pushQueued = pushEnabled && (!quiet || priority === 'URGENT');
+  const telegramQueued = telegramEnabled && Boolean(profile?.telegramChatId) && (!quiet || priority === 'URGENT');
+  if (!inAppEnabled && !pushQueued && !telegramQueued) {
     return { notification: null, skipped: 'channels_disabled' };
   }
 
+  // Persist the dedupe record and pending deliveries before any external side effect.
+  // A crash after this point leaves durable work for the retry sweep.
   let notification;
   try {
     notification = await prisma.notification.create({
@@ -291,9 +263,13 @@ export async function dispatchNotification(params: {
         message: params.message,
         actionUrl: params.actionUrl || null,
         dedupeKey: params.dedupeKey,
-        channelsAttempted,
-        pushStatus,
-        pushAttempts,
+        channelsAttempted: [
+          ...(inAppEnabled ? ['IN_APP'] : []),
+          ...(pushQueued ? ['WEB_PUSH_PENDING'] : []),
+          ...(telegramQueued ? ['TELEGRAM_PENDING'] : []),
+        ],
+        pushStatus: pushQueued ? 'PENDING' : pushEnabled ? 'SKIPPED_QUIET_HOURS' : 'NONE',
+        pushAttempts: 0,
       },
     });
   } catch (err) {
@@ -304,6 +280,40 @@ export async function dispatchNotification(params: {
       return { notification: dupe, deduplicated: true };
     }
     throw err;
+  }
+
+  if (pushQueued) {
+    const result = await sendWebPushToUser(
+      params.userId,
+      buildGenericPushPayload(params.source, params.actionUrl)
+    );
+    await prisma.notification.update({
+      where: { id: notification.id },
+      data: {
+        pushStatus: result.delivered > 0 ? 'SENT' : result.attempted > 0 ? 'FAILED' : 'PENDING',
+        pushAttempts: result.attempted > 0 ? 1 : 0,
+        channelsAttempted: [
+          ...(inAppEnabled ? ['IN_APP'] : []),
+          ...(result.attempted > 0 ? ['WEB_PUSH'] : ['WEB_PUSH_PENDING']),
+          ...(telegramQueued ? ['TELEGRAM_PENDING'] : []),
+        ],
+      },
+    });
+  }
+
+  if (telegramQueued && profile?.telegramChatId) {
+    try {
+      await sendTelegramMessage(
+        profile.telegramChatId,
+        `🔔 <b>${params.title}</b>\n\n${params.message}`
+      );
+      await prisma.notification.update({
+        where: { id: notification.id },
+        data: { channelsAttempted: [...(inAppEnabled ? ['IN_APP'] : []), ...(pushQueued ? ['WEB_PUSH'] : []), 'TELEGRAM'] },
+      });
+    } catch (error) {
+      console.error('Notification Telegram delivery failed', error);
+    }
   }
 
   return { notification, deduplicated: false };
@@ -317,10 +327,10 @@ export async function retryFailedPushNotifications(): Promise<number> {
 
   const pendingRetries = await prisma.notification.findMany({
     where: {
-      pushStatus: 'FAILED',
+      pushStatus: { in: ['FAILED', 'PENDING'] },
       pushAttempts: { lt: 3 },
       dismissedAt: null,
-      createdAt: { gte: addDays(new Date(), -2) },
+      createdAt: { gte: addDays(new Date(), -2), lte: addMinutes(new Date(), -2) },
     },
     take: 50,
   });
@@ -346,11 +356,47 @@ export async function retryFailedPushNotifications(): Promise<number> {
       data: {
         pushAttempts: { increment: 1 },
         pushStatus: res.delivered > 0 ? 'SENT' : 'FAILED',
+        ...(res.attempted > 0
+          ? { channelsAttempted: [...notif.channelsAttempted.filter((channel) => channel !== 'WEB_PUSH_PENDING'), 'WEB_PUSH'] }
+          : {}),
       },
     });
   }
 
   return retried;
+}
+
+async function retryPendingTelegramNotifications(): Promise<number> {
+  const pending = await prisma.notification.findMany({
+    where: {
+      channelsAttempted: { has: 'TELEGRAM_PENDING' },
+      dismissedAt: null,
+      createdAt: { gte: addDays(new Date(), -2), lte: addMinutes(new Date(), -2) },
+    },
+    take: 50,
+  });
+
+  let delivered = 0;
+  for (const notification of pending) {
+    const profile = await prisma.profile.findUnique({ where: { userId: notification.userId } });
+    if (!profile?.notifTelegram || !profile.telegramChatId) continue;
+    if (
+      isWithinQuietHours(new Date(), profile.timezone, profile.quietHoursStart, profile.quietHoursEnd) &&
+      notification.priority !== 'URGENT'
+    ) continue;
+
+    try {
+      await sendTelegramMessage(profile.telegramChatId, `🔔 <b>${notification.title}</b>\n\n${notification.message}`);
+      await prisma.notification.update({
+        where: { id: notification.id },
+        data: { channelsAttempted: notification.channelsAttempted.filter((channel) => channel !== 'TELEGRAM_PENDING').concat('TELEGRAM') },
+      });
+      delivered += 1;
+    } catch (error) {
+      console.error('Pending Telegram notification delivery failed', error);
+    }
+  }
+  return delivered;
 }
 
 /**
@@ -457,6 +503,9 @@ export async function runGlobalNotificationSweep() {
   }
   await retryFailedPushNotifications().catch((err) =>
     console.error('Push retry sweep error:', err)
+  );
+  await retryPendingTelegramNotifications().catch((err) =>
+    console.error('Telegram retry sweep error:', err)
   );
 }
 

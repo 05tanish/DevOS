@@ -29,8 +29,12 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { MobilePlannerTimeline } from '../components/planner/MobilePlannerTimeline';
 import { MobileTaskSheet, type PriorityOption } from '../components/planner/MobileTaskSheet';
+import { useAuthStore } from '../stores/authStore';
+import { listOfflineRecords, queueOfflineDelete, saveOfflineRecord } from '../lib/offlineStore';
+import { createOfflineMutation, offlineId, queueOfflineWrite } from '../lib/offlineMutations';
 
 export function PlannerPage() {
+  const user = useAuthStore((state) => state.user);
   const [searchParams, setSearchParams] = useSearchParams();
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
@@ -128,8 +132,22 @@ export function PlannerPage() {
       if (selectedScope !== 'ALL') params.scope = selectedScope;
       if (selectedPriority) params.priority = selectedPriority;
       if (selectedScope === 'DAILY') params.date = selectedDate;
-      const res = await api.get('/planner', { params });
-      return (res.data?.data?.tasks || []) as Task[];
+      try {
+        const res = await api.get('/planner', { params });
+        const serverTasks = (res.data?.data?.tasks || []) as Task[];
+        if (user?.id) await Promise.all(serverTasks.map((task) => saveOfflineRecord({ userId: user.id, entity: 'task', id: task.id, data: task, updatedAt: Date.now() })));
+        return serverTasks;
+      } catch (error) {
+        if (!user?.id || (error as { response?: unknown }).response) throw error;
+        const localTasks = await listOfflineRecords<Task>(user.id, 'task');
+        return localTasks.filter((task) => {
+          if (selectedScope !== 'ALL' && task.scope !== selectedScope) return false;
+          if (selectedPriority && task.priority !== selectedPriority) return false;
+          if (search && !task.title.toLowerCase().includes(search.toLowerCase())) return false;
+          if (selectedScope === 'DAILY' && task.dueDate && !task.dueDate.startsWith(selectedDate)) return false;
+          return true;
+        });
+      }
     },
     { staleTimeMs: 20_000 },
   );
@@ -203,19 +221,46 @@ export function PlannerPage() {
       estimatedTime: estimatedTimeInMinutes,
       priorityId: priorityId || undefined,
     };
+    const recordId = editingTask?.id || offlineId();
 
     setSubmitting(true);
     try {
+      if (!navigator.onLine && user?.id) {
+        const localTask: Task = {
+          ...(editingTask || {} as Task), ...payload, id: recordId, userId: user.id,
+          priority, status, scope, isRecurring: editingTask?.isRecurring || false,
+          sortOrder: editingTask?.sortOrder || 0, createdAt: editingTask?.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        await queueOfflineWrite(createOfflineMutation(user.id, 'task', editingTask ? 'update' : 'create', recordId, payload, editingTask?.updatedAt), localTask);
+        setIsOpen(false);
+        await fetchTasks();
+        toast.info('Task saved on this device. It will sync when you’re online.');
+        return;
+      }
       if (editingTask) {
         await api.patch(`/planner/${editingTask.id}`, payload);
         toast.success('Task updated');
       } else {
-        await api.post('/planner', payload);
+        await api.post('/planner', { ...payload, id: recordId });
         toast.success('Task created');
       }
       setIsOpen(false);
       await fetchTasks();
     } catch (err: unknown) {
+      if (!(typeof err === 'object' && err !== null && 'response' in err) && user?.id) {
+        const localTask: Task = {
+          ...(editingTask || {} as Task), ...payload, id: recordId, userId: user.id,
+          priority, status, scope, isRecurring: editingTask?.isRecurring || false,
+          sortOrder: editingTask?.sortOrder || 0, createdAt: editingTask?.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        await queueOfflineWrite(createOfflineMutation(user.id, 'task', editingTask ? 'update' : 'create', recordId, payload, editingTask?.updatedAt), localTask);
+        setIsOpen(false);
+        await fetchTasks();
+        toast.info('Connection lost. Task saved on this device and queued to sync.');
+        return;
+      }
       toast.error(getAxiosErrorMessage(err, 'Failed to save task'));
     } finally {
       setSubmitting(false);
@@ -225,11 +270,24 @@ export function PlannerPage() {
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this task?')) return;
     try {
+      if (!navigator.onLine && user?.id) {
+        const task = tasks.find((item) => item.id === id);
+        if (!task) return;
+        await queueOfflineDelete(user.id, 'task', id, createOfflineMutation(user.id, 'task', 'delete', id, undefined, task.updatedAt));
+        setTasks((current) => (current || []).filter((item) => item.id !== id));
+        toast.info('Task deletion queued until you’re online.');
+        return;
+      }
       await api.delete(`/planner/${id}`);
       toast.success('Task deleted');
       fetchTasks();
-    } catch {
-      toast.error('Failed to delete task');
+    } catch (error: unknown) {
+      const task = tasks.find((item) => item.id === id);
+      if (task && user?.id && (!navigator.onLine || !(typeof error === 'object' && error !== null && 'response' in error))) {
+        await queueOfflineDelete(user.id, 'task', id, createOfflineMutation(user.id, 'task', 'delete', id, undefined, task.updatedAt));
+        setTasks((current) => (current || []).filter((item) => item.id !== id));
+        toast.info('Connection lost. Task deletion queued until you reconnect.');
+      } else toast.error('Failed to delete task');
     }
   };
 

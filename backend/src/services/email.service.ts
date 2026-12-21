@@ -21,16 +21,16 @@ export const sendEmail = async (to: string, subject: string, html: string) => {
         html,
       });
       if (error) {
-        console.error(`❌ Resend error sending to ${recipient}:`, error);
+        console.error('Email provider rejected a delivery request.');
       } else {
-        console.log(`✉️  Email sent via Resend to ${recipient}: ${subject}`);
+        console.log('Email sent via configured provider.');
       }
-    } catch (err) {
-      console.error(`❌ Failed to send email to ${recipient}:`, err);
+    } catch {
+      console.error('Email delivery failed.');
     }
   } else {
     // Fallback: log to console in dev without credentials
-    console.log(`\n✉️  [EMAIL MOCK] To: ${recipient}\nSubject: ${subject}\nBody: ${html}\n`);
+    console.log('Email mock mode: delivery skipped because no provider is configured.');
   }
 };
 

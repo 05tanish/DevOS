@@ -18,6 +18,8 @@ import { usePwaStore } from '../../stores/pwaStore';
 import { installOrShowInstructions } from '../../lib/pwa';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
+import { confirmOfflineLogout } from '../../lib/offlineMutations';
+import { clearOfflineAccount } from '../../lib/offlineStore';
 import { cn } from '../../lib/utils';
 
 interface MobileProfileSheetProps {
@@ -48,11 +50,13 @@ export function MobileProfileSheet({ open, onClose }: MobileProfileSheetProps) {
   };
 
   const handleLogout = async () => {
+    if (!(await confirmOfflineLogout(user?.id))) return;
     try {
       await api.post('/auth/logout');
     } catch {
       // ignore network errors on signout
     }
+    if (user?.id) await clearOfflineAccount(user.id).catch(() => undefined);
     onClose();
     logout();
     navigate('/login');

@@ -109,8 +109,8 @@ class GeminiVisionProvider implements VisionAIProvider {
           postedDate: parsed.posted_date || parsed.postedDate || null,
         },
       };
-    } catch (error: any) {
-      console.error('❌ Gemini Vision extraction failed:', error.message);
+    } catch {
+      console.error('Gemini vision extraction failed.');
       return {
         success: false,
         data: {
@@ -119,7 +119,7 @@ class GeminiVisionProvider implements VisionAIProvider {
           salaryMin: null, salaryMax: null, skills: [], education: [],
           postedDate: null,
         },
-        error: error.message,
+        error: 'Vision AI extraction failed.',
       };
     }
   }

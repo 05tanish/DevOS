@@ -54,6 +54,65 @@
       </div>
     </div>
 
+    <!-- Connected Mode Tabs -->
+    <div id="modeTabs" class="mode-tabs hidden">
+      <button type="button" id="tabAutofillBtn" class="mode-tab active">⚡ Autofill</button>
+      <button type="button" id="tabCaptureBtn" class="mode-tab">📥 Job Capture</button>
+    </div>
+
+    <!-- Autofill View -->
+    <div id="autofillView" class="view hidden">
+      <div class="section af-portal-bar">
+        <div class="af-portal-top">
+          <div>
+            <div class="section-label">Active Portal</div>
+            <div class="af-portal-name" id="afPortalName">Detecting…</div>
+          </div>
+          <select id="afSiteModeSelect" class="af-mini-select" title="Site access control">
+            <option value="ASK_ALWAYS">Ask Always</option>
+            <option value="ALLOW">Allow Site</option>
+            <option value="BLOCK">Block Site</option>
+          </select>
+        </div>
+        <div id="afStepInfo" class="af-step-info hidden"></div>
+      </div>
+
+      <div id="afBlockedNotice" class="connect-error hidden">
+        Autofill is blocked for this domain by your DevOS Site Policy. Switch access to "Ask Always" or "Allow Site" above to enable scanning.
+      </div>
+
+      <div id="afControlsWrap" class="af-controls-wrap">
+        <button id="afScanBtn" type="button" class="btn btn-primary btn-full">
+          <span>🔍</span>
+          <span id="afScanBtnText">Scan Application Form</span>
+        </button>
+
+        <div id="afSummaryPills" class="af-summary-pills hidden"></div>
+
+        <!-- Resume & Document Picker -->
+        <div id="afDocBox" class="section hidden">
+          <div class="section-label">Document Upload Inputs</div>
+          <div class="af-doc-row">
+            <select id="afDocSelect" class="af-select"></select>
+          </div>
+          <div id="afFileInputsList" class="af-file-inputs-list"></div>
+        </div>
+
+        <!-- Field Review List -->
+        <div id="afReviewList" class="af-review-list hidden"></div>
+
+        <!-- Execute Autofill Bar -->
+        <div id="afExecuteBar" class="af-execute-bar hidden">
+          <button id="afFillBtn" type="button" class="btn btn-primary btn-full">
+            <span>⚡</span>
+            <span id="afFillBtnText">Autofill Selected Fields</span>
+          </button>
+        </div>
+
+        <div id="afStatusBanner" class="section hidden"></div>
+      </div>
+    </div>
+
     <!-- Main Capture View -->
     <div id="captureView" class="view hidden">
       <!-- Page Detection -->

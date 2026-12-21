@@ -82,10 +82,17 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
   return registration;
 }
 
-export function applySwUpdate(): void {
+export async function applySwUpdate(): Promise<'applied' | 'pending' | 'cancelled'> {
   const { waitingWorker } = usePwaStore.getState();
-  if (!waitingWorker) return;
+  if (!waitingWorker) return 'cancelled';
+  const { user } = await import('../stores/authStore').then((module) => ({ user: module.useAuthStore.getState().user }));
+  if (user?.id) {
+    const { listMutations } = await import('./offlineStore');
+    if ((await listMutations(user.id)).length > 0) return 'pending';
+  }
+  if (!window.confirm('Reload DevOS to install this update? Save any unsaved editor text first.')) return 'cancelled';
   waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+  return 'applied';
 }
 
 export async function triggerNativeInstall(): Promise<'accepted' | 'dismissed' | 'unavailable'> {

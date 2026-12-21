@@ -1,9 +1,8 @@
 import { Response, NextFunction } from 'express';
 import { Request } from 'express';
-import { verifyToken } from '../utils/jwt';
+import { hashToken, verifyToken } from '../utils/jwt';
 import { sendError } from '../utils/response';
 import prisma from '../config/database';
-import * as redis from '../services/redis.service';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -54,15 +53,9 @@ export const authenticate = async (
       return sendError(res, 'Unauthorized — invalid token', 401);
     }
 
-    // 3. Check Redis session first (fast path — avoids DB hit on every request)
-    const cached = await redis.getSession(token);
-    if (cached) {
-      req.user = { userId: cached.userId, email: cached.email, role: cached.role };
-      return next();
-    }
-
-    // 4. Redis miss — fall back to Postgres session table
-    const session = await prisma.session.findUnique({ where: { token } });
+    // Always validate the persisted session so logout, password changes, and
+    // account deletion take effect across devices even if Redis eviction fails.
+    const session = await prisma.session.findUnique({ where: { token: hashToken(token) } });
 
     if (!session || session.expiresAt < new Date()) {
       return sendError(res, 'Session expired or invalid', 401);
@@ -78,16 +71,12 @@ export const authenticate = async (
       return sendError(res, 'User not found', 401);
     }
 
-    // 6. Re-cache in Redis so next request is fast (sliding window approach)
-    const ttl = Math.floor((session.expiresAt.getTime() - Date.now()) / 1000);
-    if (ttl > 0) {
-      await redis.setSession(token, { userId: user.id, email: user.email, role: user.role });
-    }
-
     req.user = { userId: user.id, email: user.email, role: user.role };
     return next();
-  } catch {
-    return sendError(res, 'Unauthorized — invalid token', 401);
+  } catch (error) {
+    // Preserve infrastructure failures as server errors instead of turning them
+    // into a false session revocation on the client.
+    return next(error);
   }
 };
 

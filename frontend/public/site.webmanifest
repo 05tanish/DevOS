@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "DevOS — Developer Operating System",
+  "name": "DevOS — Personal Productivity",
   "short_name": "DevOS",
-  "description": "Personal developer OS for tracking DSA, placement prep, tasks, notes, books, smart captures, and AI workflows.",
+  "description": "A personal productivity app for planning, notes, reminders, AI assistance, and wellbeing.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -12,7 +12,7 @@
   "prefer_related_applications": false,
   "theme_color": "#0a0a0b",
   "background_color": "#0a0a0b",
-  "categories": ["productivity", "developer", "education"],
+  "categories": ["productivity", "utilities", "health"],
   "icons": [
     {
       "src": "/icons/icon-192.png",
@@ -37,7 +37,7 @@
     {
       "name": "Smart Capture",
       "short_name": "Capture",
-      "description": "Open camera or upload image to extract job, DSA, note, or task",
+      "description": "Scan or save something for later",
       "url": "/?action=capture",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
@@ -56,10 +56,10 @@
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "DSA Tracker",
-      "short_name": "DSA",
-      "description": "Check due DSA revisions and practice",
-      "url": "/dsa",
+      "name": "Notes",
+      "short_name": "Notes",
+      "description": "Open your personal notes",
+      "url": "/notes",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]

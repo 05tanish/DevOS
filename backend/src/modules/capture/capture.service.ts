@@ -37,41 +37,51 @@ export async function createCaptureAndExtract(params: {
 }) {
   const { userId, file, category, aiConsentGranted, documentType, ip, userAgent } = params;
 
-  // Enforce per-user capture storage quota
-  const usage = await prisma.captureAttachment.aggregate({
-    where: { userId },
-    _sum: { size: true },
-  });
-  const currentBytes = usage._sum.size ?? 0;
   const maxQuota = env.MAX_USER_CAPTURE_QUOTA_BYTES || 262144000;
-  if (currentBytes + file.size > maxQuota) {
-    throw new AppError('Capture storage quota exceeded. Delete old captures to free space.', 413);
-  }
-
-  // Store file privately with magic-byte verification
   const stored = await storePrivateCaptureFile(userId, file, ALLOWED_CAPTURE_MIMES);
 
-  let capture = await prisma.capture.create({
-    data: {
-      userId,
-      category,
-      documentType: documentType ?? null,
-      status: 'PROCESSING',
-      aiConsentGranted,
-      attachments: {
-        create: {
+  let capture;
+  try {
+    capture = await prisma.$transaction(async (tx) => {
+      // Serialize quota checks per user across all API replicas.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('devos.capture-quota'), hashtext(${userId}))`;
+      const usage = await tx.captureAttachment.aggregate({
+        where: { userId },
+        _sum: { size: true },
+      });
+      const currentBytes = usage._sum.size ?? 0;
+      if (currentBytes + stored.size > maxQuota) {
+        throw new AppError('Capture storage quota exceeded. Delete old captures to free space.', 413);
+      }
+
+      return tx.capture.create({
+        data: {
           userId,
-          storageProvider: stored.storageProvider,
-          storageKey: stored.storageKey,
-          originalName: stored.originalName,
-          mimeType: stored.mimeType,
-          size: stored.size,
-          sha256: stored.sha256,
+          category,
+          documentType: documentType ?? null,
+          status: 'PROCESSING',
+          aiConsentGranted,
+          attachments: {
+            create: {
+              userId,
+              storageProvider: stored.storageProvider,
+              storageKey: stored.storageKey,
+              originalName: stored.originalName,
+              mimeType: stored.mimeType,
+              size: stored.size,
+              sha256: stored.sha256,
+            },
+          },
         },
-      },
-    },
-    include: { attachments: true },
-  });
+        include: { attachments: true },
+      });
+    });
+  } catch (error) {
+    await deletePrivateCaptureFile(stored.storageProvider, stored.storageKey).catch(() => {
+      console.error('Could not remove private capture after database write failure');
+    });
+    throw error;
+  }
 
   try {
     // Privacy guard: never send private documents to external AI without explicit consent
@@ -159,12 +169,12 @@ export async function createCaptureAndExtract(params: {
     });
 
     return capture;
-  } catch (err: any) {
+  } catch (err) {
     await prisma.capture.update({
       where: { id: capture.id },
       data: {
         status: 'FAILED',
-        errorMessage: err?.message || 'Unexpected extraction failure',
+        errorMessage: 'Capture processing failed. The file remains available for manual review.',
       },
     });
     throw err;

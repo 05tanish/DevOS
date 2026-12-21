@@ -138,7 +138,7 @@ export async function storePrivateCaptureFile(
         originalName,
       };
     }
-    console.warn('Private Supabase upload failed, falling back to local private vault:', error.message);
+    console.warn('Private Supabase upload failed; falling back to local private vault.');
   }
 
   const targetPath = resolveSafeLocalKey(storageKey);
@@ -159,7 +159,8 @@ export async function readPrivateCaptureFile(
   storageProvider: string,
   storageKey: string
 ): Promise<Buffer> {
-  if (storageProvider === 'supabase_private' && privateSupabase && env.PRIVATE_SUPABASE_BUCKET) {
+  if (storageProvider === 'supabase_private') {
+    if (!privateSupabase || !env.PRIVATE_SUPABASE_BUCKET) throw new AppError('Private media provider is unavailable.', 503);
     const { data, error } = await privateSupabase.storage
       .from(env.PRIVATE_SUPABASE_BUCKET)
       .download(storageKey);
@@ -169,6 +170,7 @@ export async function readPrivateCaptureFile(
     return Buffer.from(await data.arrayBuffer());
   }
 
+  if (storageProvider !== 'local_private') throw new AppError('Unsupported private media provider.', 503);
   const filePath = resolveSafeLocalKey(storageKey);
   if (!fs.existsSync(filePath)) {
     throw new AppError('Media file not found', 404);
@@ -180,17 +182,16 @@ export async function deletePrivateCaptureFile(
   storageProvider: string,
   storageKey: string
 ): Promise<void> {
-  if (storageProvider === 'supabase_private' && privateSupabase && env.PRIVATE_SUPABASE_BUCKET) {
-    await privateSupabase.storage.from(env.PRIVATE_SUPABASE_BUCKET).remove([storageKey]).catch(() => undefined);
+  if (storageProvider === 'supabase_private') {
+    if (!privateSupabase || !env.PRIVATE_SUPABASE_BUCKET) throw new AppError('Private media provider is unavailable.', 503);
+    const { error } = await privateSupabase.storage.from(env.PRIVATE_SUPABASE_BUCKET).remove([storageKey]);
+    if (error) throw new AppError('Private media could not be deleted', 503);
     return;
   }
 
-  try {
-    const filePath = resolveSafeLocalKey(storageKey);
-    if (fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath);
-    }
-  } catch {
-    // ignore cleanup errors
+  if (storageProvider !== 'local_private') throw new AppError('Unsupported private media provider.', 503);
+  const filePath = resolveSafeLocalKey(storageKey);
+  if (fs.existsSync(filePath)) {
+    fs.unlinkSync(filePath);
   }
 }

@@ -1,13 +1,14 @@
 import type { Response, NextFunction } from 'express';
 import type { AuthRequest } from '../../middleware/auth.middleware';
 import { placementService } from './placement.service';
+import { uploadFile } from '../../services/storage.service';
 
 export const placementController = {
   // Create a new placement note
   create: async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
       const userId = req.user!.userId;
-      const fileUrl = req.file?.path;
+      const fileUrl = req.file ? await uploadFile(req.file, 'placement') : undefined;
 
       const note = await placementService.create(userId, req.body, fileUrl);
       res.status(201).json({ success: true, data: note });
@@ -89,7 +90,7 @@ export const placementController = {
     try {
       const userId = req.user!.userId;
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-      const fileUrl = req.file?.path;
+      const fileUrl = req.file ? await uploadFile(req.file, 'placement') : undefined;
 
       const note = await placementService.update(userId, id, req.body, fileUrl);
       res.json({ success: true, data: note });

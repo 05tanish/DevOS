@@ -108,11 +108,8 @@ export const login = async (
 
   // Store session in Postgres (for audit trail, device management, revocation)
   await prisma.session.create({
-    data: { userId: user.id, token, userAgent, ip, expiresAt },
+    data: { userId: user.id, token: hashToken(token), userAgent, ip, expiresAt },
   });
-
-  // Cache session in Redis (fast auth path — avoids DB on every API call)
-  await redis.setSession(token, { userId: user.id, email: user.email, role: user.role });
 
   const profile = await prisma.profile.findUnique({ where: { userId: user.id } });
 
@@ -132,7 +129,7 @@ export const logout = async (token: string) => {
   // Remove from Redis immediately (invalidates session on all servers)
   await redis.deleteSession(token);
   // Remove from Postgres too
-  await prisma.session.deleteMany({ where: { token } });
+  await prisma.session.deleteMany({ where: { token: hashToken(token) } });
 };
 
 export const forgotPassword = async (dto: ForgotPasswordDto) => {
@@ -180,7 +177,7 @@ export const resetPassword = async (dto: ResetPasswordDto) => {
 
   // Invalidate all sessions after password reset (Postgres + Redis)
   const sessions = await prisma.session.findMany({ where: { userId: user.id }, select: { token: true } });
-  await Promise.all(sessions.map(s => redis.deleteSession(s.token)));
+  await Promise.all(sessions.map(s => redis.deleteSessionHash(s.token)));
   await prisma.session.deleteMany({ where: { userId: user.id } });
 };
 
@@ -199,7 +196,7 @@ export const changePassword = async (userId: string, dto: ChangePasswordDto) => 
 
   // Flush all sessions from Postgres + Redis
   const sessions = await prisma.session.findMany({ where: { userId }, select: { token: true } });
-  await Promise.all(sessions.map(s => redis.deleteSession(s.token)));
+  await Promise.all(sessions.map(s => redis.deleteSessionHash(s.token)));
   await prisma.session.deleteMany({ where: { userId } });
 };
 
@@ -214,7 +211,7 @@ export const getSessions = async (userId: string) => {
 export const revokeSession = async (userId: string, sessionId: string) => {
   const session = await prisma.session.findFirst({ where: { id: sessionId, userId } });
   if (!session) throw new AppError('Session not found.', 404);
-  await redis.deleteSession(session.token);
+  await redis.deleteSessionHash(session.token);
   await prisma.session.delete({ where: { id: sessionId } });
 };
 
@@ -222,15 +219,15 @@ export const revokeOtherSessions = async (userId: string, currentToken?: string)
   const others = await prisma.session.findMany({
     where: {
       userId,
-      ...(currentToken ? { token: { not: currentToken } } : {}),
+      ...(currentToken ? { token: { not: hashToken(currentToken) } } : {}),
     },
     select: { id: true, token: true },
   });
-  await Promise.all(others.map((s) => redis.deleteSession(s.token)));
+  await Promise.all(others.map((s) => redis.deleteSessionHash(s.token)));
   await prisma.session.deleteMany({
     where: {
       userId,
-      ...(currentToken ? { token: { not: currentToken } } : {}),
+      ...(currentToken ? { token: { not: hashToken(currentToken) } } : {}),
     },
   });
   return { revoked: others.length };

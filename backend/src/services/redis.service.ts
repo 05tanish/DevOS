@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import crypto from 'crypto';
 
 const isConfigured = !!(env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN);
 
@@ -93,7 +94,9 @@ export const del = async (key: string): Promise<any> => {
 /* ─── Session helpers ─────────────────────────────────────────────────── */
 
 const SESSION_TTL = 60 * 60 * 24 * 7; // 7 days in seconds
-const sessionKey = (token: string) => `session:${token}`;
+const hashSessionToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
+const sessionKeyFromHash = (tokenHash: string) => `session:${tokenHash}`;
+const sessionKey = (token: string) => sessionKeyFromHash(hashSessionToken(token));
 
 export interface SessionData {
   userId: string;
@@ -126,4 +129,9 @@ export const getSession = async (token: string): Promise<SessionData | null> => 
  */
 export const deleteSession = async (token: string): Promise<void> => {
   await del(sessionKey(token));
+};
+
+/** Delete a session cache entry when only its persisted digest is available. */
+export const deleteSessionHash = async (tokenHash: string): Promise<void> => {
+  await del(sessionKeyFromHash(tokenHash));
 };

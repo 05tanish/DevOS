@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LazyMDEditor } from '../components/ui/LazyMarkdown';
 import {
   FileText, Search, Plus, Star, Pin, Archive, Trash2, Folder, Tag, Save,
@@ -10,6 +10,9 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { toast } from 'sonner';
 import { cn } from '../lib/utils';
+import { useAuthStore } from '../stores/authStore';
+import { listOfflineRecords, queueOfflineDelete, saveOfflineRecord } from '../lib/offlineStore';
+import { createOfflineMutation, offlineId, queueOfflineWrite } from '../lib/offlineMutations';
 
 const PRESET_CATEGORIES = [
   'DSA', 'Placement', 'Backend', 'Frontend', 'System Design',
@@ -17,6 +20,7 @@ const PRESET_CATEGORIES = [
 ];
 
 export function NotesPage() {
+  const user = useAuthStore((state) => state.user);
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
   const [importing, setImporting] = useState(false);
@@ -29,13 +33,13 @@ export function NotesPage() {
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 767px)');
     const onChange = (e: MediaQueryListEvent) => setIsMobileViewport(e.matches);
-    setIsMobileViewport(mq.matches);
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
   // Selected note
   const [selectedNote, setSelectedNote] = useState<Note | null>(null);
+  const selectedNoteRef = useRef<Note | null>(null);
 
   // Search & Filters
   const [search, setSearch] = useState('');
@@ -52,40 +56,13 @@ export function NotesPage() {
   const [customCategory, setCustomCategory] = useState('');
   const [isCustomCategory, setIsCustomCategory] = useState(false);
 
-  const fetchNotes = async () => {
-    try {
-      const params: Record<string, string> = {};
-      if (search) params.search = search;
-      if (filter === 'pinned') params.pinned = 'true';
-      if (filter === 'favorites') params.favorite = 'true';
-      if (filter === 'archived') params.archived = 'true';
-      if (selectedTag) params.tag = selectedTag;
-      if (selectedCategory) params.category = selectedCategory;
-
-      const res = await api.get('/notes', { params });
-      const list = res.data.data.notes || [];
-      setNotes(list);
-
-      // If no note is selected and we have notes, auto-select the first one
-      if (list.length > 0 && !selectedNote) {
-        handleSelectNote(list[0]);
-      }
-    } catch (err) {
-      toast.error('Failed to load notes');
-    }
-  };
-
-  useEffect(() => {
-    setLoading(true);
-    fetchNotes().finally(() => setLoading(false));
-  }, [search, filter, selectedTag, selectedCategory]);
-
-  const handleSelectNote = (note: Note) => {
+  const handleSelectNote = useCallback((note: Note) => {
+    selectedNoteRef.current = note;
     setSelectedNote(note);
     setTitle(note.title);
     setContent(note.content);
     setFolderPath(note.folderPath || '');
-    setTagsInput(note.tags?.map(t => t.tag).join(', ') || '');
+    setTagsInput(note.tags?.map((t) => t.tag).join(', ') || '');
     const cat = note.category || '';
     setCategory(cat);
     if (cat && !PRESET_CATEGORIES.includes(cat)) {
@@ -95,11 +72,67 @@ export function NotesPage() {
       setIsCustomCategory(false);
       setCustomCategory('');
     }
-  };
+  }, []);
+
+  const fetchNotes = useCallback(async () => {
+    try {
+      const params: Record<string, string> = {};
+      if (search) params.search = search;
+      if (filter === 'pinned') params.pinned = 'true';
+      if (filter === 'favorites') params.favorite = 'true';
+      if (filter === 'archived') params.archived = 'true';
+      if (selectedTag) params.tag = selectedTag;
+      if (selectedCategory) params.category = selectedCategory;
+
+      let list: Note[];
+      try {
+        const res = await api.get('/notes', { params });
+        list = res.data.data.notes || [];
+        if (user?.id) await Promise.all(list.map((note: Note) => saveOfflineRecord({ userId: user.id, entity: 'note', id: note.id, data: note, updatedAt: Date.now() })));
+      } catch (error) {
+        if (!user?.id || (error as { response?: unknown }).response) throw error;
+        list = await listOfflineRecords<Note>(user.id, 'note');
+        list = list.filter((note) => {
+          if (filter === 'pinned' && !note.isPinned) return false;
+          if (filter === 'favorites' && !note.isFavorite) return false;
+          if (filter === 'archived' && !note.isArchived) return false;
+          if (selectedTag && !note.tags?.some((tag) => tag.tag === selectedTag)) return false;
+          if (selectedCategory && note.category !== selectedCategory) return false;
+          if (search && !`${note.title} ${note.content}`.toLowerCase().includes(search.toLowerCase())) return false;
+          return true;
+        });
+      }
+      setNotes(list);
+
+      // If no note is selected and we have notes, auto-select the first one
+      if (list.length > 0 && !selectedNoteRef.current) {
+        handleSelectNote(list[0]);
+      }
+    } catch {
+      toast.error('Failed to load notes');
+    }
+  }, [filter, search, selectedCategory, selectedTag, user, handleSelectNote]);
+
+  useEffect(() => {
+    // This is an async initial/filter read; fetchNotes updates state after I/O completes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void fetchNotes().finally(() => setLoading(false));
+  }, [fetchNotes]);
 
   const handleCreateNote = async () => {
+    const id = offlineId();
     try {
+      if (!navigator.onLine && user?.id) {
+        const now = new Date().toISOString();
+        const note: Note = { id, userId: user.id, title: 'Untitled Note', content: '# Untitled Note\nStart writing...', isPinned: false, isFavorite: false, isArchived: false, createdAt: now, updatedAt: now, tags: [], attachments: [] };
+        await queueOfflineWrite(createOfflineMutation(user.id, 'note', 'create', id, { title: note.title, content: note.content }), note);
+        handleSelectNote(note);
+        toast.info('Note created on this device. It will sync when you’re online.');
+        await fetchNotes();
+        return;
+      }
       const res = await api.post('/notes', {
+        ...(id ? { id } : {}),
         title: 'Untitled Note',
         content: '# Untitled Note\nStart writing...',
         isPinned: false,
@@ -108,17 +141,19 @@ export function NotesPage() {
       });
       const newNote = res.data.data;
       toast.success('Note created');
-      setSelectedNote(newNote);
-      setTitle(newNote.title);
-      setContent(newNote.content);
-      setFolderPath('');
-      setTagsInput('');
-      setCategory('');
+      handleSelectNote(newNote);
       setIsCustomCategory(false);
       setCustomCategory('');
       fetchNotes();
     } catch (err) {
-      toast.error('Failed to create note');
+      if (!(typeof err === 'object' && err !== null && 'response' in err) && user?.id) {
+        const now = new Date().toISOString();
+        const note: Note = { id, userId: user.id, title: 'Untitled Note', content: '# Untitled Note\nStart writing...', isPinned: false, isFavorite: false, isArchived: false, createdAt: now, updatedAt: now, tags: [], attachments: [] };
+        await queueOfflineWrite(createOfflineMutation(user.id, 'note', 'create', id, { title: note.title, content: note.content }), note);
+        handleSelectNote(note);
+        toast.info('Connection lost. Note saved on this device and queued to sync.');
+        await fetchNotes();
+      } else toast.error('Failed to create note');
     }
   };
 
@@ -136,15 +171,14 @@ export function NotesPage() {
       });
       const newNote = res.data.data;
       toast.success('Note imported successfully');
-      setSelectedNote(newNote);
-      setTitle(newNote.title);
-      setContent(newNote.content);
-      setFolderPath(newNote.folderPath || '');
-      setTagsInput(newNote.tags?.map((t: any) => t.tag).join(', ') || '');
+      handleSelectNote(newNote);
       setCategory(newNote.category || '');
       fetchNotes();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to import note');
+    } catch (err: unknown) {
+      const message = typeof err === 'object' && err !== null && 'response' in err
+        ? (err as { response?: { data?: { message?: string } } }).response?.data?.message
+        : undefined;
+      toast.error(message || 'Failed to import note');
     } finally {
       setImporting(false);
       e.target.value = '';
@@ -166,11 +200,27 @@ export function NotesPage() {
         category: getEffectiveCategory(),
         tags: tagsInput.split(',').map(t => t.trim()).filter(Boolean),
       };
+      if (!navigator.onLine && user?.id) {
+        const updated: Note = { ...selectedNote, ...payload, updatedAt: new Date().toISOString(), tags: (payload.tags || []).map((tag, i) => ({ id: `offline-tag-${i}`, noteId: selectedNote.id, tag })) };
+        await queueOfflineWrite(createOfflineMutation(user.id, 'note', 'update', selectedNote.id, payload, selectedNote.updatedAt), updated);
+        handleSelectNote(updated);
+        setNotes((current) => current.map((note) => note.id === updated.id ? updated : note));
+        toast.info('Note saved on this device. It will sync when you’re online.');
+        return;
+      }
       const res = await api.patch(`/notes/${selectedNote.id}`, payload);
       toast.success('Note saved');
-      setSelectedNote(res.data.data);
+      handleSelectNote(res.data.data);
       fetchNotes();
     } catch (err) {
+      if (!(typeof err === 'object' && err !== null && 'response' in err) && user?.id && selectedNote) {
+        const payload = { title, content: content || '', folderPath: folderPath || undefined, category: getEffectiveCategory(), tags: tagsInput.split(',').map((tag) => tag.trim()).filter(Boolean) };
+        const updated: Note = { ...selectedNote, ...payload, updatedAt: new Date().toISOString(), tags: payload.tags.map((tag, i) => ({ id: `offline-tag-${i}`, noteId: selectedNote.id, tag })) };
+        await queueOfflineWrite(createOfflineMutation(user.id, 'note', 'update', selectedNote.id, payload, selectedNote.updatedAt), updated);
+        handleSelectNote(updated); setNotes((current) => current.map((note) => note.id === updated.id ? updated : note));
+        toast.info('Connection lost. Note saved on this device and queued to sync.');
+        return;
+      }
       toast.error('Failed to save note');
     }
   };
@@ -180,9 +230,9 @@ export function NotesPage() {
     try {
       const res = await api.patch(`/notes/${selectedNote.id}`, { isPinned: !selectedNote.isPinned });
       toast.success(selectedNote.isPinned ? 'Note unpinned' : 'Note pinned');
-      setSelectedNote(res.data.data);
+      handleSelectNote(res.data.data);
       fetchNotes();
-    } catch (err) {
+    } catch {
       toast.error('Failed to toggle pin');
     }
   };
@@ -192,9 +242,9 @@ export function NotesPage() {
     try {
       const res = await api.patch(`/notes/${selectedNote.id}`, { isFavorite: !selectedNote.isFavorite });
       toast.success(selectedNote.isFavorite ? 'Removed from favorites' : 'Added to favorites');
-      setSelectedNote(res.data.data);
+      handleSelectNote(res.data.data);
       fetchNotes();
-    } catch (err) {
+    } catch {
       toast.error('Failed to toggle favorite');
     }
   };
@@ -204,9 +254,9 @@ export function NotesPage() {
     try {
       await api.patch(`/notes/${selectedNote.id}`, { isArchived: !selectedNote.isArchived });
       toast.success(selectedNote.isArchived ? 'Note unarchived' : 'Note archived');
-      setSelectedNote(null);
+      selectedNoteRef.current = null; setSelectedNote(null);
       fetchNotes();
-    } catch (err) {
+    } catch {
       toast.error('Failed to toggle archive');
     }
   };
@@ -215,12 +265,22 @@ export function NotesPage() {
     if (!selectedNote) return;
     if (!confirm('Are you sure you want to permanently delete this note?')) return;
     try {
+      if (!navigator.onLine && user?.id) {
+        await queueOfflineDelete(user.id, 'note', selectedNote.id, createOfflineMutation(user.id, 'note', 'delete', selectedNote.id, undefined, selectedNote.updatedAt));
+        selectedNoteRef.current = null; setSelectedNote(null); setNotes((current) => current.filter((note) => note.id !== selectedNote.id));
+        toast.info('Note deletion queued until you’re online.');
+        return;
+      }
       await api.delete(`/notes/${selectedNote.id}`);
       toast.success('Note deleted');
-      setSelectedNote(null);
+      selectedNoteRef.current = null; setSelectedNote(null);
       fetchNotes();
     } catch (err) {
-      toast.error('Failed to delete note');
+      if (!(typeof err === 'object' && err !== null && 'response' in err) && user?.id) {
+        await queueOfflineDelete(user.id, 'note', selectedNote.id, createOfflineMutation(user.id, 'note', 'delete', selectedNote.id, undefined, selectedNote.updatedAt));
+        selectedNoteRef.current = null; setSelectedNote(null); setNotes((current) => current.filter((note) => note.id !== selectedNote.id));
+        toast.info('Connection lost. Note deletion queued until you reconnect.');
+      } else toast.error('Failed to delete note');
     }
   };
 
@@ -235,8 +295,11 @@ export function NotesPage() {
       const summary = res.data.data.summary;
       setContent(`## ✨ AI Summary\n${summary}\n\n---\n\n${content}`);
       toast.success('AI summary prepended to note!');
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || 'AI summarization failed');
+    } catch (err: unknown) {
+      const message = typeof err === 'object' && err !== null && 'response' in err
+        ? (err as { response?: { data?: { error?: string } } }).response?.data?.error
+        : undefined;
+      toast.error(message || 'AI summarization failed');
     } finally {
       setAiSummarizing(false);
     }
@@ -433,7 +496,7 @@ export function NotesPage() {
             <div className="p-3 border-b border-border flex flex-wrap items-center justify-between gap-2 bg-secondary/20">
               <div className="flex items-center gap-2 flex-1 min-w-[180px]">
                 {/* Back button for mobile view */}
-                <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 md:hidden" onClick={() => setSelectedNote(null)}>
+                <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 md:hidden" onClick={() => { selectedNoteRef.current = null; setSelectedNote(null); }}>
                   <ArrowLeft className="w-4 h-4" />
                 </Button>
 

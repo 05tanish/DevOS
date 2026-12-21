@@ -25,12 +25,7 @@ export const register = async (req: Request, res: Response, next: NextFunction) 
       ...(process.env.NODE_ENV === 'development' ? { devToken: emailVerifyToken } : {}),
       userId: user.id,
     });
-  } catch (err: any) {
-    console.error('❌ User Registration Failed:', {
-      error: err.message,
-      stack: err.stack,
-      body: { ...req.body, password: '[REDACTED]' },
-    });
+  } catch (err) {
     next(err);
   }
 };

@@ -18,6 +18,10 @@ export const errorHandler = (
   res: Response,
   _next: NextFunction
 ) => {
+  if (err.name === 'MulterError' || /invalid or mismatched file type|unsupported file type/i.test(err.message)) {
+    return res.status(400).json({ success: false, message: err.message || 'File upload validation failed.' });
+  }
+
   if (err instanceof AppError) {
     return res.status(err.statusCode).json({
       success: false,
@@ -48,7 +52,12 @@ export const errorHandler = (
     });
   }
 
-  console.error('Unhandled error:', err);
+  const requestId = (_req as Request & { requestId?: string }).requestId;
+  console.error('Unhandled request error', {
+    requestId,
+    name: err.name,
+    code: (err as Error & { code?: string }).code,
+  });
 
   return res.status(500).json({
     success: false,

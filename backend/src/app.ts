@@ -9,6 +9,7 @@ import { configureCloudinary } from './config/cloudinary';
 import { globalLimiter } from './middleware/rateLimit.middleware';
 import { errorHandler } from './middleware/error.middleware';
 import { authenticate } from './middleware/auth.middleware';
+import prisma from './config/database';
 import {
   csrfOriginGuard,
   isAllowedCorsOrigin,
@@ -43,6 +44,7 @@ import captureRouter from './modules/capture/capture.routes';
 import notificationsRouter from './modules/notifications/notifications.routes';
 import assistantRouter from './modules/assistant/assistant.routes';
 import lifeRouter from './modules/life/life.routes';
+import autofillRouter from './modules/autofill/autofill.routes';
 
 const app = express();
 app.disable('x-powered-by');
@@ -100,11 +102,33 @@ if (!fs.existsSync(uploadsPath)) {
 app.use(
   '/uploads',
   authenticate,
-  (req, res, next) => {
+  async (req, res, next) => {
     const ext = path.extname(req.path).toLowerCase();
     if (['.html', '.htm', '.svg', '.js', '.mjs', '.xml'].includes(ext)) {
       return res.status(403).json({ success: false, message: 'Forbidden file type' });
     }
+    const localPath = `/uploads${req.path}`;
+    if (localPath.includes('..') || localPath.includes('\\')) {
+      return res.status(404).json({ success: false, message: 'File not found.' });
+    }
+    try {
+      const userId = req.user!.userId;
+      const [profile, resume, job, book, resource, placementNote, learningEntry] = await Promise.all([
+        prisma.profile.findFirst({ where: { userId, OR: [{ avatarUrl: { contains: localPath } }, { logoUrl: { contains: localPath } }] }, select: { id: true } }),
+        prisma.resume.findFirst({ where: { userId, fileUrl: { contains: localPath } }, select: { id: true } }),
+        prisma.job.findFirst({ where: { userId, OR: [{ resumePath: { contains: localPath } }, { screenshotUrl: { contains: localPath } }] }, select: { id: true } }),
+        prisma.book.findFirst({ where: { userId, OR: [{ fileUrl: { contains: localPath } }, { coverUrl: { contains: localPath } }] }, select: { id: true } }),
+        prisma.resource.findFirst({ where: { userId, fileUrl: { contains: localPath } }, select: { id: true } }),
+        prisma.placementNote.findFirst({ where: { userId, fileUrl: { contains: localPath } }, select: { id: true } }),
+        prisma.learningEntry.findFirst({ where: { userId, fileUrl: { contains: localPath } }, select: { id: true } }),
+      ]);
+      if (![profile, resume, job, book, resource, placementNote, learningEntry].some(Boolean)) {
+        return res.status(404).json({ success: false, message: 'File not found.' });
+      }
+    } catch (error) {
+      return next(error);
+    }
+
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
@@ -119,6 +143,15 @@ app.use(globalLimiter);
 // Health check endpoint
 app.get('/health', (_req, res) => {
   res.status(200).json({ status: 'OK', timestamp: new Date().toISOString() });
+});
+
+app.get('/health/ready', async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({ status: 'ready' });
+  } catch {
+    res.status(503).json({ status: 'unavailable' });
+  }
 });
 
 // Mount Routes
@@ -147,6 +180,7 @@ app.use('/api/capture', captureRouter);
 app.use('/api/notifications', notificationsRouter);
 app.use('/api/assistant', assistantRouter);
 app.use('/api/life', lifeRouter);
+app.use('/api/autofill', autofillRouter);
 
 // Global Error Handler
 app.use(errorHandler);

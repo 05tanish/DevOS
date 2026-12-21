@@ -91,7 +91,18 @@ export type MessageType =
   | 'CHECK_AUTH'
   | 'AUTH_STATUS'
   | 'SAVE_TOKEN'
-  | 'GET_PENDING_QUEUE';
+  | 'GET_PENDING_QUEUE'
+  | 'SCAN_AUTOFILL_FORM'
+  | 'EXECUTE_AUTOFILL'
+  | 'ATTACH_DOCUMENT_TO_INPUT'
+  | 'GET_AUTOFILL_BUNDLE'
+  | 'SAVE_FIELD_MAPPING'
+  | 'SAVE_SITE_POLICY'
+  | 'DRAFT_AI_ANSWER'
+  | 'ATTACH_RESUME_FILE'
+  | 'RECORD_FILL_AUDIT'
+  | 'SAVE_STEP_STATE'
+  | 'GET_STEP_STATE';
 
 export interface ExtensionMessage {
   type: MessageType;
