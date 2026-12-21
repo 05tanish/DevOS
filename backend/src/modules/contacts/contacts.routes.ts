@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import { authenticate } from '../../middleware/auth.middleware';
+import { extensionOrSessionAuth } from '../../middleware/extension-auth.middleware';
 import { contactsController } from './contacts.controller';
 
 const router = Router();
 
-// All routes require authentication
-router.use(authenticate);
+// All routes accept session cookie/JWT or Chrome extension X-Extension-Token
+router.use(extensionOrSessionAuth);
 
 // Contact CRUD
 router.post('/', contactsController.create);

@@ -96,8 +96,12 @@ export async function apiRequest<T = any>(
     });
 
     if (response.status === 401) {
-      await clearAuth();
-      return { success: false, error: 'Session revoked or expired. Please reconnect.' };
+      const errBody = await response.text().catch(() => '');
+      if (/invalid or expired (?:extension )?token|extension authentication failed/i.test(errBody)) {
+        await clearAuth();
+        return { success: false, error: 'Extension token revoked or expired. Please reconnect.' };
+      }
+      return { success: false, error: errBody || 'Unauthorized (401).' };
     }
 
     if (!response.ok) {
@@ -204,8 +208,12 @@ export async function fetchDocumentBase64(docId: string): Promise<{
       signal: controller.signal,
     });
     if (res.status === 401) {
-      await clearAuth();
-      return { success: false, error: 'Session revoked or expired. Please reconnect.' };
+      const errBody = await res.text().catch(() => '');
+      if (/invalid or expired (?:extension )?token|extension authentication failed/i.test(errBody)) {
+        await clearAuth();
+        return { success: false, error: 'Extension token revoked or expired. Please reconnect.' };
+      }
+      return { success: false, error: errBody || 'Unauthorized (401).' };
     }
     if (!res.ok) {
       return { success: false, error: `Document fetch failed (${res.status}).` };
