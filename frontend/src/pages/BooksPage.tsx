@@ -72,14 +72,31 @@ export function BooksPage() {
 
       const res = await api.get('/books', { params });
       setBooks(res.data.data.books || []);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load books');
     }
   };
 
   useEffect(() => {
-    setLoading(true);
-    fetchBooks().finally(() => setLoading(false));
+    let active = true;
+    const params: Record<string, string> = { limit: '100' };
+    if (search) params.search = search;
+    if (selectedCategory) params.category = selectedCategory;
+    if (selectedStatus) params.status = selectedStatus;
+    api
+      .get('/books', { params })
+      .then((res) => {
+        if (active) setBooks(res.data.data.books || []);
+      })
+      .catch(() => {
+        if (active) toast.error('Failed to load books');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [search, selectedCategory, selectedStatus]);
 
   const handleOpenAddModal = () => {
@@ -150,8 +167,9 @@ export function BooksPage() {
       }
       setIsOpen(false);
       fetchBooks();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to save book');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(msg || 'Failed to save book');
     } finally {
       setSaving(false);
     }
@@ -163,7 +181,7 @@ export function BooksPage() {
       await api.delete(`/books/${id}`);
       toast.success('Book deleted');
       fetchBooks();
-    } catch (err) {
+    } catch {
       toast.error('Failed to delete book');
     }
   };
@@ -172,7 +190,7 @@ export function BooksPage() {
     if (pages < 0 || (book.totalPages && pages > book.totalPages)) {
       return toast.error('Invalid page number');
     }
-    const payload: Record<string, any> = { currentPage: pages };
+    const payload: Record<string, string | number> = { currentPage: pages };
     if (book.totalPages && pages === book.totalPages) {
       payload.readingStatus = 'COMPLETED';
     } else if (pages > 0 && book.readingStatus === 'WANT_TO_READ') {
@@ -183,7 +201,7 @@ export function BooksPage() {
       await api.patch(`/books/${book.id}`, payload);
       toast.success('Reading progress updated');
       fetchBooks();
-    } catch (err) {
+    } catch {
       toast.error('Failed to update progress');
     }
   };
@@ -202,63 +220,77 @@ export function BooksPage() {
 
     const url = activeBook.fileUrl;
     const ext = url.split('.').pop()?.toLowerCase();
-    setReaderError(null);
-    setSearchResults([]);
-    setSearchQuery('');
+    let cancelled = false;
 
-    if (ext === 'txt') {
-      setReaderLoading(true);
-      fetch(url)
-        .then(res => {
-          if (!res.ok) throw new Error('Failed to fetch text file contents');
-          return res.text();
-        })
-        .then(text => {
-          const pageSize = 2000;
-          const pages: string[] = [];
-          for (let i = 0; i < text.length; i += pageSize) {
-            pages.push(text.slice(i, i + pageSize));
-          }
-          setTxtPages(pages);
-          const resumePage = activeBook.currentPage || 0;
-          setTxtCurrentPage(resumePage < pages.length ? resumePage : 0);
-          setReaderLoading(false);
-        })
-        .catch(err => {
-          setReaderError(err.message || 'Failed to parse text file');
-          setReaderLoading(false);
-        });
-    } else if (ext === 'epub') {
-      setReaderLoading(true);
-      setTimeout(() => {
-        try {
-          const epubBook = ePub(url);
-          const viewerElement = document.getElementById('epub-viewer');
-          if (viewerElement) {
-            viewerElement.innerHTML = '';
-            const rendition = epubBook.renderTo('epub-viewer', {
-              width: '100%',
-              height: '100%',
-              spread: 'none',
-            });
-            rendition.display();
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      setReaderError(null);
+      setSearchResults([]);
+      setSearchQuery('');
 
-            rendition.on('relocated', (location: any) => {
-              if (location && location.start) {
-                const progress = location.start.percentage;
-                const pageNum = Math.round(progress * (activeBook.totalPages || 100));
-                api.patch(`/books/${activeBook.id}`, { currentPage: pageNum }).catch(() => {});
-                activeBook.currentPage = pageNum;
-              }
-            });
+      if (ext === 'txt') {
+        setReaderLoading(true);
+        fetch(url)
+          .then(res => {
+            if (!res.ok) throw new Error('Failed to fetch text file contents');
+            return res.text();
+          })
+          .then(text => {
+            if (cancelled) return;
+            const pageSize = 2000;
+            const pages: string[] = [];
+            for (let i = 0; i < text.length; i += pageSize) {
+              pages.push(text.slice(i, i + pageSize));
+            }
+            setTxtPages(pages);
+            const resumePage = activeBook.currentPage || 0;
+            setTxtCurrentPage(resumePage < pages.length ? resumePage : 0);
+            setReaderLoading(false);
+          })
+          .catch((err: unknown) => {
+            if (cancelled) return;
+            const msg = err instanceof Error ? err.message : 'Failed to parse text file';
+            setReaderError(msg);
+            setReaderLoading(false);
+          });
+      } else if (ext === 'epub') {
+        setReaderLoading(true);
+        setTimeout(() => {
+          if (cancelled) return;
+          try {
+            const epubBook = ePub(url);
+            const viewerElement = document.getElementById('epub-viewer');
+            if (viewerElement) {
+              viewerElement.innerHTML = '';
+              const rendition = epubBook.renderTo('epub-viewer', {
+                width: '100%',
+                height: '100%',
+                spread: 'none',
+              });
+              rendition.display();
+
+              rendition.on('relocated', (location: { start?: { percentage?: number } }) => {
+                if (location?.start?.percentage !== undefined) {
+                  const progress = location.start.percentage;
+                  const pageNum = Math.round(progress * (activeBook.totalPages || 100));
+                  api.patch(`/books/${activeBook.id}`, { currentPage: pageNum }).catch(() => {});
+                  setActiveBook(prev => (prev ? { ...prev, currentPage: pageNum } : prev));
+                }
+              });
+            }
+            setReaderLoading(false);
+          } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Unknown error';
+            setReaderError('Failed to load EPUB: ' + msg);
+            setReaderLoading(false);
           }
-          setReaderLoading(false);
-        } catch (err: any) {
-          setReaderError('Failed to load EPUB: ' + err.message);
-          setReaderLoading(false);
-        }
-      }, 300);
-    }
+        }, 300);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [isReaderOpen, activeBook]);
 
   const handleTxtPageChange = async (newPage: number) => {
@@ -269,10 +301,11 @@ export function BooksPage() {
         currentPage: newPage,
         totalPages: txtPages.length,
       });
-      activeBook.currentPage = newPage;
-      activeBook.totalPages = txtPages.length;
+      setActiveBook(prev =>
+        prev ? { ...prev, currentPage: newPage, totalPages: txtPages.length } : prev
+      );
       fetchBooks();
-    } catch (err) {
+    } catch {
       // silent
     }
   };

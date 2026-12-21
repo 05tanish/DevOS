@@ -28,7 +28,7 @@ export function GitHubPage() {
     try {
       const res = await api.get('/github');
       setActivities(res.data.data || []);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load GitHub logs');
     }
   };
@@ -37,14 +37,28 @@ export function GitHubPage() {
     try {
       const res = await api.get('/github/stats');
       setStats(res.data.data);
-    } catch (err) {
+    } catch {
       // ignore
     }
   };
 
   useEffect(() => {
-    setLoading(true);
-    Promise.all([fetchActivities(), fetchStats()]).finally(() => setLoading(false));
+    let active = true;
+    Promise.all([api.get('/github'), api.get('/github/stats')])
+      .then(([actRes, statsRes]) => {
+        if (!active) return;
+        setActivities(actRes.data.data || []);
+        setStats(statsRes.data.data);
+      })
+      .catch(() => {
+        if (active) toast.error('Failed to load GitHub logs');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -73,8 +87,9 @@ export function GitHubPage() {
       // Refresh
       fetchActivities();
       fetchStats();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to log activity');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(msg || 'Failed to log activity');
     }
   };
 
@@ -98,8 +113,9 @@ export function GitHubPage() {
       toast.success(res.data.message || 'GitHub activity synced!');
       fetchActivities();
       fetchStats();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Sync failed — check your GitHub username in settings');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(msg || 'Sync failed — check your GitHub username in settings');
     } finally {
       setSyncing(false);
     }
