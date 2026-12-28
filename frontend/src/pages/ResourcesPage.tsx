@@ -4,6 +4,7 @@ import {
   ExternalLink, Loader2, CheckCircle2, Play
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { invalidateQueryCache } from '../lib/queryCache';
 import type { Resource, ResourceFolder, ResourceType } from '../types';
 import { RESOURCE_TYPES } from '../lib/constants';
 import { Button } from '../components/ui/button';
@@ -146,6 +147,7 @@ export function ResourcesPage() {
         toast.success('Resource saved');
       }
       setIsResourceOpen(false);
+      invalidateQueryCache('dashboard/stats');
       fetchResources();
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
@@ -172,6 +174,7 @@ export function ResourcesPage() {
     try {
       await api.delete(`/resources/${id}`);
       toast.success('Resource deleted');
+      invalidateQueryCache('dashboard/stats');
       fetchResources();
     } catch {
       toast.error('Failed to delete resource');
@@ -195,6 +198,7 @@ export function ResourcesPage() {
     try {
       await api.patch(`/resources/${r.id}`, { isFavorite: !r.isFavorite });
       toast.success(r.isFavorite ? 'Removed from favorites' : 'Marked as favorite');
+      invalidateQueryCache('dashboard/stats');
       fetchResources();
     } catch {
       toast.error('Failed to update favorite status');
