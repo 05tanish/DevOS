@@ -28,15 +28,17 @@ const DEFAULT_LAYOUT = [
   { i: 'tasks', x: 0, y: 4, w: 4, h: 4 },
   { i: 'dsa', x: 4, y: 4, w: 4, h: 4 },
   { i: 'github', x: 8, y: 4, w: 4, h: 4 },
-  { i: 'gfg', x: 0, y: 8, w: 12, h: 5 },
-  { i: 'activityChart', x: 0, y: 13, w: 12, h: 5 },
-  { i: 'milestones', x: 0, y: 18, w: 6, h: 4 },
-  { i: 'revision', x: 6, y: 18, w: 6, h: 4 },
-  { i: 'reminders', x: 0, y: 22, w: 4, h: 4 },
-  { i: 'placement', x: 4, y: 22, w: 4, h: 4 },
-  { i: 'jobs', x: 8, y: 22, w: 4, h: 4 },
-  { i: 'notes', x: 0, y: 26, w: 8, h: 4 },
-  { i: 'savedLinks', x: 8, y: 26, w: 4, h: 4 },
+  { i: 'bloomRings', x: 0, y: 8, w: 4, h: 4 },
+  { i: 'focusTimer', x: 4, y: 8, w: 4, h: 4 },
+  { i: 'savedLinks', x: 8, y: 8, w: 4, h: 4 },
+  { i: 'gfg', x: 0, y: 12, w: 12, h: 5 },
+  { i: 'activityChart', x: 0, y: 17, w: 12, h: 5 },
+  { i: 'milestones', x: 0, y: 22, w: 6, h: 4 },
+  { i: 'revision', x: 6, y: 22, w: 6, h: 4 },
+  { i: 'reminders', x: 0, y: 26, w: 4, h: 4 },
+  { i: 'placement', x: 4, y: 26, w: 4, h: 4 },
+  { i: 'jobs', x: 8, y: 26, w: 4, h: 4 },
+  { i: 'notes', x: 0, y: 30, w: 12, h: 4 },
 ];
 
 export const getLayout = async (userId: string) => {
@@ -62,21 +64,29 @@ export const getLayout = async (userId: string) => {
     if (!layout.widgets) {
       layout.widgets = DEFAULT_WIDGETS as any;
     }
-    // Ensure 'gfg' widget is present in layout & widgets
+    // Ensure newer built-in widgets ('gfg', 'bloomRings', 'focusTimer', 'savedLinks') are present
     const widgetsList = Array.isArray(layout.widgets) ? ([...(layout.widgets as any[])]) : [];
-    if (!widgetsList.some(w => w?.id === 'gfg')) {
-      widgetsList.push({ id: 'gfg', type: 'GFG_PROFILE', visible: true, config: {} });
-      layout.widgets = widgetsList as any;
+    for (const reqWidget of [
+      { id: 'gfg', type: 'GFG_PROFILE' },
+      { id: 'bloomRings', type: 'BLOOM_RINGS' },
+      { id: 'focusTimer', type: 'FOCUS_TIMER' },
+      { id: 'savedLinks', type: 'SAVED_LINKS' },
+    ]) {
+      if (!widgetsList.some(w => w?.id === reqWidget.id)) {
+        widgetsList.push({ id: reqWidget.id, type: reqWidget.type, visible: true, config: {} });
+      }
     }
     const layoutList = Array.isArray(layout.layout) ? ([...(layout.layout as any[])]) : [];
     if (!layoutList.some(l => l?.i === 'gfg')) {
-      layoutList.push({ i: 'gfg', x: 0, y: 8, w: 12, h: 5 });
-      layout.layout = layoutList as any;
+      layoutList.push({ i: 'gfg', x: 0, y: 12, w: 12, h: 5 });
     }
-    const filteredWidgets = widgetsList.filter((widget) => widget?.id !== 'emailEnquiries');
-    if (filteredWidgets.length !== widgetsList.length) layout.widgets = filteredWidgets as any;
-    const filteredLayout = layoutList.filter((item) => item?.i !== 'emailEnquiries');
-    if (filteredLayout.length !== layoutList.length) layout.layout = filteredLayout as any;
+    for (const [id, x] of [['bloomRings', 0], ['focusTimer', 4], ['savedLinks', 8]] as const) {
+      if (!layoutList.some(l => l?.i === id)) {
+        layoutList.push({ i: id, x, y: 8, w: 4, h: 4 });
+      }
+    }
+    layout.widgets = widgetsList.filter((widget) => widget?.id !== 'emailEnquiries') as any;
+    layout.layout = layoutList.filter((item) => item?.i !== 'emailEnquiries') as any;
   }
 
   return layout;
@@ -201,7 +211,7 @@ export const getStats = async (userId: string) => {
       select: { gfgUsername: true },
     }),
     prisma.resource.findMany({
-      where: { userId, url: { not: null } },
+      where: { userId, AND: [{ url: { not: null } }, { url: { not: '' } }] },
       orderBy: { createdAt: 'desc' },
       take: 8,
       select: {

@@ -16,6 +16,7 @@ import * as jobsService from '../jobs/jobs.service';
 import * as dsaService from '../dsa/dsa.service';
 import * as notesService from '../notes/notes.service';
 import * as plannerService from '../planner/planner.service';
+import * as redis from '../../services/redis.service';
 import { Prisma } from '@prisma/client';
 
 const ALLOWED_CAPTURE_MIMES = [
@@ -382,6 +383,8 @@ export async function confirmAndSaveCapture(
     ip,
     userAgent,
   });
+
+  await redis.del(`cache:dashboard:stats:${userId}`).catch(() => {});
 
   return updated;
 }

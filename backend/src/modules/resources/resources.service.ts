@@ -1,6 +1,11 @@
 import prisma from '../../config/database';
 import { AppError } from '../../middleware/error.middleware';
 import { Prisma, ResourceType } from '@prisma/client';
+import * as redis from '../../services/redis.service';
+
+async function invalidateDashboardStatsCache(userId: string) {
+  await redis.del(`cache:dashboard:stats:${userId}`).catch(() => {});
+}
 
 // --- Folder Operations ---
 export const createFolder = async (userId: string, data: any) => {
@@ -81,12 +86,14 @@ export const createResource = async (userId: string, data: any) => {
     if (!folder) throw new AppError('Folder not found', 404);
   }
 
-  return prisma.resource.create({
+  const created = await prisma.resource.create({
     data: {
       ...(clean as any),
       userId,
     },
   });
+  await invalidateDashboardStatsCache(userId);
+  return created;
 };
 
 export const listResources = async (userId: string, q: any) => {
@@ -154,10 +161,12 @@ export const updateResource = async (userId: string, id: string, data: any) => {
     if (!folder) throw new AppError('Folder not found', 404);
   }
 
-  return prisma.resource.update({
+  const updated = await prisma.resource.update({
     where: { id },
     data: clean,
   });
+  await invalidateDashboardStatsCache(userId);
+  return updated;
 };
 
 export const removeResource = async (userId: string, id: string) => {
@@ -169,6 +178,7 @@ export const removeResource = async (userId: string, id: string) => {
   await prisma.resource.delete({
     where: { id },
   });
+  await invalidateDashboardStatsCache(userId);
 };
 
 // Bulk update sortOrder for resources (drag-and-drop)
@@ -178,6 +188,7 @@ export const reorderResources = async (userId: string, items: { id: string; sort
       prisma.resource.updateMany({ where: { id, userId }, data: { sortOrder } })
     )
   );
+  await invalidateDashboardStatsCache(userId);
   return { updated: items.length };
 };
 

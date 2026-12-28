@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import RGL, { WidthProvider, type Layout } from 'react-grid-layout/legacy';
 import {
@@ -70,9 +70,10 @@ interface WidgetProps {
   children: React.ReactNode;
   className?: string;
   isEditing?: boolean;
+  headerAction?: React.ReactNode;
 }
 
-function Widget({ title, icon: Icon, children, className, isEditing }: WidgetProps) {
+function Widget({ title, icon: Icon, children, className, isEditing, headerAction }: WidgetProps) {
   return (
     <div className={cn(
       'bg-card border border-border rounded-xl p-4 flex flex-col gap-3.5 h-full transition-all duration-200 shadow-sm hover:border-muted-foreground/30 hover:translate-y-[-1px]',
@@ -84,11 +85,14 @@ function Widget({ title, icon: Icon, children, className, isEditing }: WidgetPro
           <Icon className="w-4 h-4 text-primary shrink-0" />
           <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{title}</span>
         </div>
-        {isEditing && (
-          <span className="text-[8px] bg-primary/20 text-primary border border-primary/30 font-bold px-1.5 py-0.5 rounded uppercase tracking-wide">
-            Draggable
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {!isEditing && headerAction}
+          {isEditing && (
+            <span className="text-[8px] bg-primary/20 text-primary border border-primary/30 font-bold px-1.5 py-0.5 rounded uppercase tracking-wide">
+              Draggable
+            </span>
+          )}
+        </div>
       </div>
       <div className="flex-1 overflow-auto scrollbar-thin">
         {children}
@@ -644,10 +648,14 @@ function JobsWidget({ data, totalApplications, isEditing }: { data: DashStats['j
 function SavedLinksWidget({
   data = [],
   isEditing,
+  onRefresh,
 }: {
   data?: DashStats['savedLinks'];
   isEditing?: boolean;
+  onRefresh?: () => void;
 }) {
+  const links = Array.isArray(data) ? data : [];
+
   const safeExternalHref = (raw: string | null) => {
     if (!raw) return null;
     try {
@@ -674,17 +682,41 @@ function SavedLinksWidget({
   };
 
   return (
-    <Widget title="Saved Links" icon={ExternalLink} isEditing={isEditing}>
-      {data.length === 0 ? (
-        <div className="flex flex-col items-center justify-center h-full text-center gap-1 py-2">
+    <Widget
+      title={`Saved Links${links.length > 0 ? ` (${links.length})` : ''}`}
+      icon={ExternalLink}
+      isEditing={isEditing}
+      headerAction={
+        <div className="flex items-center gap-2">
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              title="Refresh saved links"
+              className="text-muted-foreground hover:text-primary transition-colors"
+            >
+              <RotateCcw className="w-3 h-3" />
+            </button>
+          )}
+          <Link to="/resources" className="text-[10px] font-medium text-primary hover:underline">
+            Vault
+          </Link>
+        </div>
+      }
+    >
+      {links.length === 0 ? (
+        <div className="flex flex-col items-center justify-center h-full text-center gap-1.5 py-2">
           <p className="text-xs text-muted-foreground">No saved links yet.</p>
+          <p className="text-[10px] text-muted-foreground/80">
+            Save any open tab in the Chrome Extension&apos;s Link tab.
+          </p>
           <Link to="/resources" className="text-[11px] text-primary hover:underline font-medium">
             Open Resources Vault →
           </Link>
         </div>
       ) : (
         <div className="space-y-2">
-          {data.slice(0, 6).map((item) => {
+          {links.slice(0, 6).map((item) => {
             const href = safeExternalHref(item.url);
             const category = extractCategoryLabel(item);
             const host = getHost(item.url);
@@ -945,23 +977,40 @@ function normalizeLayoutBundle(raw: { layout?: LayoutItem[]; widgets?: WidgetCon
   if (!wList.some((w) => w?.id === 'savedLinks')) {
     wList.push({ id: 'savedLinks', type: 'SAVED_LINKS', visible: true, config: {} });
   }
-  const lList = (raw?.layout || []).filter((item) => item?.i !== 'emailEnquiries');
+  const lList = (raw?.layout || [])
+    .filter((item) => item?.i !== 'emailEnquiries')
+    .map((item) => ({ ...item }));
   if (!lList.some((l) => l?.i === 'gfg')) {
-    lList.push({ i: 'gfg', x: 0, y: 8, w: 12, h: 5 });
+    lList.push({ i: 'gfg', x: 0, y: 12, w: 12, h: 5 });
   }
-  const widgetRowY = lList
-    .filter((entry) => entry.i !== 'bloomRings' && entry.i !== 'focusTimer' && entry.i !== 'savedLinks')
-    .reduce((bottom, entry) => Math.max(bottom, entry.y + entry.h), 0);
+
+  const topRowIds = new Set(['priority', 'tasks', 'dsa', 'github', 'bloomRings', 'focusTimer', 'savedLinks']);
+  const anyFeaturedUncustomized = (['bloomRings', 'focusTimer', 'savedLinks'] as const).some((id) => {
+    const widget = wList.find((item) => item?.id === id);
+    return widget?.config?.gridCustomized !== true;
+  });
+
+  if (anyFeaturedUncustomized) {
+    const needsShift = lList.some((entry) => !topRowIds.has(entry.i) && entry.y >= 8 && entry.y < 12);
+    if (needsShift) {
+      for (const entry of lList) {
+        if (!topRowIds.has(entry.i) && entry.y >= 8) {
+          entry.y += 4;
+        }
+      }
+    }
+  }
+
   for (const [id, x] of [['bloomRings', 0], ['focusTimer', 4], ['savedLinks', 8]] as const) {
     const widget = wList.find((item) => item?.id === id);
     if (widget && widget.config?.visibilityCustomized !== true) widget.visible = true;
 
     const item = lList.find((entry) => entry?.i === id);
     if (widget?.config?.gridCustomized !== true) {
-      if (!item) lList.push({ i: id, x, y: widgetRowY, w: 4, h: 4 });
-      else Object.assign(item, { x, y: widgetRowY, w: 4, h: 4 });
+      if (!item) lList.push({ i: id, x, y: 8, w: 4, h: 4 });
+      else Object.assign(item, { x, y: 8, w: 4, h: 4 });
     } else if (!item) {
-      lList.push({ i: id, x, y: widgetRowY, w: 4, h: 4 });
+      lList.push({ i: id, x, y: 8, w: 4, h: 4 });
     }
   }
   return { layout: lList, widgets: wList.filter((widget) => widget?.id !== 'emailEnquiries') };
@@ -1000,6 +1049,23 @@ export function DashboardPage() {
       // ignore silent refresh failure
     }
   };
+
+  const lastFocusRefreshRef = useRef(0);
+  useEffect(() => {
+    const handleTabReturn = () => {
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastFocusRefreshRef.current < 3000) return;
+      lastFocusRefreshRef.current = now;
+      void refetchStats().catch(() => {});
+    };
+    window.addEventListener('focus', handleTabReturn);
+    document.addEventListener('visibilitychange', handleTabReturn);
+    return () => {
+      window.removeEventListener('focus', handleTabReturn);
+      document.removeEventListener('visibilitychange', handleTabReturn);
+    };
+  }, [refetchStats]);
 
   const handleLayoutChange = (newLayout: Layout) => {
     const mapped: LayoutItem[] = newLayout.map((item) => ({
@@ -1109,7 +1175,7 @@ export function DashboardPage() {
       case 'placement': return <PlacementWidget isEditing={isEditing} />;
       case 'jobs': return <JobsWidget data={stats.jobs} totalApplications={stats.totalJobApplications} isEditing={isEditing} />;
       case 'notes': return <NotesWidget data={stats.notes} isEditing={isEditing} />;
-      case 'savedLinks': return <SavedLinksWidget data={stats.savedLinks} isEditing={isEditing} />;
+      case 'savedLinks': return <SavedLinksWidget data={stats.savedLinks} isEditing={isEditing} onRefresh={refreshStatsOnly} />;
       case 'gfg': return <GFGWidget data={stats.gfg} isEditing={isEditing} />;
       case 'activityChart': return <ActivityChartWidget isEditing={isEditing} />;
       case 'bloomRings':

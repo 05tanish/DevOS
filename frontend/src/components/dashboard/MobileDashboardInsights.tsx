@@ -447,6 +447,58 @@ export function MobileDashboardInsights({ stats, onRefreshStats }: MobileDashboa
       </div>
 
 
+      {/* Saved Links from Extension & Vault */}
+      <div className="mobile-frosted-card rounded-[22px] p-4 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <ExternalLink className="w-3.5 h-3.5 text-[#E5A23C]" />
+            <span className="text-xs font-semibold text-[#F5F3EE]">
+              Saved Links{stats.savedLinks && stats.savedLinks.length > 0 ? ` (${stats.savedLinks.length})` : ''}
+            </span>
+          </div>
+          <Link to="/resources" className="text-[11px] text-[#E5A23C] font-medium">
+            View All
+          </Link>
+        </div>
+        {!stats.savedLinks || stats.savedLinks.length === 0 ? (
+          <div className="py-2 flex items-center justify-between gap-2 text-xs text-stone-400">
+            <span>No saved links yet. Save from extension or Resources.</span>
+            <Link to="/resources" className="text-[#E5A23C] font-semibold shrink-0">
+              Open
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {stats.savedLinks.slice(0, 5).map((item) => {
+              const catMatch = item.description?.match(/\[([^\]·]+?)(?:\s*·[^\]]+)?\]\s*$/);
+              const cat = catMatch?.[1]?.trim() || item.type || 'Link';
+              let href: string | null = null;
+              if (item.url) {
+                try {
+                  const u = new URL(item.url);
+                  if (u.protocol === 'http:' || u.protocol === 'https:') href = u.toString();
+                } catch {
+                  href = null;
+                }
+              }
+              return (
+                <div key={item.id} className="flex items-center justify-between gap-2 border-t border-white/10 pt-2 first:border-0 first:pt-0">
+                  {href ? (
+                    <a href={href} target="_blank" rel="noopener noreferrer" className="text-xs text-stone-200 hover:text-[#E5A23C] truncate flex-1 inline-flex items-center gap-1.5">
+                      <ExternalLink className="w-3 h-3 shrink-0 text-stone-400" />
+                      <span className="truncate">{item.title}</span>
+                    </a>
+                  ) : (
+                    <span className="text-xs text-stone-200 truncate flex-1">{item.title}</span>
+                  )}
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-stone-300 shrink-0">{cat}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Row 5: Important Projects & Active Priority Goal */}
       {(stats.priority?.active || projects.length > 0) && (
         <div className="mobile-frosted-card rounded-[22px] p-4 space-y-3">
@@ -538,46 +590,6 @@ export function MobileDashboardInsights({ stats, onRefreshStats }: MobileDashboa
           </p>
         </Link>
       </div>
-
-      {/* Saved Links from Extension & Vault */}
-      {stats.savedLinks && stats.savedLinks.length > 0 && (
-        <div className="mobile-frosted-card rounded-[22px] p-4 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#F5F3EE]">Saved Links</span>
-            <Link to="/resources" className="text-[11px] text-[#E5A23C] font-medium">
-              View All
-            </Link>
-          </div>
-          <div className="space-y-2">
-            {stats.savedLinks.slice(0, 4).map((item) => {
-              const catMatch = item.description?.match(/\[([^\]·]+?)(?:\s*·[^\]]+)?\]\s*$/);
-              const cat = catMatch?.[1]?.trim() || item.type || 'Link';
-              let href: string | null = null;
-              if (item.url) {
-                try {
-                  const u = new URL(item.url);
-                  if (u.protocol === 'http:' || u.protocol === 'https:') href = u.toString();
-                } catch {
-                  href = null;
-                }
-              }
-              return (
-                <div key={item.id} className="flex items-center justify-between gap-2 border-t border-white/10 pt-2 first:border-0 first:pt-0">
-                  {href ? (
-                    <a href={href} target="_blank" rel="noopener noreferrer" className="text-xs text-stone-200 hover:text-[#E5A23C] truncate flex-1 inline-flex items-center gap-1.5">
-                      <ExternalLink className="w-3 h-3 shrink-0 text-stone-400" />
-                      <span className="truncate">{item.title}</span>
-                    </a>
-                  ) : (
-                    <span className="text-xs text-stone-200 truncate flex-1">{item.title}</span>
-                  )}
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-stone-300 shrink-0">{cat}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* Row 7: AI Recommendation */}
       <button
