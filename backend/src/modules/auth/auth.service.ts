@@ -5,6 +5,7 @@ import { signToken, generateRandomToken, hashToken } from '../../utils/jwt';
 import { AppError } from '../../middleware/error.middleware';
 import { addDays } from 'date-fns';
 import * as redis from '../../services/redis.service';
+import { recordAuditEvent } from '../../services/audit.service';
 import type {
   RegisterDto,
   LoginDto,
@@ -166,19 +167,31 @@ export const resetPassword = async (dto: ResetPasswordDto) => {
 
   const hashedPassword = await hashPassword(dto.password);
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: {
-      password: hashedPassword,
-      passwordResetToken: null,
-      passwordResetExpiry: null,
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: user.id },
+      data: {
+        password: hashedPassword,
+        passwordResetToken: null,
+        passwordResetExpiry: null,
+      },
+    });
+    await tx.session.deleteMany({ where: { userId: user.id } });
+    // Immediately invalidate all Chrome Extension credentials after password reset
+    await tx.extensionToken.deleteMany({ where: { userId: user.id } });
   });
 
-  // Invalidate all sessions after password reset (Postgres + Redis)
-  const sessions = await prisma.session.findMany({ where: { userId: user.id }, select: { token: true } });
-  await Promise.all(sessions.map(s => redis.deleteSessionHash(s.token)));
-  await prisma.session.deleteMany({ where: { userId: user.id } });
+  // Flush session caches from Redis outside transaction
+  const sessions = await prisma.session.findMany({ where: { userId: user.id }, select: { token: true } }).catch(() => []);
+  await Promise.all(sessions.map((s) => redis.deleteSessionHash(s.token)));
+
+  await recordAuditEvent({
+    userId: user.id,
+    action: 'auth.password_reset',
+    resourceType: 'user',
+    resourceId: user.id,
+    metadata: { extensionTokensRevoked: true, sessionsRevoked: true },
+  });
 };
 
 export const changePassword = async (userId: string, dto: ChangePasswordDto) => {
@@ -189,15 +202,27 @@ export const changePassword = async (userId: string, dto: ChangePasswordDto) => 
   if (!isValid) throw new AppError('Current password is incorrect.', 400);
 
   const hashedPassword = await hashPassword(dto.newPassword);
-  await prisma.user.update({
-    where: { id: userId },
-    data: { password: hashedPassword },
+  const sessions = await prisma.session.findMany({ where: { userId }, select: { token: true } });
+
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: userId },
+      data: { password: hashedPassword },
+    });
+    await tx.session.deleteMany({ where: { userId } });
+    // Immediately invalidate all Chrome Extension credentials on password change
+    await tx.extensionToken.deleteMany({ where: { userId } });
   });
 
-  // Flush all sessions from Postgres + Redis
-  const sessions = await prisma.session.findMany({ where: { userId }, select: { token: true } });
-  await Promise.all(sessions.map(s => redis.deleteSessionHash(s.token)));
-  await prisma.session.deleteMany({ where: { userId } });
+  await Promise.all(sessions.map((s) => redis.deleteSessionHash(s.token)));
+
+  await recordAuditEvent({
+    userId,
+    action: 'auth.password_changed',
+    resourceType: 'user',
+    resourceId: userId,
+    metadata: { extensionTokensRevoked: true, sessionsRevoked: true },
+  });
 };
 
 export const getSessions = async (userId: string) => {

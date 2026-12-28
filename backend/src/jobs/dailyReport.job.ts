@@ -23,6 +23,7 @@ export const runDailyReportJob = async (targetUserId?: string) => {
 
     for (const user of users) {
       if (!user.profile?.notifEmail && !user.profile?.notifTelegram) continue;
+      try {
 
       // Generate and fetch snapshot for the target reporting day
       const snapshot = await generateDailySnapshot(user.id, reportDate);
@@ -131,6 +132,9 @@ export const runDailyReportJob = async (targetUserId?: string) => {
           });
         }
         await sendTelegramMessage(user.profile.telegramChatId, telegramMsg);
+      }
+      } catch (userErr) {
+        console.error(`❌ Daily report error for user ${user.id}:`, userErr);
       }
     }
 

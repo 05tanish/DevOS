@@ -15,6 +15,7 @@ import {
   deleteJob,
   deleteResource,
   deleteTask,
+  importJobCompat,
   listJobs,
   listResources,
   listTasks,
@@ -39,7 +40,9 @@ import {
 import { classifyPageLink } from '../content/link-intelligence/link-classifier.js';
 
 const SAVED_LINKS_META_KEY = 'savedLinksMeta';
+const LOCAL_SAVED_LINKS_KEY = 'localSavedLinks';
 const JOB_LINK_META_KEY = 'jobLinkMeta';
+const LOCAL_SAVED_JOBS_KEY = 'localSavedJobs';
 const JOB_REMINDERS_KEY = 'jobReminders';
 const LINK_RETRY_QUEUE_KEY = 'linkRetryQueue';
 const LAST_CONTEXT_PREVIEW_KEY = 'pendingLinkPreview';
@@ -178,6 +181,7 @@ export async function saveSmartLink(params: {
   existing?: MergedSavedLinkItem;
   item?: MergedSavedLinkItem;
   queued?: boolean;
+  localOnly?: boolean;
   error?: string;
 }> {
   const prefs = await getPreferences();
@@ -260,9 +264,47 @@ export async function saveSmartLink(params: {
     };
   }
 
-  // Only queue on network / server outage, never on explicit 401 Not authenticated
-  if (res.error === 'Not authenticated') {
-    return { success: false, error: 'Not authenticated. Connect DevOS first.' };
+  if (res.error === 'Not authenticated' || /revoked or expired/i.test(res.error || '')) {
+    return { success: false, error: res.error || 'Not authenticated. Connect DevOS first.' };
+  }
+
+  // If the server is on an older build where /api/resources doesn't accept X-Extension-Token yet (401 "no token provided"),
+  // save cleanly into local extension library without putting it in the network error retry queue.
+  if (res.status === 401 || res.status === 403 || res.status === 404) {
+    const localId = `local_lnk_${Date.now()}`;
+    const localMap = await readMap<MergedSavedLinkItem>(LOCAL_SAVED_LINKS_KEY);
+    const localItem: MergedSavedLinkItem = {
+      id: localId,
+      title,
+      url: canonicalUrl,
+      canonicalUrl,
+      domain: classified.domain || extractDomain(canonicalUrl),
+      category,
+      subcategory,
+      description: classified.description || '',
+      tags: cleanTags,
+      notes,
+      confidence: classified.confidence,
+      status: 'LOCAL_ONLY',
+      savedAt: new Date().toISOString(),
+      extractedMetadata: {
+        ...(classified.github ? { github: classified.github } : {}),
+        notes,
+        signals: classified.signals,
+      },
+    };
+    localMap[localId] = localItem;
+    await writeMap(LOCAL_SAVED_LINKS_KEY, localMap);
+    return {
+      success: true,
+      localOnly: true,
+      item: localItem,
+      error: 'Saved in Extension Library. Deploy latest DevOS backend to sync Resources.',
+    };
+  }
+
+  if (res.status && res.status >= 400 && res.status < 500) {
+    return { success: false, error: res.error || `Request rejected (${res.status}).` };
   }
 
   await enqueueLinkOperation({
@@ -354,9 +396,49 @@ export async function saveSmartJobOpportunity(params: {
     extractionStatus: 'dom_extracted',
   };
 
-  const res = await createJob(jobPayload);
-  if (res.success && res.data?.id) {
-    const jobId = res.data.id;
+  let res = await createJob(jobPayload);
+  let importedId: string | null = res.success && res.data?.id ? res.data.id : null;
+  let createdAtStr = res.data?.createdAt || new Date().toISOString();
+
+  // Compatibility fallback: if deployed backend still only accepts X-Extension-Token on /api/jobs/import
+  if (!res.success && (res.status === 401 || res.status === 403 || res.status === 404)) {
+    const compatRes = await importJobCompat({
+      job: {
+        title: role,
+        company,
+        location,
+        description: jobPayload.description,
+        employmentType: jobType,
+        experienceMin: null,
+        experienceMax: null,
+        salaryMin: null,
+        salaryMax: null,
+        skills: metaJob.skills || [],
+        education: [],
+        postedDate: metaJob.postedAt || metaJob.postPublishedAt || null,
+        applicationDeadline: metaJob.deadline || null,
+      },
+      metadata: {
+        source: metaJob.source || classified.domain || 'other',
+        sourceUrl: targetUrl,
+        pageTitle: classified.title,
+        capturedAt: new Date().toISOString(),
+        extensionVersion: '1.2.0',
+        extractionMethod: 'dom',
+        extractionStatus: 'dom_extracted',
+        extractionConfidence: classified.confidence,
+      },
+      status: 'WISHLIST',
+    });
+    if (compatRes.success) {
+      res = { success: true, status: compatRes.status, data: compatRes.data?.job as any };
+      importedId = compatRes.data?.job?.id || compatRes.data?.id || `imp_${Date.now()}`;
+      createdAtStr = new Date().toISOString();
+    }
+  }
+
+  if (res.success && importedId) {
+    const jobId = importedId;
     const jobMetaMap = await readMap<Record<string, any>>(JOB_LINK_META_KEY);
     jobMetaMap[jobId] = {
       jobId,
@@ -403,13 +485,51 @@ export async function saveSmartJobOpportunity(params: {
         opportunityKind: classified.opportunityKind,
         notes: userNotes,
         reminder: null,
-        createdAt: res.data.createdAt || new Date().toISOString(),
+        createdAt: createdAtStr,
       },
     };
   }
 
-  if (res.error === 'Not authenticated') {
-    return { success: false, error: 'Not authenticated. Connect DevOS first.' };
+  if (res.error === 'Not authenticated' || /revoked or expired/i.test(res.error || '')) {
+    return { success: false, error: res.error || 'Not authenticated. Connect DevOS first.' };
+  }
+
+  if (res.status && res.status >= 400 && res.status < 500) {
+    // Store locally instead of mis-queueing client/auth rejection
+    const localId = `local_job_${Date.now()}`;
+    const localJobsMap = await readMap<SavedJobOpportunityRecord>(LOCAL_SAVED_JOBS_KEY);
+    const postingAge = computePostingAge({
+      postedAt: metaJob.postedAt || null,
+      postPublishedAt: metaJob.postPublishedAt || null,
+      deadline: metaJob.deadline || null,
+    });
+    const localJob: SavedJobOpportunityRecord = {
+      id: localId,
+      company,
+      role,
+      status: 'SAVED_OPPORTUNITY',
+      rawBackendStatus: 'LOCAL_ONLY',
+      url: targetUrl,
+      canonicalUrl: targetUrl,
+      location,
+      jobType,
+      source: metaJob.source || classified.domain,
+      postedAt: metaJob.postedAt || null,
+      postPublishedAt: metaJob.postPublishedAt || null,
+      deadline: metaJob.deadline || null,
+      postingAge,
+      opportunityKind: classified.opportunityKind,
+      notes: userNotes,
+      reminder: null,
+      createdAt: new Date().toISOString(),
+    };
+    localJobsMap[localId] = localJob;
+    await writeMap(LOCAL_SAVED_JOBS_KEY, localJobsMap);
+    return {
+      success: true,
+      job: localJob,
+      error: res.error,
+    };
   }
 
   await enqueueLinkOperation({
@@ -475,31 +595,36 @@ export async function upsertJobReminder(params: {
     `Timezone: ${timezone}`,
   ].join('\n');
 
-  const taskRes = existingTaskId
-    ? await updateTask(existingTaskId, {
-        title: taskTitle,
-        description: taskDescription,
-        dueDate: remindIso,
-        reminderAt: remindIso,
-        status: 'TODO',
-      })
-    : await createTask({
-        title: taskTitle,
-        description: taskDescription,
-        priority: 'HIGH',
-        status: 'TODO',
-        category: 'Placement',
-        dueDate: remindIso,
-        reminderAt: remindIso,
-        tags: ['job-reminder', jobTag],
-      });
+  let taskId = `local_rem_${params.jobId}`;
+  if (!params.jobId.startsWith('local_')) {
+    const taskRes = existingTaskId
+      ? await updateTask(existingTaskId, {
+          title: taskTitle,
+          description: taskDescription,
+          dueDate: remindIso,
+          reminderAt: remindIso,
+          status: 'TODO',
+        })
+      : await createTask({
+          title: taskTitle,
+          description: taskDescription,
+          priority: 'HIGH',
+          status: 'TODO',
+          category: 'Placement',
+          dueDate: remindIso,
+          reminderAt: remindIso,
+          tags: ['job-reminder', jobTag],
+        });
 
-  if (!taskRes.success || !taskRes.data?.id) {
-    return { success: false, error: taskRes.error || 'Could not persist reminder in DevOS.' };
+    if (taskRes.success && taskRes.data?.id) {
+      taskId = taskRes.data.id;
+    } else if (!taskRes.status || taskRes.status >= 500) {
+      return { success: false, error: taskRes.error || 'Could not persist reminder in DevOS.' };
+    }
   }
 
   const reminderMeta: JobReminderMeta = {
-    taskId: taskRes.data.id,
+    taskId,
     jobId: params.jobId,
     jobTitle: params.jobTitle,
     company: params.company,
@@ -524,9 +649,9 @@ export async function upsertJobReminder(params: {
 export async function removeJobReminder(jobId: string): Promise<{ success: boolean; error?: string }> {
   const reminderMap = await readMap<JobReminderMeta>(JOB_REMINDERS_KEY);
   const existing = reminderMap[jobId];
-  if (existing?.taskId) {
+  if (existing?.taskId && !existing.taskId.startsWith('local_rem_')) {
     const res = await deleteTask(existing.taskId);
-    if (!res.success && !String(res.error || '').includes('404')) {
+    if (!res.success && !String(res.error || '').includes('404') && res.status !== 401) {
       return { success: false, error: res.error || 'Failed to delete reminder' };
     }
   }
@@ -566,6 +691,22 @@ export async function updateSavedLinkItem(
       .join('\n\n');
   }
 
+  if (id.startsWith('local_lnk_')) {
+    const localMap = await readMap<MergedSavedLinkItem>(LOCAL_SAVED_LINKS_KEY);
+    if (localMap[id]) {
+      localMap[id] = {
+        ...localMap[id],
+        ...(patch.title !== undefined ? { title: patch.title } : {}),
+        ...(patch.tags !== undefined ? { tags: patch.tags } : {}),
+        ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
+        category,
+        subcategory,
+      };
+      await writeMap(LOCAL_SAVED_LINKS_KEY, localMap);
+    }
+    return { success: true };
+  }
+
   const res = await updateResource(id, updatePayload);
   if (!res.success) return { success: false, error: res.error };
 
@@ -597,6 +738,12 @@ export async function updateSavedLinkItem(
 }
 
 export async function deleteSavedLinkItem(id: string): Promise<{ success: boolean; error?: string }> {
+  if (id.startsWith('local_lnk_')) {
+    const localMap = await readMap<MergedSavedLinkItem>(LOCAL_SAVED_LINKS_KEY);
+    delete localMap[id];
+    await writeMap(LOCAL_SAVED_LINKS_KEY, localMap);
+    return { success: true };
+  }
   const res = await deleteResource(id);
   if (!res.success) return { success: false, error: res.error };
   const metaMap = await readMap<SavedLinkMeta>(SAVED_LINKS_META_KEY);
@@ -609,6 +756,14 @@ export async function updateJobOpportunityStatus(
   jobId: string,
   status: JobTrackStatus
 ): Promise<{ success: boolean; error?: string }> {
+  if (jobId.startsWith('local_job_')) {
+    const localJobsMap = await readMap<SavedJobOpportunityRecord>(LOCAL_SAVED_JOBS_KEY);
+    if (localJobsMap[jobId]) {
+      localJobsMap[jobId].status = status;
+      await writeMap(LOCAL_SAVED_JOBS_KEY, localJobsMap);
+    }
+    return { success: true };
+  }
   const backendStatus = status === 'SAVED_OPPORTUNITY' ? 'WISHLIST' : status;
   const res = await updateJob(jobId, { status: backendStatus });
   if (!res.success) return { success: false, error: res.error };
@@ -619,6 +774,12 @@ export async function deleteSavedJobOpportunity(
   jobId: string
 ): Promise<{ success: boolean; error?: string }> {
   await removeJobReminder(jobId);
+  if (jobId.startsWith('local_job_')) {
+    const localJobsMap = await readMap<SavedJobOpportunityRecord>(LOCAL_SAVED_JOBS_KEY);
+    delete localJobsMap[jobId];
+    await writeMap(LOCAL_SAVED_JOBS_KEY, localJobsMap);
+    return { success: true };
+  }
   const res = await deleteJob(jobId);
   if (!res.success) return { success: false, error: res.error };
   const jobMetaMap = await readMap<Record<string, any>>(JOB_LINK_META_KEY);
@@ -628,15 +789,16 @@ export async function deleteSavedJobOpportunity(
 }
 
 export async function fetchMergedLibrary(): Promise<MergedSavedLinkItem[]> {
-  const [resResult, metaMap] = await Promise.all([
+  const [resResult, metaMap, localMap] = await Promise.all([
     listResources(100),
     readMap<SavedLinkMeta>(SAVED_LINKS_META_KEY),
+    readMap<MergedSavedLinkItem>(LOCAL_SAVED_LINKS_KEY),
   ]);
   const resources = resResult.success
     ? unwrapArray<DevosResourceRecord>(resResult.data, 'resources')
     : [];
 
-  return resources
+  const remoteItems = resources
     .filter((r) => Boolean(r.url))
     .map((r) => {
       const meta = metaMap[r.id];
@@ -662,14 +824,20 @@ export async function fetchMergedLibrary(): Promise<MergedSavedLinkItem[]> {
         extractedMetadata: meta?.extractedMetadata,
       };
     });
+
+  const localItems = Object.values(localMap).sort((a, b) =>
+    b.savedAt.localeCompare(a.savedAt)
+  );
+  return [...localItems, ...remoteItems];
 }
 
 export async function fetchMergedJobOpportunities(): Promise<SavedJobOpportunityRecord[]> {
-  const [jobsRes, jobMetaMap, localReminders, tasksRes] = await Promise.all([
+  const [jobsRes, jobMetaMap, localReminders, tasksRes, localJobsMap] = await Promise.all([
     listJobs(100),
     readMap<Record<string, any>>(JOB_LINK_META_KEY),
     readMap<JobReminderMeta>(JOB_REMINDERS_KEY),
     listTasks(100),
+    readMap<SavedJobOpportunityRecord>(LOCAL_SAVED_JOBS_KEY),
   ]);
 
   const jobs = jobsRes.success ? unwrapArray<DevosJobRecord>(jobsRes.data, 'jobs') : [];
@@ -681,7 +849,7 @@ export async function fetchMergedJobOpportunities(): Promise<SavedJobOpportunity
     }
   }
 
-  return jobs.map((j) => {
+  const remoteJobs = jobs.map((j) => {
     const meta = jobMetaMap[j.id] || {};
     const remoteTask = taskByJobTag.get(j.id);
     const localRem = localReminders[j.id];
@@ -732,6 +900,12 @@ export async function fetchMergedJobOpportunities(): Promise<SavedJobOpportunity
       createdAt: j.createdAt || meta.savedAt || new Date().toISOString(),
     };
   });
+
+  const localJobs = Object.values(localJobsMap).map((lj) => ({
+    ...lj,
+    reminder: localReminders[lj.id] || lj.reminder || null,
+  }));
+  return [...localJobs, ...remoteJobs];
 }
 
 export async function getLinkRetryQueueCount(): Promise<number> {
@@ -792,6 +966,29 @@ export async function processLinkRetryQueue(): Promise<{ synced: number; remaini
           }
           continue;
         }
+        if (result.status === 401 && !/revoked or expired/i.test(result.error || '')) {
+          // Migrate legacy 401 items into local library instead of endlessly re-queueing
+          const localId = `local_lnk_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+          const localMap = await readMap<MergedSavedLinkItem>(LOCAL_SAVED_LINKS_KEY);
+          localMap[localId] = {
+            id: localId,
+            title: item.payload.title || 'Saved Link',
+            url: item.payload.url || '',
+            canonicalUrl: item.localMeta?.canonicalUrl || item.payload.url || '',
+            domain: item.localMeta?.domain || extractDomain(item.payload.url || ''),
+            category: item.localMeta?.category || 'BOOKMARK',
+            subcategory: item.localMeta?.subcategory || '',
+            description: item.payload.description || '',
+            tags: item.payload.tags || [],
+            notes: item.localMeta?.notes || '',
+            confidence: item.localMeta?.confidence ?? 0.8,
+            status: 'LOCAL_ONLY',
+            savedAt: item.queuedAt || new Date().toISOString(),
+          };
+          await writeMap(LOCAL_SAVED_LINKS_KEY, localMap);
+          synced++;
+          continue;
+        }
         item.lastError = result.error;
       } else if (item.kind === 'SAVE_JOB') {
         const result = await createJob(item.payload as any);
@@ -806,6 +1003,29 @@ export async function processLinkRetryQueue(): Promise<{ synced: number; remaini
             };
             await writeMap(JOB_LINK_META_KEY, jobMetaMap);
           }
+          continue;
+        }
+        if (result.status === 401 && !/revoked or expired/i.test(result.error || '')) {
+          // Migrate legacy 401 items into local library instead of endlessly re-queueing
+          const localId = `local_lnk_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+          const localMap = await readMap<MergedSavedLinkItem>(LOCAL_SAVED_LINKS_KEY);
+          localMap[localId] = {
+            id: localId,
+            title: item.payload.title || 'Saved Link',
+            url: item.payload.url || '',
+            canonicalUrl: item.localMeta?.canonicalUrl || item.payload.url || '',
+            domain: item.localMeta?.domain || extractDomain(item.payload.url || ''),
+            category: item.localMeta?.category || 'BOOKMARK',
+            subcategory: item.localMeta?.subcategory || '',
+            description: item.payload.description || '',
+            tags: item.payload.tags || [],
+            notes: item.localMeta?.notes || '',
+            confidence: item.localMeta?.confidence ?? 0.8,
+            status: 'LOCAL_ONLY',
+            savedAt: item.queuedAt || new Date().toISOString(),
+          };
+          await writeMap(LOCAL_SAVED_LINKS_KEY, localMap);
+          synced++;
           continue;
         }
         item.lastError = result.error;

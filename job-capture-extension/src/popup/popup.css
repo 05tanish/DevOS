@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg-obsidian: #111210;
   --bg-graphite: #191a18;
   --bg-surface: #20211e;
@@ -36,33 +37,32 @@
 
 html, body {
   width: 400px;
-  max-width: 100vw;
-  min-height: 460px;
+  max-width: 400px;
+  height: auto;
   max-height: 590px;
   background: var(--bg-obsidian);
   color: var(--text-primary);
   font-family: var(--font);
   font-size: 12.5px;
-  line-height: 1.45;
+  line-height: 1.42;
   overflow-x: hidden;
+  overflow-y: auto;
   -webkit-font-smoothing: antialiased;
 }
 
-@media (max-width: 380px) {
+@media (max-width: 395px) {
   html, body {
-    width: 360px;
+    width: 100%;
+    min-width: 0;
   }
 }
 
 #app {
   display: flex;
   flex-direction: column;
-  min-height: 460px;
-  max-height: 590px;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 10px 12px 14px;
-  gap: 10px;
+  width: 100%;
+  padding: 0 12px 12px;
+  gap: 8px;
 }
 
 .hidden {
@@ -87,11 +87,15 @@ html, body {
 
 /* Header */
 .header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--bg-obsidian);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 8px;
+  padding: 10px 0 8px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -193,8 +197,11 @@ html, body {
 
 /* Primary Navigation */
 .mode-tabs {
+  position: sticky;
+  top: 49px;
+  z-index: 15;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 4px;
   padding: 3px;
   background: var(--bg-graphite);
@@ -356,11 +363,22 @@ html, body {
   gap: 8px;
 }
 
+.sticky-save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 12;
+  background: var(--bg-obsidian);
+  padding: 8px 0 2px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .connect-input-row,
 .paste-bar,
 .filter-bar,
-.action-row,
-.sticky-save-bar {
+.action-row {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -811,36 +829,163 @@ kbd {
 
 .af-pill {
   font-size: 10.5px;
-  padding: 2px 7px;
+  font-weight: 500;
+  padding: 2px 8px;
   border-radius: 999px;
   background: var(--bg-surface);
+  color: var(--text-secondary);
   border: 1px solid var(--border);
+}
+
+.af-pill.ready {
+  background: var(--success-soft);
+  color: var(--success);
+  border-color: rgba(52, 211, 153, 0.25);
+}
+
+.af-pill.uncertain {
+  background: var(--warning-soft);
+  color: var(--warning);
+  border-color: rgba(251, 191, 36, 0.25);
+}
+
+.af-pill.missing {
+  background: var(--error-soft);
+  color: var(--error);
+  border-color: rgba(248, 113, 113, 0.25);
 }
 
 .af-review-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  max-height: 250px;
+  gap: 7px;
+  max-height: 290px;
   overflow-y: auto;
 }
 
+.af-field-card,
 .af-field-row {
   background: var(--bg-graphite);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 7px 8px;
+  border-radius: var(--radius-md);
+  padding: 9px 10px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+}
+
+.af-field-card.ready {
+  border-left: 3px solid var(--success);
+}
+
+.af-field-card.uncertain {
+  border-left: 3px solid var(--warning);
+}
+
+.af-field-card.missing {
+  border-left: 3px solid var(--error);
 }
 
 .af-field-head {
   display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.af-field-head input[type="checkbox"] {
+  margin-top: 2px;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.af-field-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.af-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-bone);
+  word-break: break-word;
+}
+
+.af-field-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+  word-break: break-word;
+}
+
+.af-value-input {
+  width: 100%;
+  padding: 6px 9px;
+  background: var(--bg-obsidian);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: var(--font);
+  font-size: 12px;
+}
+
+.af-value-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.af-actions-row,
+.af-file-row {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  flex-wrap: wrap;
+}
+
+.af-actions-row .af-mini-select {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.af-file-inputs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.af-btn-secondary {
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-bone);
+  font-family: var(--font);
   font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.af-btn-secondary:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.af-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#afStatusBanner.error {
+  background: var(--error-soft);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fecaca;
 }
 
 .af-badge {
@@ -854,7 +999,38 @@ kbd {
 .af-badge.medium { color: var(--warning); background: var(--warning-soft); }
 .af-badge.low, .af-badge.missing { color: var(--error); background: var(--error-soft); }
 
-/* Legacy Capture Progress */
+/* Legacy Capture Progress & Page Status */
+.site-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-bone);
+}
+
+.page-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 500;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+
+.page-status.detected {
+  background: var(--success-soft);
+  color: var(--success);
+  border-color: rgba(52, 211, 153, 0.25);
+}
+
+.page-status.not-detected {
+  background: var(--warning-soft);
+  color: var(--warning);
+  border-color: rgba(251, 191, 36, 0.25);
+}
+
 .progress-step {
   display: flex;
   align-items: center;

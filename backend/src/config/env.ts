@@ -14,6 +14,9 @@ const envSchema = z.object({
   JWT_EXPIRY:     z.string().default('7d'),
   ALLOWED_EMAILS: z.string().default(''),
   AUTOFILL_ENCRYPTION_KEY: z.string().optional(),
+  AUTOFILL_KEY_ID: z.string().optional().default('k2'),
+  AUTOFILL_PREVIOUS_ENCRYPTION_KEYS: z.string().optional(),
+  ALLOW_LOCAL_PRIVATE_STORAGE: z.string().optional(),
 
   // App
   PORT:         z.string().default('8080').transform(Number),
@@ -73,6 +76,14 @@ if (!parsed.success) {
   console.error('❌ Invalid environment variables:');
   console.error(parsed.error.flatten().fieldErrors);
   process.exit(1);
+}
+
+if (parsed.data.NODE_ENV === 'production') {
+  const afKey = parsed.data.AUTOFILL_ENCRYPTION_KEY?.trim() || '';
+  if (afKey.length < 32) {
+    console.error('❌ AUTOFILL_ENCRYPTION_KEY must be set to at least 32 characters in production.');
+    process.exit(1);
+  }
 }
 
 export const env = parsed.data;

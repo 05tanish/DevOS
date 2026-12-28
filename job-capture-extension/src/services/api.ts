@@ -66,12 +66,12 @@ export async function apiRequest<T = any>(
   path: string,
   options: RequestInit = {},
   timeoutMs = 12000
-): Promise<{ success: boolean; data?: T; error?: string }> {
+): Promise<{ success: boolean; status?: number; data?: T; error?: string }> {
   const backendUrl = await getBackendUrl();
   const token = await getExtensionToken();
 
   if (!token) {
-    return { success: false, error: 'Not authenticated' };
+    return { success: false, status: 401, error: 'Not authenticated' };
   }
 
   const url = `${backendUrl}${path}`;
@@ -96,21 +96,47 @@ export async function apiRequest<T = any>(
     });
 
     if (response.status === 401) {
-      const errBody = await response.text().catch(() => '');
-      if (/invalid or expired (?:extension )?token|extension authentication failed/i.test(errBody)) {
-        await clearAuth();
-        return { success: false, error: 'Extension token revoked or expired. Please reconnect.' };
+      const errText = await response.text().catch(() => '');
+      let msg = errText;
+      try {
+        const parsed = JSON.parse(errText);
+        if (parsed?.message) msg = parsed.message;
+      } catch {
+        // plain text
       }
-      return { success: false, error: errBody || 'Unauthorized (401).' };
+      if (/invalid or expired (?:extension )?token|extension authentication failed/i.test(msg)) {
+        await clearAuth();
+        return {
+          success: false,
+          status: 401,
+          error: 'Extension token revoked or expired. Please reconnect.',
+        };
+      }
+      return {
+        success: false,
+        status: 401,
+        error: msg || 'Unauthorized (401).',
+      };
     }
 
     if (!response.ok) {
-      const text = await response.text();
-      return { success: false, error: `Server error: ${response.status} — ${text}` };
+      const text = await response.text().catch(() => '');
+      let msg = text;
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed?.message) msg = parsed.message;
+      } catch {
+        // plain text
+      }
+      return {
+        success: false,
+        status: response.status,
+        error: msg ? `Server error (${response.status}): ${msg}` : `Server error (${response.status})`,
+      };
     }
 
     const json = await response.json();
-    return { success: true, data: json.data ?? json };
+    return { success: true, status: response.status, data: json.data ?? json };
   } catch (err: unknown) {
     return { success: false, error: formatFetchError(err, backendUrl) };
   } finally {
@@ -360,6 +386,40 @@ export async function createJob(payload: {
   extractionStatus?: string;
 }) {
   return apiRequest<DevosJobRecord>('/api/jobs', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function importJobCompat(payload: {
+  job: {
+    title: string | null;
+    company: string | null;
+    location: string | null;
+    description: string | null;
+    employmentType: string | null;
+    experienceMin: null;
+    experienceMax: null;
+    salaryMin: null;
+    salaryMax: null;
+    skills: string[];
+    education: string[];
+    postedDate: string | null;
+    applicationDeadline: string | null;
+  };
+  metadata: {
+    source: string;
+    sourceUrl: string;
+    pageTitle: string;
+    capturedAt: string;
+    extensionVersion: string;
+    extractionMethod: 'dom';
+    extractionStatus: 'dom_extracted';
+    extractionConfidence: number;
+  };
+  status?: string;
+}) {
+  return apiRequest<{ job?: DevosJobRecord; id?: string }>('/api/jobs/import', {
     method: 'POST',
     body: JSON.stringify(payload),
   });

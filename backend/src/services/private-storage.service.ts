@@ -138,7 +138,14 @@ export async function storePrivateCaptureFile(
         originalName,
       };
     }
-    console.warn('Private Supabase upload failed; falling back to local private vault.');
+    console.warn('Private Supabase upload failed; checking local private vault fallback.');
+  }
+
+  if (env.NODE_ENV === 'production' && env.ALLOW_LOCAL_PRIVATE_STORAGE !== 'true') {
+    throw new AppError(
+      'Durable private storage (PRIVATE_SUPABASE_BUCKET) is required in production unless ALLOW_LOCAL_PRIVATE_STORAGE=true with a mounted persistent volume.',
+      503
+    );
   }
 
   const targetPath = resolveSafeLocalKey(storageKey);

@@ -445,6 +445,42 @@ test('link-library handles save, duplicate check, offline queueing, and non-dupl
   assert.equal(jobs.length, 0);
 });
 
+test('401 on un-updated /api/resources saves cleanly locally and /api/jobs falls back to /api/jobs/import', async () => {
+  const { storageData } = installChromeMocks();
+  storageData.extensionToken = 'ext_test_token_123';
+  storageData.backendUrl = 'https://devos.example.test';
+
+  let importedJobCalled = false;
+  (globalThis as any).fetch = async (url: string, init: RequestInit = {}) => {
+    const method = init.method || 'GET';
+    if (url.includes('/api/resources')) {
+      return new Response(JSON.stringify({ success: false, message: 'Unauthorized — no token provided' }), { status: 401 });
+    }
+    if (url.endsWith('/api/jobs') && method === 'POST') {
+      return new Response(JSON.stringify({ success: false, message: 'Unauthorized — no token provided' }), { status: 401 });
+    }
+    if (url.endsWith('/api/jobs/import') && method === 'POST') {
+      importedJobCalled = true;
+      return new Response(JSON.stringify({ success: true, data: { job: { id: 'imp_job_1', company: 'Stripe', role: 'SWE' } } }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ success: true, data: { jobs: [] } }), { status: 200 });
+  };
+
+  const lnk = classifyPageLink({ url: 'https://react.dev/learn', title: 'React Docs' }, NOW);
+  const res = await saveSmartLink({ classified: lnk });
+  assert.equal(res.success, true);
+  assert.equal(res.localOnly, true);
+  assert.equal(await getLinkRetryQueueCount(), 0);
+
+  const job = classifyPageLink({
+    url: 'https://boards.greenhouse.io/stripe/jobs/777',
+    jobDom: { title: 'SWE', company: 'Stripe', hasApplyButton: true },
+  }, NOW);
+  const jRes = await saveSmartJobOpportunity({ classified: job });
+  assert.equal(jRes.success, true);
+  assert.equal(importedJobCalled, true);
+});
+
 test('Popup & service-worker files follow MV3 & DOM-safety security invariants', () => {
   const popupFiles = ['src/popup/popup.ts', 'src/popup/link-views.ts'];
   for (const rel of popupFiles) {

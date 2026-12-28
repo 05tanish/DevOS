@@ -20,7 +20,7 @@ router.delete('/sessions/:sessionId', authenticate, authController.revokeSession
 
 // Extension Auth
 router.post('/extension-token', authenticate, extAuthController.generateExtensionToken);
-router.post('/extension-verify', extAuthController.verifyExtensionToken);
+router.post('/extension-verify', authLimiter, extAuthController.verifyExtensionToken);
 router.delete('/extension-token', authenticate, extAuthController.revokeExtensionToken);
 router.delete('/extension-token/:id', authenticate, extAuthController.revokeSpecificExtensionToken);
 router.patch('/extension-token/:id', authenticate, extAuthController.renameExtensionToken);

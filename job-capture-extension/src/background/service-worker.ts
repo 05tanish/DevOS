@@ -173,6 +173,13 @@ async function handleSaveFromTrigger(
       `${res.existing?.title || classified.title} (${classified.subcategory})`
     );
     await flashBadge('DUP', '#85877d');
+  } else if (res.localOnly) {
+    await notifyUser(
+      `lnk_${Date.now()}`,
+      `Saved in Extension · ${classified.subcategory || classified.category}`,
+      classified.title
+    );
+    await flashBadge('LOC', '#b99a68');
   } else if (res.queued) {
     await notifyUser(
       `q_${Date.now()}`,
@@ -218,10 +225,25 @@ chrome.commands.onCommand.addListener((command) => {
   })();
 });
 
+const EXTENSION_ONLY_PRIVILEGED_MESSAGES = new Set([
+  'CHECK_AUTH',
+  'CAPTURE_AND_SAVE',
+  'GET_PENDING_QUEUE',
+  'SAVE_SMART_LINK',
+  'SAVE_SMART_JOB',
+  'UPSERT_JOB_REMINDER',
+  'DELETE_JOB_REMINDER',
+]);
+
 // ─── Message Handler ───
 chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id) {
     sendResponse({ success: false, error: 'Unauthorized sender' });
+    return false;
+  }
+  // Prevent any webpage-hosted content script tab from invoking privileged token/API operations
+  if (sender.tab && EXTENSION_ONLY_PRIVILEGED_MESSAGES.has(message?.type)) {
+    sendResponse({ success: false, error: 'Privileged action forbidden from tab context' });
     return false;
   }
   (async () => {

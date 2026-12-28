@@ -4,6 +4,7 @@ import { sendSuccess, sendError } from '../../utils/response';
 import prisma from '../../config/database';
 import crypto from 'crypto';
 import { hashToken } from '../../utils/jwt';
+import { recordAuditEvent } from '../../services/audit.service';
 
 /**
  * POST /api/auth/extension-token
@@ -27,16 +28,31 @@ export const generateExtensionToken = async (
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 90);
 
-    await prisma.extensionToken.create({
+    const created = await prisma.extensionToken.create({
       data: {
         userId,
         token: tokenHash,
         name,
         expiresAt,
       },
+      select: { id: true, name: true, expiresAt: true },
     });
 
-    return sendSuccess(res, { token, expiresAt: expiresAt.toISOString() }, 'Extension token generated');
+    await recordAuditEvent({
+      userId,
+      action: 'auth.extension_token_created',
+      resourceType: 'extension_token',
+      resourceId: created.id,
+      metadata: { name: created.name, expiresAt: created.expiresAt.toISOString() },
+      ip: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+
+    return sendSuccess(
+      res,
+      { id: created.id, name: created.name, token, expiresAt: expiresAt.toISOString() },
+      'Extension token generated'
+    );
   } catch (err) {
     next(err);
   }
@@ -99,7 +115,15 @@ export const revokeExtensionToken = async (
 ) => {
   try {
     const userId = req.user!.userId;
-    await prisma.extensionToken.deleteMany({ where: { userId } });
+    const result = await prisma.extensionToken.deleteMany({ where: { userId } });
+    await recordAuditEvent({
+      userId,
+      action: 'auth.extension_tokens_revoked_all',
+      resourceType: 'extension_token',
+      metadata: { revokedCount: result.count },
+      ip: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
     return sendSuccess(res, null, 'Extension disconnected');
   } catch (err) {
     next(err);
@@ -144,7 +168,17 @@ export const revokeSpecificExtensionToken = async (
   try {
     const userId = req.user!.userId;
     const tokenId = req.params.id;
-    await prisma.extensionToken.deleteMany({ where: { userId, id: String(tokenId) } });
+    const result = await prisma.extensionToken.deleteMany({ where: { userId, id: String(tokenId) } });
+    if (result.count > 0) {
+      await recordAuditEvent({
+        userId,
+        action: 'auth.extension_token_revoked',
+        resourceType: 'extension_token',
+        resourceId: String(tokenId),
+        ip: req.ip,
+        userAgent: req.headers['user-agent'],
+      });
+    }
     return sendSuccess(res, null, 'Extension disconnected');
   } catch (err) {
     next(err);

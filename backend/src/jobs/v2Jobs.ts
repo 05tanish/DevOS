@@ -23,6 +23,7 @@ export const startDailyAIMentor = () => {
       const today = startOfDay(new Date());
 
       for (const user of users) {
+        try {
         // Gather today's data
         const [tasksCompleted, dsaToday, commits, applications] = await Promise.all([
           prisma.task.count({
@@ -66,6 +67,9 @@ export const startDailyAIMentor = () => {
           const message = formatAIMentorMessage(user.profile.name, report);
           await sendTelegramMessage(user.profile.telegramChatId, message);
         }
+        } catch (userErr) {
+          console.error(`❌ Daily AI mentor error for user ${user.id}:`, userErr);
+        }
       }
 
       console.log('✅ Daily AI mentor completed');
@@ -89,6 +93,7 @@ export const startWeeklyReview = () => {
       const weekEnd = endOfWeek(new Date());
 
       for (const user of users) {
+        try {
         // Gather week's data
         const [tasks, dsa, projects, commits, jobs, learning] = await Promise.all([
           prisma.task.count({
@@ -151,6 +156,9 @@ export const startWeeklyReview = () => {
         if (user.profile?.telegramChatId && user.profile?.notifTelegram) {
           const message = formatWeeklyReviewMessage(user.profile.name, review);
           await sendTelegramMessage(user.profile.telegramChatId, message);
+        }
+        } catch (userErr) {
+          console.error(`❌ Weekly review error for user ${user.id}:`, userErr);
         }
       }
 

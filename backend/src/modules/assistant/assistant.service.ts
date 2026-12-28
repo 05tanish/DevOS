@@ -4,6 +4,7 @@ import prisma from '../../config/database';
 import { env } from '../../config/env';
 import { AppError } from '../../middleware/error.middleware';
 import { recordAuditEvent } from '../../services/audit.service';
+import { fetchAiWithResilience } from '../../utils/aiHttp';
 import { ASSISTANT_TOOLS, getTomorrowIsoDate } from './assistant.registry';
 import { Prisma } from '@prisma/client';
 
@@ -169,7 +170,7 @@ async function planAssistantTurn(
         .map((m) => `${m.role}: ${m.content.slice(0, 500)}`)
         .join('\n');
 
-      const response = await fetch(
+      const response = await fetchAiWithResilience(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
         {
           method: 'POST',
@@ -190,21 +191,21 @@ async function planAssistantTurn(
               responseMimeType: 'application/json',
             },
           }),
-        }
+        },
+        { provider: `gemini:${model}`, timeoutMs: 18_000, maxRetries: 1 }
       );
 
-      if (response.ok) {
-        const json = (await response.json()) as any;
-        const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text) {
-          const parsed = PlannerResponseSchema.safeParse(JSON.parse(text));
-          if (parsed.success) {
-            return {
-              reply: parsed.data.reply,
-              toolCall: parsed.data.toolCall ?? null,
-              provider: `gemini:${model}`,
-            };
-          }
+      const json = (await response.json()) as any;
+      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (text) {
+        const cleaned = String(text).trim().replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+        const parsed = PlannerResponseSchema.safeParse(JSON.parse(cleaned));
+        if (parsed.success) {
+          return {
+            reply: parsed.data.reply,
+            toolCall: parsed.data.toolCall ?? null,
+            provider: `gemini:${model}`,
+          };
         }
       }
     } catch {
@@ -215,40 +216,43 @@ async function planAssistantTurn(
   if (env.OPENAI_API_KEY) {
     try {
       const model = env.OPENAI_MODEL || 'gpt-4o-mini';
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+      const response = await fetchAiWithResilience(
+        'https://api.openai.com/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+          },
+          body: JSON.stringify({
+            model,
+            temperature: 0.2,
+            max_tokens: 1000,
+            response_format: { type: 'json_object' },
+            messages: [
+              { role: 'system', content: systemPrompt },
+              ...recentMessages.slice(-6).map((m) => ({
+                role: (m.role === 'USER' ? 'user' : 'assistant') as 'user' | 'assistant',
+                content: m.content.slice(0, 500),
+              })),
+              { role: 'user', content: userMessage },
+            ],
+          }),
         },
-        body: JSON.stringify({
-          model,
-          temperature: 0.2,
-          max_tokens: 1000,
-          response_format: { type: 'json_object' },
-          messages: [
-            { role: 'system', content: systemPrompt },
-            ...recentMessages.slice(-6).map((m) => ({
-              role: (m.role === 'USER' ? 'user' : 'assistant') as 'user' | 'assistant',
-              content: m.content.slice(0, 500),
-            })),
-            { role: 'user', content: userMessage },
-          ],
-        }),
-      });
+        { provider: `openai:${model}`, timeoutMs: 18_000, maxRetries: 1 }
+      );
 
-      if (response.ok) {
-        const json = (await response.json()) as any;
-        const text = json?.choices?.[0]?.message?.content;
-        if (text) {
-          const parsed = PlannerResponseSchema.safeParse(JSON.parse(text));
-          if (parsed.success) {
-            return {
-              reply: parsed.data.reply,
-              toolCall: parsed.data.toolCall ?? null,
-              provider: `openai:${model}`,
-            };
-          }
+      const json = (await response.json()) as any;
+      const text = json?.choices?.[0]?.message?.content;
+      if (text) {
+        const cleaned = String(text).trim().replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+        const parsed = PlannerResponseSchema.safeParse(JSON.parse(cleaned));
+        if (parsed.success) {
+          return {
+            reply: parsed.data.reply,
+            toolCall: parsed.data.toolCall ?? null,
+            provider: `openai:${model}`,
+          };
         }
       }
     } catch {
@@ -302,6 +306,7 @@ export async function listConversations(userId: string) {
 }
 
 export async function getConversation(userId: string, conversationId: string) {
+  await recoverStaleAssistantActions(userId).catch(() => {});
   const conv = await prisma.assistantConversation.findFirst({
     where: { id: conversationId, userId },
     include: {
@@ -429,6 +434,8 @@ export async function sendAssistantMessage(params: {
           });
           finalReply = `Confirmation required before executing: ${summary}`;
         } else {
+          const leaseOwner = crypto.randomUUID();
+          const lockedUntil = new Date(Date.now() + 60_000);
           actionRecord = await prisma.assistantAction.create({
             data: {
               conversationId: conversation.id,
@@ -439,6 +446,9 @@ export async function sendAssistantMessage(params: {
               arguments: parsedArgs.data as Prisma.InputJsonValue,
               summary,
               idempotencyKey,
+              leaseOwner,
+              lockedUntil,
+              attemptCount: 1,
             },
           });
           try {
@@ -448,6 +458,8 @@ export async function sendAssistantMessage(params: {
               data: {
                 status: 'EXECUTED',
                 result: result as Prisma.InputJsonValue,
+                leaseOwner: null,
+                lockedUntil: null,
                 executedAt: new Date(),
               },
             });
@@ -466,6 +478,8 @@ export async function sendAssistantMessage(params: {
               where: { id: actionRecord.id },
               data: {
                 status: 'FAILED',
+                leaseOwner: null,
+                lockedUntil: null,
                 errorMessage: 'Tool execution failed',
               },
             });
@@ -555,11 +569,18 @@ export async function resolvePendingAction(params: {
     throw new AppError('Stored action arguments failed validation', 400);
   }
 
-  // Atomically claim the confirmed action before running a tool. A concurrent
-  // confirmation or retry after a process crash must not execute the write twice.
+  // Atomically claim the confirmed action with an execution lease before running a tool.
+  // Concurrent confirmations or retries after a process crash cannot execute the write twice.
+  const leaseOwner = crypto.randomUUID();
+  const lockedUntil = new Date(Date.now() + 60_000);
   const claimed = await prisma.assistantAction.updateMany({
     where: { id: action.id, userId, status: 'PENDING_CONFIRMATION' },
-    data: { status: 'EXECUTING' },
+    data: {
+      status: 'EXECUTING',
+      leaseOwner,
+      lockedUntil,
+      attemptCount: { increment: 1 },
+    },
   });
   if (claimed.count === 0) {
     const current = await prisma.assistantAction.findFirst({ where: { id: action.id, userId } });
@@ -574,6 +595,8 @@ export async function resolvePendingAction(params: {
       data: {
         status: 'EXECUTED',
         result: result as Prisma.InputJsonValue,
+        leaseOwner: null,
+        lockedUntil: null,
         executedAt: new Date(),
       },
     });
@@ -603,6 +626,8 @@ export async function resolvePendingAction(params: {
       where: { id: action.id },
       data: {
         status: 'FAILED',
+        leaseOwner: null,
+        lockedUntil: null,
         errorMessage: 'Tool execution failed',
       },
     });
@@ -610,7 +635,55 @@ export async function resolvePendingAction(params: {
   }
 }
 
+/**
+ * Reclaim stale EXECUTING actions whose lease expired (e.g. process crash mid-execution).
+ * Marks them FAILED atomically without re-running destructive side effects.
+ */
+export async function recoverStaleAssistantActions(userId?: string, now = new Date()) {
+  const legacyCutoff = new Date(now.getTime() - 120_000);
+  const stale = await prisma.assistantAction.findMany({
+    where: {
+      ...(userId ? { userId } : {}),
+      status: 'EXECUTING',
+      OR: [
+        { lockedUntil: { lt: now } },
+        { lockedUntil: null, updatedAt: { lt: legacyCutoff } },
+      ],
+    },
+    select: { id: true, userId: true, toolName: true, riskLevel: true },
+    take: 100,
+  });
+
+  if (stale.length === 0) return { recovered: 0 };
+
+  let recovered = 0;
+  for (const item of stale) {
+    const res = await prisma.assistantAction.updateMany({
+      where: { id: item.id, userId: item.userId, status: 'EXECUTING' },
+      data: {
+        status: 'FAILED',
+        leaseOwner: null,
+        lockedUntil: null,
+        errorMessage: 'Execution lease expired after server interruption. Please review before retrying.',
+      },
+    });
+    if (res.count > 0) {
+      recovered += res.count;
+      await recordAuditEvent({
+        userId: item.userId,
+        action: 'assistant.action_lease_expired',
+        resourceType: 'assistant_action',
+        resourceId: item.id,
+        status: 'FAILED',
+        metadata: { toolName: item.toolName, riskLevel: item.riskLevel },
+      }).catch(() => {});
+    }
+  }
+  return { recovered };
+}
+
 export async function listAssistantAuditActions(userId: string) {
+  await recoverStaleAssistantActions(userId).catch(() => {});
   return prisma.assistantAction.findMany({
     where: { userId },
     orderBy: { createdAt: 'desc' },

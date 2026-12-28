@@ -79,7 +79,7 @@ export function renderRecentLinksList(
     return;
   }
 
-  items.slice(0, 3).forEach((item) => {
+  items.slice(0, 2).forEach((item) => {
     const card = createEl('div', 'item-card');
     const head = createEl('div', 'item-card-head');
     head.appendChild(createEl('div', 'item-card-title', item.title));
@@ -117,7 +117,7 @@ export function renderRecentJobsList(
     return;
   }
 
-  jobs.slice(0, 3).forEach((job) => {
+  jobs.slice(0, 2).forEach((job) => {
     const card = createEl('div', 'item-card');
     const head = createEl('div', 'item-card-head');
     head.appendChild(createEl('div', 'item-card-title', `${job.role} · ${job.company}`));

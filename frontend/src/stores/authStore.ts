@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { AuthUser } from '../types';
+import { clearQueryCache } from '../lib/queryCache';
 
 interface AuthState {
   user: AuthUser | null;
@@ -23,6 +24,9 @@ export const useAuthStore = create<AuthState>((set) => ({
   setAuth: (user) =>
     set({ user, isAuthenticated: true, isLoading: false }),
   setUser: (user) => set({ user }),
-  logout: () => set({ user: null, isAuthenticated: false, isLoading: false }),
+  logout: () => {
+    clearQueryCache();
+    set({ user: null, isAuthenticated: false, isLoading: false });
+  },
   setLoading: (isLoading) => set({ isLoading }),
 }));
