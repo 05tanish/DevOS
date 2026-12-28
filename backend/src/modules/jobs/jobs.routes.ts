@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { authenticate } from '../../middleware/auth.middleware';
 import { extensionOrSessionAuth } from '../../middleware/extension-auth.middleware';
 import multer from 'multer';
 import * as c from './jobs.controller';
@@ -29,11 +28,11 @@ const upload = multer({
 // Extension import endpoint (accepts both extension token and session auth)
 router.post('/import', upload.single('screenshot'), extensionOrSessionAuth, importCtrl.importJobHandler);
 
-// Drag-and-drop screenshot upload endpoint (requires session auth)
-router.post('/extract-from-image', authenticate, upload.single('screenshot'), importCtrl.extractFromImageHandler);
+// Drag-and-drop screenshot upload endpoint
+router.post('/extract-from-image', extensionOrSessionAuth, upload.single('screenshot'), importCtrl.extractFromImageHandler);
 
-// All other routes require standard session auth
-router.use(authenticate);
+// All other routes accept both session auth and Chrome extension token
+router.use(extensionOrSessionAuth);
 
 // ─── Resume General Library ──────────────────────────────────────────────────
 // IMPORTANT: These MUST be declared before /:id routes to avoid Express

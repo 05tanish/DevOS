@@ -4,6 +4,8 @@
 import { extractJobFromPage } from './extractor.js';
 import { scanApplicationForm } from './autofill/field-recognizer.js';
 import { attachDocumentToFileInput, executeAutofillInstructions } from './autofill/dom-filler.js';
+import { inspectDocument } from './link-intelligence/dom-inspector.js';
+import { classifyPageLink } from './link-intelligence/link-classifier.js';
 import type { ExtensionMessage, ExtractionResult } from '../types/job.js';
 
 // Listen for messages from the service worker / popup
@@ -114,6 +116,17 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendRe
       sendResponse(res);
     } catch (err: any) {
       sendResponse({ success: false, error: err?.message || 'Failed to attach document' });
+    }
+    return false;
+  }
+
+  if (message.type === 'INSPECT_LINK_PAGE') {
+    try {
+      const inspection = inspectDocument(document, window.location.href);
+      const classification = classifyPageLink(inspection);
+      sendResponse({ success: true, data: { inspection, classification } });
+    } catch (err: any) {
+      sendResponse({ success: false, error: err?.message || 'Failed to inspect page' });
     }
     return false;
   }

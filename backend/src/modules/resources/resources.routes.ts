@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { authenticate } from '../../middleware/auth.middleware';
+import { extensionOrSessionAuth } from '../../middleware/extension-auth.middleware';
 import * as c from './resources.controller';
 
 const router = Router();
-router.use(authenticate);
+router.use(extensionOrSessionAuth);
 
 // Folder routes
 router.get('/folders', c.listFolders);
