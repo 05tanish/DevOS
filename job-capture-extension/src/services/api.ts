@@ -66,12 +66,12 @@ export async function apiRequest<T = any>(
   path: string,
   options: RequestInit = {},
   timeoutMs = 12000
-): Promise<{ success: boolean; data?: T; error?: string }> {
+): Promise<{ success: boolean; status?: number; data?: T; error?: string }> {
   const backendUrl = await getBackendUrl();
   const token = await getExtensionToken();
 
   if (!token) {
-    return { success: false, error: 'Not authenticated' };
+    return { success: false, status: 401, error: 'Not authenticated' };
   }
 
   const url = `${backendUrl}${path}`;
@@ -96,21 +96,47 @@ export async function apiRequest<T = any>(
     });
 
     if (response.status === 401) {
-      const errBody = await response.text().catch(() => '');
-      if (/invalid or expired (?:extension )?token|extension authentication failed/i.test(errBody)) {
-        await clearAuth();
-        return { success: false, error: 'Extension token revoked or expired. Please reconnect.' };
+      const errText = await response.text().catch(() => '');
+      let msg = errText;
+      try {
+        const parsed = JSON.parse(errText);
+        if (parsed?.message) msg = parsed.message;
+      } catch {
+        // plain text
       }
-      return { success: false, error: errBody || 'Unauthorized (401).' };
+      if (/invalid or expired (?:extension )?token|extension authentication failed/i.test(msg)) {
+        await clearAuth();
+        return {
+          success: false,
+          status: 401,
+          error: 'Extension token revoked or expired. Please reconnect.',
+        };
+      }
+      return {
+        success: false,
+        status: 401,
+        error: msg || 'Unauthorized (401).',
+      };
     }
 
     if (!response.ok) {
-      const text = await response.text();
-      return { success: false, error: `Server error: ${response.status} — ${text}` };
+      const text = await response.text().catch(() => '');
+      let msg = text;
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed?.message) msg = parsed.message;
+      } catch {
+        // plain text
+      }
+      return {
+        success: false,
+        status: response.status,
+        error: msg ? `Server error (${response.status}): ${msg}` : `Server error (${response.status})`,
+      };
     }
 
     const json = await response.json();
-    return { success: true, data: json.data ?? json };
+    return { success: true, status: response.status, data: json.data ?? json };
   } catch (err: unknown) {
     return { success: false, error: formatFetchError(err, backendUrl) };
   } finally {
@@ -237,4 +263,262 @@ export async function fetchDocumentBase64(docId: string): Promise<{
   } finally {
     clearTimeout(timer);
   }
+}
+
+// ─── Smart Link Saving, Resources, Jobs & Reminders API ───
+
+export async function checkBackendHealth(overrideUrl?: string): Promise<{
+  ok: boolean;
+  latencyMs?: number;
+  error?: string;
+}> {
+  const url = overrideUrl ? normalizeBackendUrl(overrideUrl) : await getBackendUrl();
+  const started = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(`${url}/health`, {
+      method: 'GET',
+      credentials: 'omit',
+      signal: controller.signal,
+    });
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+    return { ok: true, latencyMs: Date.now() - started };
+  } catch (err) {
+    return { ok: false, error: formatFetchError(err, url) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export interface DevosResourceRecord {
+  id: string;
+  title: string;
+  type: string;
+  url?: string | null;
+  tags?: string[];
+  description?: string | null;
+  status?: string | null;
+  isFavorite?: boolean;
+  createdAt?: string;
+}
+
+export async function listResources(limit = 100) {
+  return apiRequest<{ resources?: DevosResourceRecord[]; data?: DevosResourceRecord[] } | DevosResourceRecord[]>(
+    `/api/resources?limit=${limit}`
+  );
+}
+
+export async function createResource(payload: {
+  title: string;
+  type: string;
+  url: string;
+  tags?: string[];
+  description?: string;
+  status?: string;
+  isFavorite?: boolean;
+}) {
+  return apiRequest<DevosResourceRecord>('/api/resources', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateResource(
+  id: string,
+  payload: Partial<{
+    title: string;
+    type: string;
+    url: string;
+    tags: string[];
+    description: string;
+    status: string;
+    isFavorite: boolean;
+  }>
+) {
+  return apiRequest<DevosResourceRecord>(`/api/resources/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteResource(id: string) {
+  return apiRequest(`/api/resources/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export interface DevosJobRecord {
+  id: string;
+  company: string;
+  role: string;
+  jobUrl?: string | null;
+  sourceUrl?: string | null;
+  source?: string | null;
+  status: string;
+  location?: string | null;
+  employmentType?: string | null;
+  skills?: string[];
+  notes?: string | null;
+  description?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export async function listJobs(limit = 100) {
+  return apiRequest<{ jobs?: DevosJobRecord[]; data?: DevosJobRecord[] } | DevosJobRecord[]>(
+    `/api/jobs?limit=${limit}`
+  );
+}
+
+export async function createJob(payload: {
+  company: string;
+  role: string;
+  jobUrl?: string | null;
+  sourceUrl?: string | null;
+  source?: string | null;
+  status?: string;
+  location?: string | null;
+  employmentType?: string | null;
+  skills?: string[];
+  notes?: string | null;
+  description?: string | null;
+  extractionStatus?: string;
+}) {
+  return apiRequest<DevosJobRecord>('/api/jobs', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function importJobCompat(payload: {
+  job: {
+    title: string | null;
+    company: string | null;
+    location: string | null;
+    description: string | null;
+    employmentType: string | null;
+    experienceMin: null;
+    experienceMax: null;
+    salaryMin: null;
+    salaryMax: null;
+    skills: string[];
+    education: string[];
+    postedDate: string | null;
+    applicationDeadline: string | null;
+  };
+  metadata: {
+    source: string;
+    sourceUrl: string;
+    pageTitle: string;
+    capturedAt: string;
+    extensionVersion: string;
+    extractionMethod: 'dom';
+    extractionStatus: 'dom_extracted';
+    extractionConfidence: number;
+  };
+  status?: string;
+}) {
+  return apiRequest<{ job?: DevosJobRecord; id?: string }>('/api/jobs/import', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateJob(
+  id: string,
+  payload: Partial<{
+    company: string;
+    role: string;
+    status: string;
+    notes: string;
+    location: string;
+  }>
+) {
+  return apiRequest<DevosJobRecord>(`/api/jobs/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteJob(id: string) {
+  return apiRequest(`/api/jobs/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export interface DevosTaskRecord {
+  id: string;
+  title: string;
+  description?: string | null;
+  status: string;
+  priority: string;
+  category?: string | null;
+  dueDate?: string | null;
+  reminderAt?: string | null;
+  tags?: string[];
+}
+
+export async function listTasks(limit = 100) {
+  return apiRequest<{ tasks?: DevosTaskRecord[]; data?: DevosTaskRecord[] } | DevosTaskRecord[]>(
+    `/api/planner?limit=${limit}`
+  );
+}
+
+export async function createTask(payload: {
+  title: string;
+  description?: string;
+  priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  status?: 'TODO' | 'IN_PROGRESS' | 'DONE';
+  category?: string;
+  dueDate?: string;
+  reminderAt?: string;
+  tags?: string[];
+}) {
+  return apiRequest<DevosTaskRecord>('/api/planner', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateTask(
+  id: string,
+  payload: Partial<{
+    title: string;
+    description: string;
+    status: string;
+    priority: string;
+    dueDate: string;
+    reminderAt: string;
+    tags: string[];
+  }>
+) {
+  return apiRequest<DevosTaskRecord>(`/api/planner/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteTask(id: string) {
+  return apiRequest(`/api/planner/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function classifyLinkWithAi(payload: {
+  url: string;
+  title: string;
+  description?: string;
+  snippet?: string;
+}) {
+  return apiRequest<{
+    category: string;
+    subcategory?: string;
+    confidence?: number;
+    summary?: string;
+    opportunityKind?: string | null;
+  }>('/api/ai/classify-link', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }, 15000);
 }

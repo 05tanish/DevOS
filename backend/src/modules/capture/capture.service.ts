@@ -84,28 +84,43 @@ export async function createCaptureAndExtract(params: {
   }
 
   try {
-    // Privacy guard: never send private documents to external AI without explicit consent
-    if (category === 'DOCUMENT' && !aiConsentGranted) {
+    // Privacy guard: NEVER send any user upload (DOCUMENT, AUTO, or explicit category)
+    // to external AI providers unless explicit AI consent has been granted.
+    if (!aiConsentGranted) {
+      const safeFallbackCategory = category === 'AUTO' ? 'DOCUMENT' : category;
+      const privatePayload: Record<string, unknown> = {
+        detectedCategory: safeFallbackCategory,
+        confidence: 1,
+        title: stored.originalName,
+        summary: 'Stored privately without external AI processing (consent not granted).',
+      };
+
+      if (safeFallbackCategory === 'DOCUMENT') {
+        privatePayload.document = {
+          title: stored.originalName,
+          classification: documentType ?? 'GENERAL',
+          summary: null,
+          tags: [],
+        };
+      } else if (safeFallbackCategory === 'NOTE') {
+        privatePayload.note = { title: stored.originalName, content: '', category: null, tags: [] };
+      } else if (safeFallbackCategory === 'TASK') {
+        privatePayload.task = { title: stored.originalName, description: null, dueDate: null, priority: 'MEDIUM', projectName: null };
+      } else if (safeFallbackCategory === 'JOB') {
+        privatePayload.job = { company: null, role: null, description: null, location: null, workMode: 'UNKNOWN', salary: null, skills: [], experienceRequirements: null, applicationUrl: null, deadline: null };
+      } else if (safeFallbackCategory === 'DSA') {
+        privatePayload.dsa = { problemTitle: stored.originalName, problemStatement: null, platform: null, topic: null, difficulty: null, sourceUrl: null, notes: null };
+      }
+
       capture = await prisma.capture.update({
         where: { id: capture.id },
         data: {
           status: 'DRAFT',
-          detectedCategory: 'DOCUMENT',
+          detectedCategory: safeFallbackCategory,
           title: stored.originalName,
           rawSummary: 'Stored privately without external AI processing (consent not granted).',
           provider: 'private_only',
-          extractedData: {
-            detectedCategory: 'DOCUMENT',
-            confidence: 1,
-            title: stored.originalName,
-            summary: 'Private document stored safely',
-            document: {
-              title: stored.originalName,
-              classification: documentType ?? 'GENERAL',
-              summary: null,
-              tags: [],
-            },
-          } as Prisma.InputJsonValue,
+          extractedData: privatePayload as Prisma.InputJsonValue,
         },
         include: { attachments: true },
       });
@@ -115,6 +130,7 @@ export async function createCaptureAndExtract(params: {
         action: 'capture.created_private_only',
         resourceType: 'capture',
         resourceId: capture.id,
+        metadata: { requestedCategory: category, aiConsentGranted: false },
         ip,
         userAgent,
       });
@@ -190,13 +206,31 @@ export async function retryCaptureExtraction(userId: string, captureId: string, 
   const attachment = capture.attachments[0];
   if (!attachment) throw new AppError('No attachment found for capture', 404);
 
-  const consent = aiConsentGranted ?? capture.aiConsentGranted;
-  if (capture.category === 'DOCUMENT' && !consent) {
-    throw new AppError('Explicit AI consent is required before sending private documents to an AI provider.', 400);
+  // Consent must be explicitly granted (never inferred from a prior false or missing consent flag)
+  const consent = aiConsentGranted !== undefined ? aiConsentGranted === true : capture.aiConsentGranted === true;
+  if (!consent) {
+    await recordAuditEvent({
+      userId,
+      action: 'capture.retry_blocked_no_consent',
+      resourceType: 'capture',
+      resourceId: capture.id,
+      status: 'DENIED',
+      metadata: { category: capture.category },
+    });
+    throw new AppError('Explicit AI consent is required before sending captures to an external AI provider.', 400);
   }
 
   const buffer = await readPrivateCaptureFile(attachment.storageProvider, attachment.storageKey);
   const extraction = await extractCaptureContent(buffer, attachment.mimeType, capture.category);
+
+  await recordAuditEvent({
+    userId,
+    action: 'capture.retried',
+    resourceType: 'capture',
+    resourceId: capture.id,
+    status: extraction.success ? 'SUCCESS' : 'FAILED',
+    metadata: { category: capture.category, provider: extraction.provider },
+  });
 
   if (!extraction.success || !extraction.envelope) {
     const failed = await prisma.capture.update({

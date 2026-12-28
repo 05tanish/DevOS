@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { authenticate } from '../../middleware/auth.middleware';
+import { extensionOrSessionAuth } from '../../middleware/extension-auth.middleware';
 import * as c from './planner.controller';
 const router = Router();
-router.use(authenticate);
+router.use(extensionOrSessionAuth);
 router.get('/today', c.todayTasks);
 router.get('/', c.list);
 router.post('/', c.create);

@@ -102,7 +102,12 @@ export type MessageType =
   | 'ATTACH_RESUME_FILE'
   | 'RECORD_FILL_AUDIT'
   | 'SAVE_STEP_STATE'
-  | 'GET_STEP_STATE';
+  | 'GET_STEP_STATE'
+  | 'INSPECT_LINK_PAGE'
+  | 'SAVE_SMART_LINK'
+  | 'SAVE_SMART_JOB'
+  | 'UPSERT_JOB_REMINDER'
+  | 'DELETE_JOB_REMINDER';
 
 export interface ExtensionMessage {
   type: MessageType;

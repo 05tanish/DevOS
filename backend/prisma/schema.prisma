@@ -341,6 +341,7 @@ model Task {
   @@index([priorityId])
   @@index([status])
   @@index([dueDate])
+  @@index([userId, status, dueDate])
 }
 
 // ─────────────────────────────────────────────
@@ -457,6 +458,7 @@ model Job {
   @@index([sourceUrl])
   @@index([contactId])
   @@index([status, expiredAt])
+  @@index([userId, status])
 }
 
 enum JobTrack {
@@ -1567,6 +1569,9 @@ model AssistantAction {
   result         Json?
   errorMessage   String?
   idempotencyKey String
+  leaseOwner     String?
+  lockedUntil    DateTime?
+  attemptCount   Int                   @default(0)
   executedAt     DateTime?
   createdAt      DateTime              @default(now())
   updatedAt      DateTime              @updatedAt
@@ -1576,6 +1581,7 @@ model AssistantAction {
   @@unique([userId, idempotencyKey])
   @@index([conversationId, createdAt])
   @@index([userId, status])
+  @@index([status, lockedUntil])
 }
 
 // ─────────────────────────────────────────────

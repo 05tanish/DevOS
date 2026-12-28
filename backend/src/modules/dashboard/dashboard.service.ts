@@ -18,6 +18,7 @@ const DEFAULT_WIDGETS = [
   { id: 'placement', type: 'PLACEMENT_PROGRESS', visible: true, config: {} },
   { id: 'jobs', type: 'JOB_APPLICATIONS', visible: true, config: {} },
   { id: 'notes', type: 'NOTES_SUMMARY', visible: true, config: {} },
+  { id: 'savedLinks', type: 'SAVED_LINKS', visible: true, config: {} },
   { id: 'bloomRings', type: 'BLOOM_RINGS', visible: true, config: {} },
   { id: 'focusTimer', type: 'FOCUS_TIMER', visible: true, config: {} },
 ];
@@ -35,6 +36,7 @@ const DEFAULT_LAYOUT = [
   { i: 'placement', x: 4, y: 22, w: 4, h: 4 },
   { i: 'jobs', x: 8, y: 22, w: 4, h: 4 },
   { i: 'notes', x: 0, y: 26, w: 8, h: 4 },
+  { i: 'savedLinks', x: 8, y: 26, w: 4, h: 4 },
 ];
 
 export const getLayout = async (userId: string) => {
@@ -137,6 +139,7 @@ export const getStats = async (userId: string) => {
     activePriority,
     nextPriority,
     userProfile,
+    savedLinks,
   ] = await Promise.all([
     prisma.task.count({
       where: {
@@ -197,6 +200,20 @@ export const getStats = async (userId: string) => {
       where: { userId },
       select: { gfgUsername: true },
     }),
+    prisma.resource.findMany({
+      where: { userId, url: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      take: 8,
+      select: {
+        id: true,
+        title: true,
+        url: true,
+        type: true,
+        tags: true,
+        description: true,
+        createdAt: true,
+      },
+    }),
   ]);
 
   const gfgStats = await fetchGfgStats(userProfile?.gfgUsername || 'tanishjwaha');
@@ -240,6 +257,7 @@ export const getStats = async (userId: string) => {
     reminders: {
       active: activeRemindersCount,
     },
+    savedLinks,
   };
 
   try {

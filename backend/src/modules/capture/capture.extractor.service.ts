@@ -1,4 +1,5 @@
 import { env } from '../../config/env';
+import { fetchAiWithResilience } from '../../utils/aiHttp';
 import {
   CaptureCategoryInput,
   ExtractionEnvelope,
@@ -103,35 +104,36 @@ async function extractWithGemini(
   const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
   const prompt = buildCapturePrompt(category);
 
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { inlineData: { mimeType, data: buffer.toString('base64') } },
-              { text: prompt },
-            ],
+  let response: Response;
+  try {
+    response = await fetchAiWithResilience(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { inlineData: { mimeType, data: buffer.toString('base64') } },
+                { text: prompt },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.1,
+            maxOutputTokens: 2048,
+            responseMimeType: 'application/json',
           },
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 2048,
-          responseMimeType: 'application/json',
-        },
-      }),
-    }
-  );
-
-  if (!response.ok) {
-    const status = response.status;
+        }),
+      },
+      { provider: `gemini:${model}`, timeoutMs: 25_000, maxRetries: 1 }
+    );
+  } catch (err: any) {
     return {
       success: false,
       provider: `gemini:${model}`,
-      error: `Gemini provider returned status ${status}`,
+      error: err?.message || 'Gemini provider unavailable',
     };
   }
 
@@ -167,34 +169,39 @@ async function extractWithOpenAI(
   const prompt = buildCapturePrompt(category);
   const dataUrl = `data:${mimeType};base64,${buffer.toString('base64')}`;
 
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${env.OPENAI_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.1,
-      max_tokens: 2000,
-      response_format: { type: 'json_object' },
-      messages: [
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: prompt },
-            { type: 'image_url', image_url: { url: dataUrl } },
-          ],
+  let response: Response;
+  try {
+    response = await fetchAiWithResilience(
+      'https://api.openai.com/v1/chat/completions',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${env.OPENAI_API_KEY}`,
         },
-      ],
-    }),
-  });
-
-  if (!response.ok) {
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          max_tokens: 2000,
+          response_format: { type: 'json_object' },
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: prompt },
+                { type: 'image_url', image_url: { url: dataUrl } },
+              ],
+            },
+          ],
+        }),
+      },
+      { provider: `openai:${model}`, timeoutMs: 25_000, maxRetries: 1 }
+    );
+  } catch (err: any) {
     return {
       success: false,
       provider: `openai:${model}`,
-      error: `OpenAI provider returned status ${response.status}`,
+      error: err?.message || 'OpenAI provider unavailable',
     };
   }
 

@@ -2,7 +2,13 @@ import prisma from '../../config/database';
 import { AppError } from '../../middleware/error.middleware';
 import { recordAuditEvent, listAuditEvents } from '../../services/audit.service';
 import { aiService } from '../../services/ai.service';
-import { decryptJson, decryptText, encryptJson, encryptText } from './autofill.crypto';
+import {
+  decryptJson,
+  decryptText,
+  decryptTextWithMeta,
+  encryptJson,
+  encryptText,
+} from './autofill.crypto';
 import {
   ApplicationProfilePayload,
   ApplicationProfilePayloadSchema,
@@ -52,8 +58,19 @@ export async function getApplicationProfile(userId: string) {
     };
   }
 
-  const decrypted = decryptJson<ApplicationProfilePayload>(record.encryptedPayload);
+  const decoded = decryptTextWithMeta(record.encryptedPayload);
+  const decrypted = JSON.parse(decoded.value) as ApplicationProfilePayload;
   const profile = ApplicationProfilePayloadSchema.parse(decrypted);
+
+  // Transparently migrate legacy v1 or rotated-key profile ciphertexts forward without disrupting reads
+  if (decoded.needsReencrypt || record.encryptionKeyVer < 2) {
+    const reencrypted = encryptJson(profile);
+    await prisma.applicationProfile.update({
+      where: { userId },
+      data: { encryptedPayload: reencrypted, encryptionKeyVer: 2 },
+    }).catch(() => {});
+  }
+
   return {
     exists: true,
     version: record.version,
@@ -95,6 +112,7 @@ export async function upsertApplicationProfile(
         data: {
           encryptedPayload,
           completeness,
+          encryptionKeyVer: 2,
           version: { increment: 1 },
         },
       })
@@ -103,6 +121,7 @@ export async function upsertApplicationProfile(
           userId,
           encryptedPayload,
           completeness,
+          encryptionKeyVer: 2,
           version: 1,
         },
       });

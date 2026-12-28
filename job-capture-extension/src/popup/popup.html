@@ -3,251 +3,342 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DevOS Job Capture</title>
+  <title>DevOS Career &amp; Link Assistant</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
   <div id="app">
-    <!-- Header -->
-    <div class="header">
-      <div class="header-title">
-        <img src="../../assets/icon-48.png" alt="DevOS" class="header-logo" />
-        <span>DevOS Job Capture</span>
+    <!-- Top Header -->
+    <header class="header">
+      <div class="logo-group">
+        <img src="../../assets/icon-48.png" alt="DevOS Emblem" class="logo-img" width="22" height="22" />
+        <div class="logo-titles">
+          <span class="logo-text">DevOS</span>
+          <span class="logo-sub">Career &amp; Link OS</span>
+        </div>
       </div>
-      <div class="header-actions">
-        <div class="connection-status" id="connectionStatus">
-          <span class="status-dot disconnected"></span>
-          <span id="connectionText">Not connected</span>
+      <div class="header-right">
+        <div class="connection-status" id="connectionStatus" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="connectionText">Offline</span>
         </div>
-        <button id="disconnectBtn" type="button" class="btn-link hidden" title="Disconnect or change server">Switch</button>
+        <button id="tabSettingsBtn" type="button" class="icon-btn hidden" title="Extension Settings" aria-label="Settings">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+        <button id="disconnectBtn" type="button" class="btn-link hidden" title="Disconnect account">Sign Out</button>
       </div>
-    </div>
+    </header>
 
-    <!-- Not Connected State -->
-    <div id="notConnectedView" class="view">
-      <div class="empty-state">
-        <div class="empty-logo-wrap">
-          <img src="../../assets/icon-48.png" alt="DevOS Emblem" class="empty-logo" />
+    <!-- Not Connected / Auth View -->
+    <main id="notConnectedView" class="view">
+      <div class="auth-hero">
+        <div class="auth-badge">Private Workspace Bridge</div>
+        <h1 class="auth-title">Connect to DevOS</h1>
+        <p class="auth-desc">
+          Capture jobs, save &amp; classify links, and autofill applications directly into DevOS.
+        </p>
+
+        <div class="preset-row" role="group" aria-label="Server presets">
+          <button type="button" id="presetProdBtn" class="preset-btn">Production</button>
+          <button type="button" id="presetLocalBtn" class="preset-btn">Local :4000</button>
         </div>
-        <p class="empty-heading">Connect to DevOS</p>
-        <p class="hint">Generate a token in DevOS Settings → Chrome Extension and choose your backend server.</p>
 
-        <div class="server-presets">
-          <button type="button" id="presetProdBtn" class="preset-btn">Production (Railway)</button>
-          <button type="button" id="presetLocalBtn" class="preset-btn">Local (:4000)</button>
-        </div>
-
-        <div class="field-stack">
+        <div class="field-group">
           <div class="field-label-row">
-            <label for="backendUrlInput" class="field-label">Backend Server URL</label>
+            <label for="backendUrlInput" class="field-label">DevOS Server URL</label>
             <span id="serverHealth" class="server-health">Checking…</span>
           </div>
           <input type="url" id="backendUrlInput" class="field-input" placeholder="https://devos-backend-production-6025.up.railway.app" />
         </div>
 
-        <div class="token-input-group">
-          <input type="text" id="tokenInput" placeholder="Paste extension token..." />
-          <button id="connectBtn" class="btn btn-primary btn-sm">Connect</button>
+        <div class="field-group">
+          <label for="tokenInput" class="field-label">Extension Token</label>
+          <div class="connect-input-row">
+            <input type="password" id="tokenInput" class="field-input" placeholder="Paste token from DevOS Settings…" autocomplete="off" />
+            <button id="connectBtn" type="button" class="btn btn-primary btn-sm">Connect</button>
+          </div>
         </div>
 
-        <div id="connectError" class="connect-error hidden"></div>
+        <p class="auth-hint">Generate your token inside DevOS → Settings → Browser Extension.</p>
+        <div id="connectError" class="alert-banner alert-error hidden" role="alert"></div>
       </div>
+    </main>
+
+    <!-- Primary 3-Tab Navigation Bar -->
+    <nav id="modeTabs" class="mode-tabs hidden" aria-label="Extension modules">
+      <button type="button" id="tabAutofillBtn" class="mode-tab active">Autofill</button>
+      <button type="button" id="tabCaptureBtn" class="mode-tab">Job Capture</button>
+      <button type="button" id="tabLinkBtn" class="mode-tab">Link Capture</button>
+    </nav>
+
+    <!-- Pending Offline Queue Banner -->
+    <div id="queueSection" class="queue-bar hidden" role="status">
+      <span class="queue-text"><strong id="queueCount">0</strong> pending sync</span>
+      <button id="syncNowBtn" type="button" class="btn btn-xs btn-ghost">Sync Now</button>
     </div>
 
-    <!-- Connected Mode Tabs -->
-    <div id="modeTabs" class="mode-tabs hidden">
-      <button type="button" id="tabAutofillBtn" class="mode-tab active">⚡ Autofill</button>
-      <button type="button" id="tabCaptureBtn" class="mode-tab">📥 Job Capture</button>
-    </div>
-
-    <!-- Autofill View -->
-    <div id="autofillView" class="view hidden">
-      <div class="section af-portal-bar">
-        <div class="af-portal-top">
+    <!-- TAB 1: AUTOFILL (Original Autofill Panel preserved) -->
+    <section id="autofillView" class="view hidden" aria-label="Autofill">
+      <div class="surface" id="afHeaderSection">
+        <div class="af-top-row">
           <div>
-            <div class="section-label">Active Portal</div>
+            <div class="field-label">Detected Portal</div>
             <div class="af-portal-name" id="afPortalName">Detecting…</div>
           </div>
           <select id="afSiteModeSelect" class="af-mini-select" title="Site access control">
             <option value="ASK_ALWAYS">Ask Always</option>
-            <option value="ALLOW">Allow Site</option>
-            <option value="BLOCK">Block Site</option>
+            <option value="ALLOW">Always Allow</option>
+            <option value="BLOCK">Blocked</option>
           </select>
         </div>
         <div id="afStepInfo" class="af-step-info hidden"></div>
       </div>
 
-      <div id="afBlockedNotice" class="connect-error hidden">
-        Autofill is blocked for this domain by your DevOS Site Policy. Switch access to "Ask Always" or "Allow Site" above to enable scanning.
+      <div id="afBlockedNotice" class="alert-banner alert-error hidden">
+        Autofill is paused for this domain per your site privacy policy.
       </div>
 
       <div id="afControlsWrap" class="af-controls-wrap">
         <button id="afScanBtn" type="button" class="btn btn-primary btn-full">
-          <span>🔍</span>
           <span id="afScanBtnText">Scan Application Form</span>
         </button>
 
         <div id="afSummaryPills" class="af-summary-pills hidden"></div>
 
-        <!-- Resume & Document Picker -->
-        <div id="afDocBox" class="section hidden">
-          <div class="section-label">Document Upload Inputs</div>
+        <div id="afDocBox" class="surface hidden">
           <div class="af-doc-row">
+            <label for="afDocSelect" class="field-label">Resume / Document</label>
             <select id="afDocSelect" class="af-select"></select>
           </div>
           <div id="afFileInputsList" class="af-file-inputs-list"></div>
         </div>
 
-        <!-- Field Review List -->
         <div id="afReviewList" class="af-review-list hidden"></div>
 
-        <!-- Execute Autofill Bar -->
         <div id="afExecuteBar" class="af-execute-bar hidden">
           <button id="afFillBtn" type="button" class="btn btn-primary btn-full">
-            <span>⚡</span>
             <span id="afFillBtnText">Autofill Selected Fields</span>
           </button>
         </div>
 
-        <div id="afStatusBanner" class="section hidden"></div>
+        <div id="afStatusBanner" class="surface hidden"></div>
       </div>
-    </div>
+    </section>
 
-    <!-- Main Capture View -->
-    <div id="captureView" class="view hidden">
-      <!-- Page Detection -->
-      <div class="section" id="pageInfo">
-        <div class="section-label">Current Page</div>
-        <div class="site-name" id="siteName">Detecting...</div>
-        <div class="page-status" id="pageStatus">
-          <span class="status-icon">⏳</span>
-          <span id="pageStatusText">Analyzing page...</span>
-        </div>
-      </div>
-
-      <!-- Capture Options -->
-      <div class="section" id="captureOptions">
-        <div class="form-group" style="margin-bottom: 12px;">
-          <div class="section-label">Job Status <span style="color:var(--error)">*</span></div>
-          <div class="radio-group" style="display:flex; gap:16px; font-size:13px;">
-            <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
-              <input type="radio" name="jobStatus" value="WISHLIST" checked /> Wishlist
-            </label>
-            <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
-              <input type="radio" name="jobStatus" value="APPLIED" /> Applied
-            </label>
+    <!-- TAB 2: JOB CAPTURE (Original 1-Click Capture & Save + Contact Capture preserved) -->
+    <section id="captureView" class="view hidden" aria-label="Job Capture">
+      <div class="surface" id="pageInfo">
+        <div class="card-top-row">
+          <div>
+            <div class="field-label">Detected Site</div>
+            <div class="site-name" id="siteName">Detecting...</div>
+          </div>
+          <div class="page-status" id="pageStatus">
+            <span class="status-icon" aria-hidden="true">•</span>
+            <span id="pageStatusText">Analyzing page...</span>
           </div>
         </div>
-        
-        <div class="form-group">
-          <div class="section-label">Link Contact (Optional)</div>
-          <select id="contactSelect" class="form-select" style="width:100%; padding:8px 10px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--bg-secondary); color:var(--text-primary); font-family:var(--font); outline:none;">
-            <option value="">Loading contacts...</option>
-          </select>
-        </div>
       </div>
 
-      <!-- Capture Button -->
-      <button id="captureBtn" class="btn btn-primary btn-full" disabled>
-        <span id="captureBtnIcon">📥</span>
-        <span id="captureBtnText">Capture & Save Job</span>
-      </button>
+      <div class="surface" id="captureOptions">
+        <div class="two-col">
+          <div class="field-group">
+            <label for="captureStatusSelect" class="field-label">Application Status</label>
+            <select id="captureStatusSelect" class="field-select">
+              <option value="WISHLIST">Saved / Wishlist</option>
+              <option value="APPLIED">Applied</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="contactSelect" class="field-label">Referred By (Optional)</label>
+            <select id="contactSelect" class="field-select">
+              <option value="">-- None --</option>
+            </select>
+          </div>
+        </div>
 
-      <!-- Progress Steps -->
-      <div id="progressSection" class="section hidden">
-        <div class="progress-step" id="stepDetect">
-          <span class="step-icon">⏳</span>
-          <span class="step-text">Detecting page</span>
-        </div>
-        <div class="progress-step" id="stepExtract">
-          <span class="step-icon">⏳</span>
-          <span class="step-text">Reading job information</span>
-        </div>
-        <div class="progress-step" id="stepValidate">
-          <span class="step-icon">⏳</span>
-          <span class="step-text">Validating data</span>
-        </div>
-        <div class="progress-step" id="stepScreenshot">
-          <span class="step-icon">⏳</span>
-          <span class="step-text">Screenshot capture</span>
-        </div>
-        <div class="progress-step" id="stepAI">
-          <span class="step-icon">⏳</span>
-          <span class="step-text">AI extraction</span>
-        </div>
-        <div class="progress-step" id="stepSave">
-          <span class="step-icon">⏳</span>
-          <span class="step-text">Saving to DevOS</span>
-        </div>
+        <button id="captureBtn" type="button" class="btn btn-primary btn-full" disabled>
+          <span id="captureBtnIcon" aria-hidden="true"></span>
+          <span id="captureBtnText">Capture &amp; Save Job</span>
+        </button>
+
+        <button id="openContactCaptureBtn" type="button" class="btn-link hidden">
+          Extract LinkedIn Profile as Contact
+        </button>
       </div>
 
-      <!-- Result -->
-      <div id="resultSection" class="section hidden">
+      <div id="progressSection" class="surface hidden">
+        <div class="progress-step" id="stepDetect"><span class="step-icon">•</span><span class="step-text">Detecting page</span></div>
+        <div class="progress-step" id="stepExtract"><span class="step-icon">•</span><span class="step-text">Reading job information</span></div>
+        <div class="progress-step" id="stepValidate"><span class="step-icon">•</span><span class="step-text">Validating data</span></div>
+        <div class="progress-step" id="stepScreenshot"><span class="step-icon">•</span><span class="step-text">Screenshot capture</span></div>
+        <div class="progress-step" id="stepAI"><span class="step-icon">•</span><span class="step-text">AI extraction fallback</span></div>
+        <div class="progress-step" id="stepSave"><span class="step-icon">•</span><span class="step-text">Saving to DevOS</span></div>
+      </div>
+
+      <div id="resultSection" class="surface hidden">
         <div id="resultContent"></div>
       </div>
-    </div>
+    </section>
 
-    <!-- Pending Queue Badge -->
-    <div id="queueSection" class="section hidden">
-      <div class="queue-badge">
-        <span>📤</span>
-        <span id="queueCount">0</span> pending sync
-        <button id="syncNowBtn" class="btn btn-sm btn-ghost">Sync Now</button>
-      </div>
-    </div>
-
-    <!-- Contact Capture View -->
-    <div id="contactCaptureView" class="view hidden">
-      <div class="section">
-        <div class="section-label">Extract Contact</div>
-        <div style="margin-bottom: 12px; font-size: 13px; color: var(--text-secondary);">
-          Found a LinkedIn profile. Please review the extracted details:
+    <!-- LINKEDIN CONTACT CAPTURE SUBVIEW (Inside Job Capture when on linkedin.com/in/) -->
+    <section id="contactCaptureView" class="view hidden" aria-label="LinkedIn Contact Capture">
+      <div class="surface">
+        <div class="section-head">
+          <h3 class="section-title">Save LinkedIn Contact</h3>
+          <button id="contactBackBtn" type="button" class="btn-link">Job Capture</button>
         </div>
-        
-        <div class="form-group" style="margin-bottom: 12px;">
-          <label style="font-size:11px; color:var(--text-muted);">Name <span style="color:var(--error)">*</span></label>
-          <input type="text" id="contactName" class="form-input" style="width:100%; padding:8px; background:var(--bg-primary); border:1px solid var(--border); color:var(--text-primary); border-radius:var(--radius-sm);" />
+        <div class="field-group">
+          <label for="contactName" class="field-label">Name</label>
+          <input type="text" id="contactName" class="field-input" />
         </div>
-        <div class="form-group" style="margin-bottom: 12px;">
-          <label style="font-size:11px; color:var(--text-muted);">Role</label>
-          <input type="text" id="contactRole" class="form-input" style="width:100%; padding:8px; background:var(--bg-primary); border:1px solid var(--border); color:var(--text-primary); border-radius:var(--radius-sm);" />
+        <div class="two-col">
+          <div class="field-group">
+            <label for="contactRole" class="field-label">Role</label>
+            <input type="text" id="contactRole" class="field-input" />
+          </div>
+          <div class="field-group">
+            <label for="contactCompany" class="field-label">Company</label>
+            <input type="text" id="contactCompany" class="field-input" />
+          </div>
         </div>
-        <div class="form-group" style="margin-bottom: 12px;">
-          <label style="font-size:11px; color:var(--text-muted);">Company</label>
-          <input type="text" id="contactCompany" class="form-input" style="width:100%; padding:8px; background:var(--bg-primary); border:1px solid var(--border); color:var(--text-primary); border-radius:var(--radius-sm);" />
+        <div class="two-col">
+          <div class="field-group">
+            <label for="contactUrl" class="field-label">LinkedIn URL</label>
+            <input type="text" id="contactUrl" class="field-input" />
+          </div>
+          <div class="field-group">
+            <label for="contactRelation" class="field-label">Relation</label>
+            <select id="contactRelation" class="field-select">
+              <option value="RECRUITER">Recruiter</option>
+              <option value="HR">HR</option>
+              <option value="HIRING_MANAGER">Hiring Manager</option>
+              <option value="ALUMNI">Alumni</option>
+              <option value="SENIOR">Senior</option>
+              <option value="FRIEND">Friend</option>
+              <option value="COLLEAGUE">Colleague</option>
+              <option value="REFERRAL">Referral</option>
+              <option value="COMPANY_EMPLOYEE">Company Employee</option>
+              <option value="DEVELOPER">Developer</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </div>
         </div>
-        <div class="form-group" style="margin-bottom: 12px;">
-          <label style="font-size:11px; color:var(--text-muted);">LinkedIn URL</label>
-          <input type="text" id="contactUrl" class="form-input" style="width:100%; padding:8px; background:var(--bg-primary); border:1px solid var(--border); color:var(--text-primary); border-radius:var(--radius-sm);" />
-        </div>
-        <div class="form-group" style="margin-bottom: 16px;">
-          <label style="font-size:11px; color:var(--text-muted);">Relation</label>
-          <select id="contactRelation" class="form-select" style="width:100%; padding:8px 10px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--bg-secondary); color:var(--text-primary); font-family:var(--font); outline:none;">
-            <option value="RECRUITER">Recruiter</option>
-            <option value="HR">HR</option>
-            <option value="HIRING_MANAGER">Hiring Manager</option>
-            <option value="ALUMNI">Alumni</option>
-            <option value="SENIOR">Senior</option>
-            <option value="FRIEND">Friend</option>
-            <option value="COLLEAGUE">Colleague</option>
-            <option value="REFERRAL">Referral</option>
-            <option value="COMPANY_EMPLOYEE">Company Employee</option>
-            <option value="DEVELOPER">Developer</option>
-            <option value="OTHER">Other</option>
-          </select>
-        </div>
-
-        <button id="saveContactBtn" class="btn btn-primary btn-full">
-          <span id="saveContactBtnIcon">👤</span>
+        <button id="saveContactBtn" type="button" class="btn btn-primary btn-full">
+          <span id="saveContactBtnIcon" aria-hidden="true"></span>
           <span id="saveContactBtnText">Save Contact</span>
         </button>
       </div>
-      
-      <div id="contactResultSection" class="section hidden">
+      <div id="contactResultSection" class="surface hidden">
         <div id="contactResultContent"></div>
       </div>
-    </div>
+    </section>
+
+    <!-- TAB 3: LINK CAPTURE (Capture open/shared link + category; displayed in DevOS Dashboard) -->
+    <section id="linkCaptureView" class="view hidden" aria-label="Link Capture">
+      <form id="pasteUrlForm" class="paste-bar" autocomplete="off">
+        <label for="pasteUrlInput" class="sr-only">Paste shared link</label>
+        <input id="pasteUrlInput" type="url" class="field-input flex-1" placeholder="Paste or share link…" />
+        <button id="pasteAnalyzeBtn" type="submit" class="btn btn-secondary btn-sm">Load</button>
+      </form>
+
+      <div id="linkDuplicateBox" class="alert-banner alert-warn hidden">
+        <div class="alert-body">
+          <strong>Already saved</strong>
+          <span id="linkDuplicateDesc">This link is already saved in your DevOS Dashboard.</span>
+        </div>
+      </div>
+
+      <div class="surface">
+        <div class="card-top-row">
+          <span id="anDomain" class="mono-pill">Inspecting page…</span>
+          <span id="anConfidenceBadge" class="confidence-pill conf-med">—</span>
+        </div>
+
+        <div class="field-group">
+          <label for="anTitleInput" class="field-label">Title</label>
+          <input id="anTitleInput" type="text" class="field-input" placeholder="Link title" />
+        </div>
+
+        <div class="field-group">
+          <label for="anCategorySelect" class="field-label">Category</label>
+          <select id="anCategorySelect" class="field-select"></select>
+        </div>
+
+        <div id="anSaveFeedback" class="alert-banner hidden" role="status"></div>
+
+        <button id="anSaveLinkBtn" type="button" class="btn btn-primary btn-full">Save Link</button>
+      </div>
+    </section>
+
+    <!-- SETTINGS SUBVIEW (Header Gear) -->
+    <section id="settingsView" class="view hidden" aria-label="Settings">
+      <div class="surface">
+        <div class="section-head">
+          <h3 class="section-title">DevOS Connection</h3>
+          <button id="settingsBackBtn" type="button" class="btn-link">Done</button>
+        </div>
+        <div class="preset-row">
+          <button type="button" id="setPresetProdBtn" class="preset-btn">Production</button>
+          <button type="button" id="setPresetLocalBtn" class="preset-btn">Local :4000</button>
+        </div>
+        <div class="field-group">
+          <div class="field-label-row">
+            <label for="setBackendUrlInput" class="field-label">Server URL</label>
+            <span id="setServerHealth" class="server-health">—</span>
+          </div>
+          <div class="connect-input-row">
+            <input type="url" id="setBackendUrlInput" class="field-input" />
+            <button type="button" id="setSaveUrlBtn" class="btn btn-secondary btn-sm">Apply</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="surface">
+        <h3 class="section-title">Preferences &amp; Privacy</h3>
+        <div class="field-group">
+          <label for="setDefaultReminder" class="field-label">Default Application Reminder</label>
+          <select id="setDefaultReminder" class="field-select">
+            <option value="tomorrow">Tomorrow (9:00 AM)</option>
+            <option value="today">Today (6:00 PM)</option>
+            <option value="3days">In 3 days</option>
+            <option value="7days">In 7 days</option>
+            <option value="none">None</option>
+          </select>
+        </div>
+
+        <label class="toggle-row">
+          <div class="toggle-copy">
+            <span class="toggle-title">AI Link Classification</span>
+            <span class="toggle-desc">Allow sending URL &amp; snippet to DevOS AI only when you click Refine.</span>
+          </div>
+          <input type="checkbox" id="setAiConsentToggle" />
+        </label>
+
+        <label class="toggle-row">
+          <div class="toggle-copy">
+            <span class="toggle-title">Duplicate Link Protection</span>
+            <span class="toggle-desc">Check canonical URL before saving to avoid duplicates.</span>
+          </div>
+          <input type="checkbox" id="setDuplicateToggle" />
+        </label>
+
+        <label class="toggle-row">
+          <div class="toggle-copy">
+            <span class="toggle-title">Desktop Notifications</span>
+            <span class="toggle-desc">Confirm context-menu saves and fire due application reminders.</span>
+          </div>
+          <input type="checkbox" id="setNotificationsToggle" />
+        </label>
+
+        <p class="field-hint">Shortcut: <kbd>Ctrl+Shift+S</kbd> (<kbd>Cmd+Shift+S</kbd> Mac) saves current page.</p>
+      </div>
+    </section>
   </div>
+
   <script src="popup.js"></script>
 </body>
 </html>

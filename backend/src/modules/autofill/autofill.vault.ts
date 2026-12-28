@@ -136,6 +136,13 @@ export async function storeEncryptedDocument(
     }
   }
 
+  if (env.NODE_ENV === 'production' && env.ALLOW_LOCAL_PRIVATE_STORAGE !== 'true') {
+    throw new AppError(
+      'Durable private vault storage (PRIVATE_SUPABASE_BUCKET) is required in production unless ALLOW_LOCAL_PRIVATE_STORAGE=true with a mounted persistent volume.',
+      503
+    );
+  }
+
   const targetPath = resolveSafeKey(storageKey);
   fs.mkdirSync(path.dirname(targetPath), { recursive: true, mode: 0o700 });
   fs.writeFileSync(targetPath, encryptedBytes, { mode: 0o600 });

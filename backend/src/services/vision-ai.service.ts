@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { fetchAiWithResilience } from '../utils/aiHttp';
 
 /**
  * Vision AI Service — Extracts structured job data from screenshots
@@ -38,7 +39,7 @@ class GeminiVisionProvider implements VisionAIProvider {
   private apiKey: string;
   private model: string;
 
-  constructor(apiKey: string, model = 'gemini-3.5-flash') {
+  constructor(apiKey: string, model = env.GEMINI_MODEL || 'gemini-2.5-flash') {
     this.apiKey = apiKey;
     this.model = model;
   }
@@ -51,7 +52,7 @@ class GeminiVisionProvider implements VisionAIProvider {
     const prompt = this.buildPrompt(partialData);
 
     try {
-      const response = await fetch(
+      const response = await fetchAiWithResilience(
         `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`,
         {
           method: 'POST',
@@ -76,7 +77,8 @@ class GeminiVisionProvider implements VisionAIProvider {
               responseMimeType: 'application/json',
             },
           }),
-        }
+        },
+        { provider: `gemini-vision:${this.model}`, timeoutMs: 25_000, maxRetries: 1 }
       );
 
       if (!response.ok) {

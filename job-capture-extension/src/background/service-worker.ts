@@ -18,13 +18,232 @@ import {
   setExtensionToken,
   formatFetchError,
 } from '../services/api.js';
+import {
+  processLinkRetryQueue,
+  removeJobReminder,
+  saveSmartJobOpportunity,
+  saveSmartLink,
+  setPendingLinkPreview,
+  upsertJobReminder,
+} from '../services/link-library.js';
+import { getPreferences } from '../services/preferences.js';
+import { classifyPageLink } from '../content/link-intelligence/link-classifier.js';
+import type { ClassifiedLinkResult } from '../types/link.js';
 
-const EXTENSION_VERSION = '1.0.0';
+const EXTENSION_VERSION = '1.2.0';
+const NOTIFICATION_ICON = 'assets/icon-128.png';
+
+async function notifyUser(id: string, title: string, message: string): Promise<void> {
+  try {
+    const prefs = await getPreferences();
+    if (!prefs.browserNotifications) return;
+    await chrome.notifications.create(id, {
+      type: 'basic',
+      iconUrl: chrome.runtime.getURL(NOTIFICATION_ICON),
+      title,
+      message: message.slice(0, 180),
+      priority: 1,
+    });
+  } catch (err) {
+    console.warn('[DevOS] Notification error:', err);
+  }
+}
+
+async function flashBadge(text: string, color = '#b99a68'): Promise<void> {
+  try {
+    await chrome.action.setBadgeText({ text });
+    await chrome.action.setBadgeBackgroundColor({ color });
+  } catch {
+    // ignore badge errors
+  }
+}
+
+async function setupContextMenus(): Promise<void> {
+  try {
+    await chrome.contextMenus.removeAll();
+    chrome.contextMenus.create({
+      id: 'save-link-to-devos',
+      title: 'Save link to DevOS',
+      contexts: ['link'],
+    });
+    chrome.contextMenus.create({
+      id: 'save-page-to-devos',
+      title: 'Save page to DevOS',
+      contexts: ['page', 'selection'],
+    });
+  } catch (err) {
+    console.warn('[DevOS] Context menu setup error:', err);
+  }
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  void setupContextMenus();
+  void ensureRetryAlarm();
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  void ensureRetryAlarm();
+});
+
+async function inspectTabWithContentScript(
+  tabId: number,
+  fallbackUrl: string,
+  fallbackTitle?: string
+): Promise<ClassifiedLinkResult> {
+  try {
+    let ready = false;
+    try {
+      await chrome.tabs.sendMessage(tabId, { type: 'PING' } as ExtensionMessage);
+      ready = true;
+    } catch {
+      ready = false;
+    }
+    if (!ready) {
+      await chrome.scripting.executeScript({
+        target: { tabId },
+        files: ['src/content/content.js'],
+      });
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const resp = await chrome.tabs.sendMessage(tabId, {
+      type: 'INSPECT_LINK_PAGE',
+    } as ExtensionMessage);
+    if (resp?.success && resp?.data?.classification) {
+      return resp.data.classification as ClassifiedLinkResult;
+    }
+  } catch (err) {
+    console.warn('[DevOS] Content script link inspection fallback:', err);
+  }
+  return classifyPageLink({ url: fallbackUrl, title: fallbackTitle || null });
+}
+
+async function handleSaveFromTrigger(
+  url: string,
+  tabId?: number,
+  titleHint?: string,
+  isTargetLinkOnly = false
+): Promise<void> {
+  let classified: ClassifiedLinkResult;
+  if (!isTargetLinkOnly && typeof tabId === 'number' && /^https?:/i.test(url)) {
+    classified = await inspectTabWithContentScript(tabId, url, titleHint);
+  } else {
+    classified = classifyPageLink({ url, title: titleHint || null });
+  }
+
+  await setPendingLinkPreview(classified);
+
+  if (classified.isJobOpportunity && classified.confidence >= 0.72) {
+    const res = await saveSmartJobOpportunity({ classified });
+    if (res.duplicate) {
+      await notifyUser(
+        `dup_${Date.now()}`,
+        'Already Saved in DevOS Jobs',
+        `${classified.job?.title || classified.title} is already tracked.`
+      );
+      await flashBadge('DUP', '#85877d');
+    } else if (res.queued) {
+      await notifyUser(
+        `q_${Date.now()}`,
+        'Queued Offline for DevOS',
+        `${classified.title} will sync when DevOS is reachable.`
+      );
+      await flashBadge('1', '#f59e0b');
+    } else if (res.success) {
+      await notifyUser(
+        `job_${Date.now()}`,
+        'Job Opportunity Saved to DevOS',
+        `${res.job?.role || classified.title} · ${res.job?.company || 'Unknown'}`
+      );
+      await flashBadge('SAV', '#10b981');
+    } else {
+      await notifyUser(
+        `err_${Date.now()}`,
+        'Connect DevOS Extension',
+        res.error || 'Open DevOS popup to review and save.'
+      );
+    }
+    return;
+  }
+
+  const res = await saveSmartLink({ classified });
+  if (res.duplicate) {
+    await notifyUser(
+      `dup_${Date.now()}`,
+      'Already Saved in DevOS',
+      `${res.existing?.title || classified.title} (${classified.subcategory})`
+    );
+    await flashBadge('DUP', '#85877d');
+  } else if (res.localOnly) {
+    await notifyUser(
+      `lnk_${Date.now()}`,
+      `Saved in Extension · ${classified.subcategory || classified.category}`,
+      classified.title
+    );
+    await flashBadge('LOC', '#b99a68');
+  } else if (res.queued) {
+    await notifyUser(
+      `q_${Date.now()}`,
+      'Queued Offline for DevOS',
+      `${classified.title} will sync when DevOS is reachable.`
+    );
+    await flashBadge('1', '#f59e0b');
+  } else if (res.success) {
+    await notifyUser(
+      `lnk_${Date.now()}`,
+      `Saved · ${classified.subcategory || classified.category}`,
+      classified.title
+    );
+    await flashBadge('OK', '#10b981');
+  } else {
+    await notifyUser(
+      `err_${Date.now()}`,
+      'Connect DevOS Extension',
+      res.error || 'Open DevOS popup to sign in and save.'
+    );
+  }
+}
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  void (async () => {
+    if (info.menuItemId === 'save-link-to-devos' && info.linkUrl) {
+      const hint = info.selectionText || tab?.title || undefined;
+      await handleSaveFromTrigger(info.linkUrl, tab?.id, hint, true);
+    } else if (info.menuItemId === 'save-page-to-devos' && tab?.url) {
+      const hint = info.selectionText ? `${tab.title || ''} — ${info.selectionText}` : tab.title;
+      await handleSaveFromTrigger(tab.url, tab.id, hint, false);
+    }
+  })();
+});
+
+chrome.commands.onCommand.addListener((command) => {
+  if (command !== 'save-current-page') return;
+  void (async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.url && /^https?:/i.test(tab.url)) {
+      await handleSaveFromTrigger(tab.url, tab.id, tab.title, false);
+    }
+  })();
+});
+
+const EXTENSION_ONLY_PRIVILEGED_MESSAGES = new Set([
+  'CHECK_AUTH',
+  'CAPTURE_AND_SAVE',
+  'GET_PENDING_QUEUE',
+  'SAVE_SMART_LINK',
+  'SAVE_SMART_JOB',
+  'UPSERT_JOB_REMINDER',
+  'DELETE_JOB_REMINDER',
+]);
 
 // ─── Message Handler ───
 chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id) {
     sendResponse({ success: false, error: 'Unauthorized sender' });
+    return false;
+  }
+  // Prevent any webpage-hosted content script tab from invoking privileged token/API operations
+  if (sender.tab && EXTENSION_ONLY_PRIVILEGED_MESSAGES.has(message?.type)) {
+    sendResponse({ success: false, error: 'Privileged action forbidden from tab context' });
     return false;
   }
   (async () => {
@@ -40,7 +259,24 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
 
         case 'GET_PENDING_QUEUE':
           await processPendingQueue();
+          await processLinkRetryQueue();
           sendResponse({ success: true });
+          break;
+
+        case 'SAVE_SMART_LINK':
+          sendResponse(await saveSmartLink(message.payload));
+          break;
+
+        case 'SAVE_SMART_JOB':
+          sendResponse(await saveSmartJobOpportunity(message.payload));
+          break;
+
+        case 'UPSERT_JOB_REMINDER':
+          sendResponse(await upsertJobReminder(message.payload));
+          break;
+
+        case 'DELETE_JOB_REMINDER':
+          sendResponse(await removeJobReminder(String(message.payload?.jobId || '')));
           break;
 
         case 'GET_STEP_STATE': {
@@ -393,18 +629,41 @@ async function sendToBackendDirect(payload: JobImportPayload): Promise<any> {
   return await response.json();
 }
 
-// ─── Retry Alarm ───
+// ─── Retry & Reminder Alarms ───
 // Guard against duplicate alarm creation on service worker restarts
-chrome.alarms.get('retryQueue').then(existing => {
-  if (!existing) {
-    chrome.alarms.create('retryQueue', { periodInMinutes: 5 });
+async function ensureRetryAlarm(): Promise<void> {
+  try {
+    const existing = await chrome.alarms.get('retryQueue');
+    if (!existing) {
+      chrome.alarms.create('retryQueue', { periodInMinutes: 5 });
+    }
+  } catch (err) {
+    console.warn('[DevOS] Alarm registration failed:', err);
   }
-});
+}
 
-chrome.alarms.onAlarm.addListener(async (alarm) => {
-  if (alarm.name === 'retryQueue') {
-    await processPendingQueue();
-  }
+void ensureRetryAlarm();
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  void (async () => {
+    if (alarm.name === 'retryQueue') {
+      await processPendingQueue();
+      await processLinkRetryQueue();
+      return;
+    }
+    if (alarm.name.startsWith('job_rem_')) {
+      const jobId = alarm.name.slice('job_rem_'.length);
+      const store = await chrome.storage.local.get('jobReminders');
+      const rem = (store.jobReminders || {})[jobId];
+      if (rem) {
+        await notifyUser(
+          `rem_fire_${jobId}_${Date.now()}`,
+          'DevOS Application Reminder',
+          `Apply: ${rem.jobTitle} at ${rem.company}`
+        );
+      }
+    }
+  })();
 });
 
 // ─── Utilities ───

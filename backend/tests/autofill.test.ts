@@ -231,11 +231,12 @@ test.after(async () => {
 
 test('autofill-crypto: AES-256-GCM roundtrip & tamper detection for JSON and document buffers', () => {
   const cipher = cryptoMod.encryptText('Sensitive phone +91-9999999999');
-  assert.ok(cipher.startsWith('v1:'));
+  assert.ok(cipher.startsWith('v1:') || cipher.startsWith('v2:'));
   assert.equal(cryptoMod.decryptText(cipher), 'Sensitive phone +91-9999999999');
 
   const parts = cipher.split(':');
-  const tampered = `${parts[0]}:${parts[1]}:${parts[2]}:AAAA${parts[3].slice(4)}`;
+  parts[parts.length - 1] = `AAAA${parts[parts.length - 1].slice(4)}`;
+  const tampered = parts.join(':');
   assert.throws(() => cryptoMod.decryptText(tampered));
 
   const obj = cryptoMod.encryptJson({ personal: { firstName: 'Ada' }, skills: ['TypeScript'] });

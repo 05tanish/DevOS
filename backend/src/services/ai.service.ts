@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { fetchAiWithResilience } from '../utils/aiHttp';
 
 /**
  * AI Research Service
@@ -27,28 +28,32 @@ export const aiService = {
     try {
       const prompt = this.buildResearchPrompt(query);
       
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${env.OPENAI_API_KEY}`,
+      const response = await fetchAiWithResilience(
+        'https://api.openai.com/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${env.OPENAI_API_KEY}`,
+          },
+          body: JSON.stringify({
+            model: env.OPENAI_MODEL || 'gpt-4o-mini',
+            messages: [
+              {
+                role: 'system',
+                content: 'You are a technical research assistant helping developers learn new technologies. Provide clear, concise, and accurate information.',
+              },
+              {
+                role: 'user',
+                content: prompt,
+              },
+            ],
+            temperature: 0.7,
+            max_tokens: 1500,
+          }),
         },
-        body: JSON.stringify({
-          model: 'gpt-3.5-turbo',
-          messages: [
-            {
-              role: 'system',
-              content: 'You are a technical research assistant helping developers learn new technologies. Provide clear, concise, and accurate information.',
-            },
-            {
-              role: 'user',
-              content: prompt,
-            },
-          ],
-          temperature: 0.7,
-          max_tokens: 1500,
-        }),
-      });
+        { provider: 'openai:research', timeoutMs: 20_000, maxRetries: 1 }
+      );
 
       if (!response.ok) {
         throw new Error(`OpenAI API error: ${response.statusText}`);
@@ -147,42 +152,63 @@ Keep each section concise and practical.`;
   },
 
   /**
-   * Generic text generation using Gemini
+   * Generic text generation with bounded timeouts, retries, and Gemini -> OpenAI fallback.
    */
   async generateContent(prompt: string): Promise<string> {
-    if (!env.GEMINI_API_KEY) {
+    if (!env.GEMINI_API_KEY && !env.OPENAI_API_KEY) {
       throw new Error('GEMINI_API_KEY is not configured');
     }
 
-    try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${env.GEMINI_API_KEY}`,
+    if (env.GEMINI_API_KEY) {
+      const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
+      try {
+        const response = await fetchAiWithResilience(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.7 },
+            }),
+          },
+          { provider: `gemini:${model}`, timeoutMs: 20_000, maxRetries: 1 }
+        );
+
+        const result: any = await response.json();
+        const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) return text;
+      } catch (err) {
+        if (!env.OPENAI_API_KEY) throw err;
+        console.warn('Gemini content generation failed; falling back to OpenAI.');
+      }
+    }
+
+    if (env.OPENAI_API_KEY) {
+      const model = env.OPENAI_MODEL || 'gpt-4o-mini';
+      const response = await fetchAiWithResilience(
+        'https://api.openai.com/v1/chat/completions',
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+          },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.7 }
+            model,
+            messages: [{ role: 'user', content: prompt }],
+            temperature: 0.7,
+            max_tokens: 2048,
           }),
-        }
+        },
+        { provider: `openai:${model}`, timeoutMs: 20_000, maxRetries: 1 }
       );
-
-      if (!response.ok) {
-        const errText = await response.text();
-        throw new Error(`Gemini API error ${response.status}: ${errText}`);
-      }
-
-      const result: any = await response.json();
-      const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
-
-      if (!text) {
-        throw new Error('No content generated');
-      }
-
+      const data: any = await response.json();
+      const text = data.choices?.[0]?.message?.content;
+      if (!text) throw new Error('Empty response from OpenAI');
       return text;
-    } catch (error) {
-      console.error('AI content generation failed.');
-      throw error;
     }
+
+    throw new Error('No AI provider succeeded');
   }
 };

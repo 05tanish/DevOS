@@ -45,6 +45,7 @@ interface DashStats {
   books: { reading: { id: string; title: string; author?: string; currentPage: number; totalPages?: number }[]; count: number };
   notes: { pinned: number; total: number };
   reminders: { active: number };
+  savedLinks?: { id: string; title: string; url: string | null; type: string; tags?: string[]; description?: string | null; createdAt?: string }[];
 }
 
 interface WidgetConfig {
@@ -640,6 +641,85 @@ function JobsWidget({ data, totalApplications, isEditing }: { data: DashStats['j
   );
 }
 
+function SavedLinksWidget({
+  data = [],
+  isEditing,
+}: {
+  data?: DashStats['savedLinks'];
+  isEditing?: boolean;
+}) {
+  const safeExternalHref = (raw: string | null) => {
+    if (!raw) return null;
+    try {
+      const u = new URL(raw);
+      return u.protocol === 'http:' || u.protocol === 'https:' ? u.toString() : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const extractCategoryLabel = (item: NonNullable<DashStats['savedLinks']>[number]) => {
+    const match = item.description?.match(/\[([^\]·]+?)(?:\s*·[^\]]+)?\]\s*$/);
+    if (match?.[1]) return match[1].trim();
+    return item.type || 'Link';
+  };
+
+  const getHost = (raw: string | null) => {
+    if (!raw) return '';
+    try {
+      return new URL(raw).hostname.replace(/^www\./, '');
+    } catch {
+      return '';
+    }
+  };
+
+  return (
+    <Widget title="Saved Links" icon={ExternalLink} isEditing={isEditing}>
+      {data.length === 0 ? (
+        <div className="flex flex-col items-center justify-center h-full text-center gap-1 py-2">
+          <p className="text-xs text-muted-foreground">No saved links yet.</p>
+          <Link to="/resources" className="text-[11px] text-primary hover:underline font-medium">
+            Open Resources Vault →
+          </Link>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {data.slice(0, 6).map((item) => {
+            const href = safeExternalHref(item.url);
+            const category = extractCategoryLabel(item);
+            const host = getHost(item.url);
+            return (
+              <div key={item.id} className="flex items-start justify-between gap-2 py-1 border-b border-border/15 last:border-0">
+                <div className="min-w-0 flex-1">
+                  {href ? (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-medium text-foreground hover:text-primary truncate block"
+                    >
+                      {item.title}
+                    </a>
+                  ) : (
+                    <p className="text-xs font-medium text-foreground truncate">{item.title}</p>
+                  )}
+                  {host && <p className="text-[10px] text-muted-foreground truncate">{host}</p>}
+                </div>
+                <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 shrink-0">
+                  {category}
+                </Badge>
+              </div>
+            );
+          })}
+          <Link to="/resources" className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-medium pt-1">
+            All Saved Links <ArrowRight className="w-3 h-3" />
+          </Link>
+        </div>
+      )}
+    </Widget>
+  );
+}
+
 function NotesWidget({ data, isEditing }: { data: DashStats['notes']; isEditing?: boolean }) {
   return (
     <Widget title="Notes & Ideas" icon={FileText} isEditing={isEditing}>
@@ -862,14 +942,17 @@ function normalizeLayoutBundle(raw: { layout?: LayoutItem[]; widgets?: WidgetCon
   if (!wList.some((w) => w?.id === 'focusTimer')) {
     wList.push({ id: 'focusTimer', type: 'FOCUS_TIMER', visible: true, config: {} });
   }
+  if (!wList.some((w) => w?.id === 'savedLinks')) {
+    wList.push({ id: 'savedLinks', type: 'SAVED_LINKS', visible: true, config: {} });
+  }
   const lList = (raw?.layout || []).filter((item) => item?.i !== 'emailEnquiries');
   if (!lList.some((l) => l?.i === 'gfg')) {
     lList.push({ i: 'gfg', x: 0, y: 8, w: 12, h: 5 });
   }
   const widgetRowY = lList
-    .filter((entry) => entry.i !== 'bloomRings' && entry.i !== 'focusTimer')
+    .filter((entry) => entry.i !== 'bloomRings' && entry.i !== 'focusTimer' && entry.i !== 'savedLinks')
     .reduce((bottom, entry) => Math.max(bottom, entry.y + entry.h), 0);
-  for (const [id, x] of [['bloomRings', 0], ['focusTimer', 4]] as const) {
+  for (const [id, x] of [['bloomRings', 0], ['focusTimer', 4], ['savedLinks', 8]] as const) {
     const widget = wList.find((item) => item?.id === id);
     if (widget && widget.config?.visibilityCustomized !== true) widget.visible = true;
 
@@ -929,7 +1012,7 @@ export function DashboardPage() {
     if (isEditing) {
       setDraftLayout(mapped);
       setDraftWidgets((current) => (current ?? widgets).map((widget) => (
-        widget.id === 'bloomRings' || widget.id === 'focusTimer'
+        ['bloomRings', 'focusTimer', 'savedLinks'].includes(widget.id)
           ? { ...widget, config: { ...widget.config, gridCustomized: true } }
           : widget
       )));
@@ -943,7 +1026,7 @@ export function DashboardPage() {
         ? {
             ...w,
             visible: !w.visible,
-            config: ['bloomRings', 'focusTimer'].includes(widgetId)
+            config: ['bloomRings', 'focusTimer', 'savedLinks'].includes(widgetId)
               ? { ...w.config, visibilityCustomized: true }
               : w.config,
           }
@@ -1026,6 +1109,7 @@ export function DashboardPage() {
       case 'placement': return <PlacementWidget isEditing={isEditing} />;
       case 'jobs': return <JobsWidget data={stats.jobs} totalApplications={stats.totalJobApplications} isEditing={isEditing} />;
       case 'notes': return <NotesWidget data={stats.notes} isEditing={isEditing} />;
+      case 'savedLinks': return <SavedLinksWidget data={stats.savedLinks} isEditing={isEditing} />;
       case 'gfg': return <GFGWidget data={stats.gfg} isEditing={isEditing} />;
       case 'activityChart': return <ActivityChartWidget isEditing={isEditing} />;
       case 'bloomRings':
@@ -1149,6 +1233,8 @@ export function DashboardPage() {
                   ? 'Cadence Rings'
                   : w.id === 'focusTimer'
                   ? 'Focus Timer'
+                  : w.id === 'savedLinks'
+                  ? 'Saved Links'
                   : (w.id.charAt(0).toUpperCase() + w.id.slice(1))} Widget
               </button>
             ))}

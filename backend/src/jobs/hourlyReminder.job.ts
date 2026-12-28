@@ -18,6 +18,7 @@ export const runHourlyReminderJob = async () => {
       if (!user.profile?.notifTelegram || !user.profile.telegramChatId) {
         continue;
       }
+      try {
 
       const now = new Date();
       const interval = user.profile.telegramNotifInterval ?? 1;
@@ -133,13 +134,16 @@ export const runHourlyReminderJob = async () => {
 
       message += `<i>Reply with /tasks or /help to interact!</i>`;
 
-      console.log(`⏰ Sending hourly digest to ${user.email}`);
+      console.log(`⏰ Sending hourly digest to user ${user.id}`);
       await sendTelegramMessage(user.profile.telegramChatId, message);
 
       await prisma.profile.update({
         where: { id: user.profile.id },
         data: { lastTelegramSent: now },
       });
+      } catch (userErr) {
+        console.error(`❌ Hourly digest error for user ${user.id}:`, userErr);
+      }
     }
   } catch (error) {
     console.error('❌ Error in Hourly Reminder Job:', error);

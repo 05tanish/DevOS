@@ -16,6 +16,7 @@ jobs:
       DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/devos
       HEALTH_DATABASE_URL: postgresql://ci:ci@127.0.0.1:5433/devos_health
       JWT_SECRET: ci-only-secret-with-at-least-32-characters
+      AUTOFILL_ENCRYPTION_KEY: ci-only-autofill-key-with-at-least-32-chars
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,7 +24,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm ci --prefix job-capture-extension
+      - run: npx prisma validate --schema=backend/prisma/schema.prisma
       - run: npm run build --workspace devos-backend
       - run: npm test --workspace devos-backend
       - run: npm run lint --workspace frontend
       - run: npm run build --workspace frontend
+      - run: ./job-capture-extension/node_modules/.bin/tsc -p job-capture-extension/tsconfig.json --noEmit
+      - run: npm --prefix job-capture-extension run build
+      - run: npm --prefix job-capture-extension test

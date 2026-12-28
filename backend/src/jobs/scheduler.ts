@@ -9,6 +9,7 @@ import { runPlatformSyncJob } from './platformSync.job';
 import { isTriWeeklyCleanupDue, runDatabaseCleanupJob, runWeeklyTaskCleanupJob } from './cleanup.job';
 import { startDailyReportJob } from './dailyReport.job';
 import { runGlobalNotificationSweep } from '../modules/notifications/notifications.service';
+import { recoverStaleAssistantActions } from '../modules/assistant/assistant.service';
 import { runDistributedJob } from './distributedJob';
 
 export const initScheduler = () => {
@@ -69,8 +70,11 @@ export const initScheduler = () => {
   // V2 Jobs - Alert scanner, AI mentor, weekly review
   startV2Jobs();
 
-  // 7. In-App & Web Push Notification Sweep - Every 30 minutes
+  // 7. In-App & Web Push Notification Sweep + Stale Assistant Action Recovery - Every 30 minutes
   cron.schedule('*/30 * * * *', () => runDistributedJob('notification-sweep', async () => {
+    await recoverStaleAssistantActions().catch((err) => {
+      console.error('Stale assistant action recovery error:', err);
+    });
     await runGlobalNotificationSweep();
   }));
 
