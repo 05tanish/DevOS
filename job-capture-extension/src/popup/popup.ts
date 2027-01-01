@@ -15,6 +15,9 @@ import {
   setBackendUrl,
 } from '../services/api.js';
 import {
+  deleteSavedLinkItem,
+  fetchMergedJobOpportunities,
+  fetchMergedLibrary,
   findDuplicateSavedLink,
   getLinkRetryQueueCount,
   getPendingLinkPreview,
@@ -24,7 +27,14 @@ import {
 import { getPreferences, savePreferences } from '../services/preferences.js';
 import { classifyPageLink } from '../content/link-intelligence/link-classifier.js';
 import { initAutofillPanel } from './autofill-panel.js';
-import { clearEl, createEl, populateCategorySelect } from './link-views.js';
+import {
+  clearEl,
+  createEl,
+  formatJobStatusLabel,
+  populateCategorySelect,
+  renderEmptyState,
+  safeOpenExternalUrl,
+} from './link-views.js';
 
 type ActiveTabName = 'autofill' | 'capture' | 'link' | 'settings' | 'contact';
 
@@ -40,6 +50,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
 
 const $connectionStatus = $('connectionStatus');
 const $connectionText = $('connectionText');
+const $openAppBtn = $('openAppBtn') as HTMLButtonElement;
 const $tabSettingsBtn = $('tabSettingsBtn') as HTMLButtonElement;
 const $disconnectBtn = $('disconnectBtn') as HTMLButtonElement;
 
@@ -71,6 +82,7 @@ const $syncNowBtn = $('syncNowBtn') as HTMLButtonElement;
 
 // Original Job Capture DOM
 const $siteName = $('siteName');
+const $pageTitlePreview = $('pageTitlePreview');
 const $pageStatus = $('pageStatus');
 const $pageStatusText = $('pageStatusText');
 const $captureBtn = $('captureBtn') as HTMLButtonElement;
@@ -82,6 +94,8 @@ const $openContactCaptureBtn = $('openContactCaptureBtn') as HTMLButtonElement;
 const $progressSection = $('progressSection');
 const $resultSection = $('resultSection');
 const $resultContent = $('resultContent');
+const $recentJobsList = $('recentJobsList');
+const $refreshRecentJobsBtn = $('refreshRecentJobsBtn') as HTMLButtonElement;
 
 const steps: Record<string, HTMLElement> = {
   detect: $('stepDetect'),
@@ -104,17 +118,21 @@ const $saveContactBtnText = $('saveContactBtnText');
 const $contactResultSection = $('contactResultSection');
 const $contactResultContent = $('contactResultContent');
 
-// Link Capture DOM (minimal: open/shared URL + category -> Save to DevOS Dashboard)
+// Link Capture DOM (open/shared URL + category + optional note -> Save to DevOS Dashboard)
 const $pasteUrlForm = $('pasteUrlForm') as HTMLFormElement;
 const $pasteUrlInput = $('pasteUrlInput') as HTMLInputElement;
 const $linkDuplicateBox = $('linkDuplicateBox');
 const $linkDuplicateDesc = $('linkDuplicateDesc');
 const $anDomain = $('anDomain');
+const $anSubcategoryBadge = $('anSubcategoryBadge');
 const $anConfidenceBadge = $('anConfidenceBadge');
 const $anTitleInput = $('anTitleInput') as HTMLInputElement;
 const $anCategorySelect = $('anCategorySelect') as HTMLSelectElement;
+const $anNotesInput = $('anNotesInput') as HTMLInputElement;
 const $anSaveFeedback = $('anSaveFeedback');
 const $anSaveLinkBtn = $('anSaveLinkBtn') as HTMLButtonElement;
+const $recentLinksList = $('recentLinksList');
+const $refreshRecentLinksBtn = $('refreshRecentLinksBtn') as HTMLButtonElement;
 
 // Settings DOM
 const $settingsBackBtn = $('settingsBackBtn') as HTMLButtonElement;
@@ -240,6 +258,10 @@ async function switchTab(tab: ActiveTabName) {
 
   if (tab === 'autofill' && autofillHandle) {
     await autofillHandle.refresh();
+  } else if (tab === 'capture') {
+    void loadRecentJobsPreview();
+  } else if (tab === 'link') {
+    void loadRecentLinksPreview();
   } else if (tab === 'contact') {
     await startContactExtraction();
   }
@@ -263,10 +285,91 @@ async function refreshAllDataAndTab() {
   }
 
   void loadContacts();
+  void loadRecentJobsPreview();
+  void loadRecentLinksPreview();
   if (currentClassification) {
     await updateLinkDuplicateBanner(currentClassification);
   }
   await checkOfflineQueueStatus();
+}
+
+async function loadRecentJobsPreview() {
+  clearEl($recentJobsList);
+  $recentJobsList.appendChild(createEl('div', 'card-meta', 'Loading recent jobs…'));
+  try {
+    const jobs = await fetchMergedJobOpportunities();
+    clearEl($recentJobsList);
+    if (jobs.length === 0) {
+      renderEmptyState($recentJobsList, 'No captured jobs yet. Click Capture & Save Job above.');
+      return;
+    }
+    jobs.slice(0, 3).forEach((job) => {
+      const card = createEl('div', 'item-card');
+      const head = createEl('div', 'item-card-head');
+      const titleText = `${job.role || 'Role'} · ${job.company || 'Company'}`;
+      head.appendChild(createEl('div', 'item-card-title', titleText));
+      head.appendChild(createEl('span', 'status-pill pill-accent', formatJobStatusLabel(job.status)));
+      card.appendChild(head);
+
+      const meta = [job.source, job.location, job.postingAge?.label].filter(Boolean).join(' · ');
+      if (meta) card.appendChild(createEl('div', 'item-card-sub', meta));
+
+      if (job.url) {
+        const actions = createEl('div', 'item-card-actions');
+        const openBtn = createEl('button', 'btn-link', 'Open Job Link ↗');
+        openBtn.type = 'button';
+        openBtn.addEventListener('click', () => safeOpenExternalUrl(job.url));
+        actions.appendChild(openBtn);
+        card.appendChild(actions);
+      }
+      $recentJobsList.appendChild(card);
+    });
+  } catch {
+    renderEmptyState($recentJobsList, 'Could not load recent jobs right now.');
+  }
+}
+
+async function loadRecentLinksPreview() {
+  clearEl($recentLinksList);
+  $recentLinksList.appendChild(createEl('div', 'card-meta', 'Loading saved links…'));
+  try {
+    const items = await fetchMergedLibrary();
+    clearEl($recentLinksList);
+    if (items.length === 0) {
+      renderEmptyState($recentLinksList, 'No saved links yet. Save the active tab or paste a URL.');
+      return;
+    }
+    items.slice(0, 3).forEach((item) => {
+      const card = createEl('div', 'item-card');
+      const head = createEl('div', 'item-card-head');
+      head.appendChild(createEl('div', 'item-card-title', item.title));
+      head.appendChild(createEl('span', 'kind-pill', CATEGORY_LABELS[item.category] || item.category));
+      card.appendChild(head);
+
+      const sub = `${item.domain}${item.subcategory ? ` · ${item.subcategory}` : ''}`;
+      card.appendChild(createEl('div', 'item-card-sub', sub));
+
+      const actions = createEl('div', 'item-card-actions');
+      const openBtn = createEl('button', 'btn-link', 'Open Link ↗');
+      openBtn.type = 'button';
+      openBtn.addEventListener('click', () => safeOpenExternalUrl(item.url));
+
+      const delBtn = createEl('button', 'btn btn-xs btn-danger', 'Delete');
+      delBtn.type = 'button';
+      delBtn.addEventListener('click', async () => {
+        delBtn.disabled = true;
+        await deleteSavedLinkItem(item.id);
+        await loadRecentLinksPreview();
+      });
+
+      actions.appendChild(openBtn);
+      actions.appendChild(delBtn);
+      card.appendChild(actions);
+      $recentLinksList.appendChild(card);
+    });
+  } catch {
+    renderEmptyState($recentLinksList, 'Could not load recent links right now.');
+  }
 }
 
 async function checkOfflineQueueStatus() {
@@ -289,11 +392,14 @@ function showPageStatus(cls: 'detected' | 'not-detected', icon: string, text: st
 async function detectOriginalJobPage() {
   if (!currentTab?.id || !currentTab.url || !/^https?:/i.test(currentTab.url)) {
     $siteName.textContent = 'Unsupported Page';
+    $pageTitlePreview.textContent = 'Navigate to an http/https career page to capture.';
     showPageStatus('not-detected', '!', 'Open a webpage to capture');
     $captureBtn.disabled = true;
     $openContactCaptureBtn.classList.add('hidden');
     return;
   }
+
+  $pageTitlePreview.textContent = currentTab.title?.trim() || currentTab.url;
 
   try {
     const url = new URL(currentTab.url);
@@ -414,6 +520,7 @@ $captureBtn.addEventListener('click', async () => {
         ? `Already tracked: ${job?.role || job?.title || 'Job'} @ ${job?.company || 'Company'}`
         : `Captured: ${job?.role || job?.title || 'Job'} @ ${job?.company || 'Company'}`;
       $resultContent.appendChild(createEl('div', 'alert-banner alert-success', msg));
+      void loadRecentJobsPreview();
     } else {
       setStepState('save', 'error');
       $resultContent.appendChild(
@@ -540,7 +647,13 @@ async function updateLinkDuplicateBanner(classified: ClassifiedLinkResult) {
 async function loadClassificationIntoUI(classified: ClassifiedLinkResult) {
   currentClassification = classified;
   $anDomain.textContent = classified.domain;
-  $anConfidenceBadge.textContent = `${Math.round(classified.confidence * 100)}%`;
+  if (classified.subcategory) {
+    $anSubcategoryBadge.textContent = classified.subcategory;
+    $anSubcategoryBadge.classList.remove('hidden');
+  } else {
+    $anSubcategoryBadge.classList.add('hidden');
+  }
+  $anConfidenceBadge.textContent = `${Math.round(classified.confidence * 100)}% match`;
   $anConfidenceBadge.className = `confidence-pill ${
     classified.confidenceBand === 'high'
       ? 'conf-high'
@@ -551,6 +664,7 @@ async function loadClassificationIntoUI(classified: ClassifiedLinkResult) {
 
   $anTitleInput.value = classified.title;
   $anCategorySelect.value = classified.category;
+  $anNotesInput.value = '';
   $anSaveFeedback.classList.add('hidden');
   await updateLinkDuplicateBanner(classified);
 }
@@ -598,6 +712,7 @@ $anSaveLinkBtn.addEventListener('click', async () => {
     title: $anTitleInput.value.trim() || currentClassification.title,
     category: cat,
     subcategory: CATEGORY_LABELS[cat],
+    notes: $anNotesInput.value.trim(),
   });
   $anSaveLinkBtn.disabled = false;
 
@@ -605,11 +720,14 @@ $anSaveLinkBtn.addEventListener('click', async () => {
     showFeedback($anSaveFeedback, 'Already saved in your DevOS Dashboard.', 'warn');
   } else if (res.localOnly) {
     showFeedback($anSaveFeedback, res.error || 'Saved locally.', 'warn');
+    void loadRecentLinksPreview();
   } else if (res.queued) {
     showFeedback($anSaveFeedback, res.error || 'Queued offline for sync.', 'warn');
     await checkOfflineQueueStatus();
   } else if (res.success) {
+    $anNotesInput.value = '';
     showFeedback($anSaveFeedback, 'Saved! View it in DevOS Dashboard → Saved Links.', 'success');
+    void loadRecentLinksPreview();
   } else {
     showFeedback($anSaveFeedback, res.error || 'Could not save link.', 'error');
   }
@@ -668,6 +786,15 @@ $disconnectBtn.addEventListener('click', async () => {
 $tabAutofillBtn.addEventListener('click', () => void switchTab('autofill'));
 $tabCaptureBtn.addEventListener('click', () => void switchTab('capture'));
 $tabLinkBtn.addEventListener('click', () => void switchTab('link'));
+$openAppBtn.addEventListener('click', () => {
+  void (async () => {
+    const backendUrl = await getBackendUrl();
+    const isLocal = /localhost|127\.0\.0\.1/.test(backendUrl);
+    safeOpenExternalUrl(isLocal ? 'http://localhost:5173' : 'https://my-planner-frontend.vercel.app');
+  })();
+});
+$refreshRecentJobsBtn.addEventListener('click', () => void loadRecentJobsPreview());
+$refreshRecentLinksBtn.addEventListener('click', () => void loadRecentLinksPreview());
 $openContactCaptureBtn.addEventListener('click', () => void switchTab('contact'));
 $contactBackBtn.addEventListener('click', () => void switchTab('capture'));
 $tabSettingsBtn.addEventListener('click', () => {

@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DevOS Career &amp; Link Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
@@ -11,10 +14,12 @@
     <!-- Top Header -->
     <header class="header">
       <div class="logo-group">
-        <img src="../../assets/icon-48.png" alt="DevOS Emblem" class="logo-img" width="22" height="22" />
+        <div class="logo-frame">
+          <img src="../../assets/icon-48.png" alt="DevOS Emblem" class="logo-img" width="22" height="22" />
+        </div>
         <div class="logo-titles">
           <span class="logo-text">DevOS</span>
-          <span class="logo-sub">Career &amp; Link OS</span>
+          <span class="logo-sub">Personal OS</span>
         </div>
       </div>
       <div class="header-right">
@@ -22,6 +27,7 @@
           <span class="status-dot" aria-hidden="true"></span>
           <span id="connectionText">Offline</span>
         </div>
+        <button id="openAppBtn" type="button" class="btn btn-xs btn-ghost" title="Open DevOS Web App">Open App ↗</button>
         <button id="tabSettingsBtn" type="button" class="icon-btn hidden" title="Extension Settings" aria-label="Settings">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3"></circle>
@@ -32,38 +38,48 @@
       </div>
     </header>
 
-    <!-- Not Connected / Auth View -->
+    <!-- Not Connected / Auth View (2-Column Spacious Layout) -->
     <main id="notConnectedView" class="view">
       <div class="auth-hero">
-        <div class="auth-badge">Private Workspace Bridge</div>
-        <h1 class="auth-title">Connect to DevOS</h1>
-        <p class="auth-desc">
-          Capture jobs, save &amp; classify links, and autofill applications directly into DevOS.
-        </p>
-
-        <div class="preset-row" role="group" aria-label="Server presets">
-          <button type="button" id="presetProdBtn" class="preset-btn">Production</button>
-          <button type="button" id="presetLocalBtn" class="preset-btn">Local :4000</button>
-        </div>
-
-        <div class="field-group">
-          <div class="field-label-row">
-            <label for="backendUrlInput" class="field-label">DevOS Server URL</label>
-            <span id="serverHealth" class="server-health">Checking…</span>
+        <div class="auth-grid">
+          <div class="auth-intro">
+            <div class="auth-badge">Private Workspace Bridge</div>
+            <h1 class="auth-title">Connect to DevOS</h1>
+            <p class="auth-desc">
+              Autofill career portals from your encrypted profile, capture job listings with 1 click, and organize shared links straight to your DevOS Dashboard.
+            </p>
+            <div class="auth-shortcut-box">
+              <span class="field-label">Quick Save Shortcut</span>
+              <p class="auth-hint"><kbd>Ctrl+Shift+S</kbd> or <kbd>Cmd+Shift+S</kbd> saves the active tab anytime.</p>
+            </div>
           </div>
-          <input type="url" id="backendUrlInput" class="field-input" placeholder="https://devos-backend-production-6025.up.railway.app" />
-        </div>
 
-        <div class="field-group">
-          <label for="tokenInput" class="field-label">Extension Token</label>
-          <div class="connect-input-row">
-            <input type="password" id="tokenInput" class="field-input" placeholder="Paste token from DevOS Settings…" autocomplete="off" />
-            <button id="connectBtn" type="button" class="btn btn-primary btn-sm">Connect</button>
+          <div class="auth-form">
+            <div class="preset-row" role="group" aria-label="Server presets">
+              <button type="button" id="presetProdBtn" class="preset-btn">Production</button>
+              <button type="button" id="presetLocalBtn" class="preset-btn">Local :4000</button>
+            </div>
+
+            <div class="field-group">
+              <div class="field-label-row">
+                <label for="backendUrlInput" class="field-label">DevOS Server URL</label>
+                <span id="serverHealth" class="server-health">Checking…</span>
+              </div>
+              <input type="url" id="backendUrlInput" class="field-input" placeholder="https://devos-backend-production-6025.up.railway.app" />
+            </div>
+
+            <div class="field-group">
+              <label for="tokenInput" class="field-label">Extension Token</label>
+              <div class="connect-input-row">
+                <input type="password" id="tokenInput" class="field-input" placeholder="Paste token from Settings…" autocomplete="off" />
+                <button id="connectBtn" type="button" class="btn btn-primary btn-sm">Connect</button>
+              </div>
+            </div>
+
+            <p class="auth-hint">Generate your token inside DevOS → Settings → Chrome Extension.</p>
+            <div id="connectError" class="alert-banner alert-error hidden" role="alert"></div>
           </div>
         </div>
-
-        <p class="auth-hint">Generate your token inside DevOS → Settings → Browser Extension.</p>
-        <div id="connectError" class="alert-banner alert-error hidden" role="alert"></div>
       </div>
     </main>
 
@@ -76,23 +92,27 @@
 
     <!-- Pending Offline Queue Banner -->
     <div id="queueSection" class="queue-bar hidden" role="status">
-      <span class="queue-text"><strong id="queueCount">0</strong> pending sync</span>
+      <span class="queue-text"><strong id="queueCount">0</strong> pending offline sync</span>
       <button id="syncNowBtn" type="button" class="btn btn-xs btn-ghost">Sync Now</button>
     </div>
 
-    <!-- TAB 1: AUTOFILL (Original Autofill Panel preserved) -->
+    <!-- TAB 1: AUTOFILL -->
     <section id="autofillView" class="view hidden" aria-label="Autofill">
       <div class="surface" id="afHeaderSection">
         <div class="af-top-row">
-          <div>
+          <div class="min-w-0">
             <div class="field-label">Detected Portal</div>
             <div class="af-portal-name" id="afPortalName">Detecting…</div>
+            <div class="af-bundle-meta" id="afBundleMeta">Syncing encrypted profile…</div>
           </div>
-          <select id="afSiteModeSelect" class="af-mini-select" title="Site access control">
-            <option value="ASK_ALWAYS">Ask Always</option>
-            <option value="ALLOW">Always Allow</option>
-            <option value="BLOCK">Blocked</option>
-          </select>
+          <div class="af-header-controls">
+            <button id="afRefreshBtn" type="button" class="btn btn-xs btn-secondary" title="Sync latest profile &amp; resumes from DevOS">Sync Profile</button>
+            <select id="afSiteModeSelect" class="af-mini-select" title="Site access control">
+              <option value="ASK_ALWAYS">Ask Always</option>
+              <option value="ALLOW">Always Allow</option>
+              <option value="BLOCK">Blocked</option>
+            </select>
+          </div>
         </div>
         <div id="afStepInfo" class="af-step-info hidden"></div>
       </div>
@@ -102,9 +122,15 @@
       </div>
 
       <div id="afControlsWrap" class="af-controls-wrap">
-        <button id="afScanBtn" type="button" class="btn btn-primary btn-full">
-          <span id="afScanBtnText">Scan Application Form</span>
-        </button>
+        <div class="scan-action-row">
+          <button id="afScanBtn" type="button" class="btn btn-primary flex-1">
+            <span id="afScanBtnText">Scan Application Form</span>
+          </button>
+          <div id="afBatchRow" class="af-batch-row hidden">
+            <button id="afSelectReadyBtn" type="button" class="btn btn-sm btn-secondary">Select Ready</button>
+            <button id="afClearAllBtn" type="button" class="btn btn-sm btn-ghost">Clear</button>
+          </div>
+        </div>
 
         <div id="afSummaryPills" class="af-summary-pills hidden"></div>
 
@@ -128,13 +154,14 @@
       </div>
     </section>
 
-    <!-- TAB 2: JOB CAPTURE (Original 1-Click Capture & Save + Contact Capture preserved) -->
+    <!-- TAB 2: JOB CAPTURE -->
     <section id="captureView" class="view hidden" aria-label="Job Capture">
       <div class="surface" id="pageInfo">
         <div class="card-top-row">
-          <div>
+          <div class="min-w-0">
             <div class="field-label">Detected Site</div>
             <div class="site-name" id="siteName">Detecting...</div>
+            <p class="page-title-preview" id="pageTitlePreview">Reading active browser tab…</p>
           </div>
           <div class="page-status" id="pageStatus">
             <span class="status-icon" aria-hidden="true">•</span>
@@ -160,27 +187,39 @@
           </div>
         </div>
 
-        <button id="captureBtn" type="button" class="btn btn-primary btn-full" disabled>
-          <span id="captureBtnIcon" aria-hidden="true"></span>
-          <span id="captureBtnText">Capture &amp; Save Job</span>
-        </button>
-
-        <button id="openContactCaptureBtn" type="button" class="btn-link hidden">
-          Extract LinkedIn Profile as Contact
-        </button>
+        <div class="capture-cta-row">
+          <button id="captureBtn" type="button" class="btn btn-primary flex-1" disabled>
+            <span id="captureBtnIcon" aria-hidden="true"></span>
+            <span id="captureBtnText">Capture &amp; Save Job</span>
+          </button>
+          <button id="openContactCaptureBtn" type="button" class="btn btn-secondary hidden">
+            Save Profile Contact
+          </button>
+        </div>
       </div>
 
       <div id="progressSection" class="surface hidden">
-        <div class="progress-step" id="stepDetect"><span class="step-icon">•</span><span class="step-text">Detecting page</span></div>
-        <div class="progress-step" id="stepExtract"><span class="step-icon">•</span><span class="step-text">Reading job information</span></div>
-        <div class="progress-step" id="stepValidate"><span class="step-icon">•</span><span class="step-text">Validating data</span></div>
-        <div class="progress-step" id="stepScreenshot"><span class="step-icon">•</span><span class="step-text">Screenshot capture</span></div>
-        <div class="progress-step" id="stepAI"><span class="step-icon">•</span><span class="step-text">AI extraction fallback</span></div>
-        <div class="progress-step" id="stepSave"><span class="step-icon">•</span><span class="step-text">Saving to DevOS</span></div>
+        <div class="progress-grid">
+          <div class="progress-step" id="stepDetect"><span class="step-icon">•</span><span class="step-text">Detecting page</span></div>
+          <div class="progress-step" id="stepExtract"><span class="step-icon">•</span><span class="step-text">Reading job info</span></div>
+          <div class="progress-step" id="stepValidate"><span class="step-icon">•</span><span class="step-text">Validating data</span></div>
+          <div class="progress-step" id="stepScreenshot"><span class="step-icon">•</span><span class="step-text">Screenshot</span></div>
+          <div class="progress-step" id="stepAI"><span class="step-icon">•</span><span class="step-text">AI fallback</span></div>
+          <div class="progress-step" id="stepSave"><span class="step-icon">•</span><span class="step-text">Saving to DevOS</span></div>
+        </div>
       </div>
 
       <div id="resultSection" class="surface hidden">
         <div id="resultContent"></div>
+      </div>
+
+      <!-- Recent Captured Jobs (uses lower popup space cleanly) -->
+      <div class="surface">
+        <div class="section-head">
+          <h3 class="section-title">Recent Captured Jobs</h3>
+          <button id="refreshRecentJobsBtn" type="button" class="btn-link">Refresh</button>
+        </div>
+        <div id="recentJobsList" class="compact-list"></div>
       </div>
     </section>
 
@@ -189,26 +228,12 @@
       <div class="surface">
         <div class="section-head">
           <h3 class="section-title">Save LinkedIn Contact</h3>
-          <button id="contactBackBtn" type="button" class="btn-link">Job Capture</button>
-        </div>
-        <div class="field-group">
-          <label for="contactName" class="field-label">Name</label>
-          <input type="text" id="contactName" class="field-input" />
+          <button id="contactBackBtn" type="button" class="btn-link">Back to Job Capture</button>
         </div>
         <div class="two-col">
           <div class="field-group">
-            <label for="contactRole" class="field-label">Role</label>
-            <input type="text" id="contactRole" class="field-input" />
-          </div>
-          <div class="field-group">
-            <label for="contactCompany" class="field-label">Company</label>
-            <input type="text" id="contactCompany" class="field-input" />
-          </div>
-        </div>
-        <div class="two-col">
-          <div class="field-group">
-            <label for="contactUrl" class="field-label">LinkedIn URL</label>
-            <input type="text" id="contactUrl" class="field-input" />
+            <label for="contactName" class="field-label">Name</label>
+            <input type="text" id="contactName" class="field-input" />
           </div>
           <div class="field-group">
             <label for="contactRelation" class="field-label">Relation</label>
@@ -227,6 +252,20 @@
             </select>
           </div>
         </div>
+        <div class="two-col">
+          <div class="field-group">
+            <label for="contactRole" class="field-label">Role</label>
+            <input type="text" id="contactRole" class="field-input" />
+          </div>
+          <div class="field-group">
+            <label for="contactCompany" class="field-label">Company</label>
+            <input type="text" id="contactCompany" class="field-input" />
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="contactUrl" class="field-label">LinkedIn URL</label>
+          <input type="text" id="contactUrl" class="field-input" />
+        </div>
         <button id="saveContactBtn" type="button" class="btn btn-primary btn-full">
           <span id="saveContactBtnIcon" aria-hidden="true"></span>
           <span id="saveContactBtnText">Save Contact</span>
@@ -237,12 +276,12 @@
       </div>
     </section>
 
-    <!-- TAB 3: LINK CAPTURE (Capture open/shared link + category; displayed in DevOS Dashboard) -->
+    <!-- TAB 3: LINK CAPTURE -->
     <section id="linkCaptureView" class="view hidden" aria-label="Link Capture">
       <form id="pasteUrlForm" class="paste-bar" autocomplete="off">
         <label for="pasteUrlInput" class="sr-only">Paste shared link</label>
-        <input id="pasteUrlInput" type="url" class="field-input flex-1" placeholder="Paste or share link…" />
-        <button id="pasteAnalyzeBtn" type="submit" class="btn btn-secondary btn-sm">Load</button>
+        <input id="pasteUrlInput" type="url" class="field-input flex-1" placeholder="Paste or share any URL to classify &amp; save…" />
+        <button id="pasteAnalyzeBtn" type="submit" class="btn btn-secondary btn-sm">Load URL</button>
       </form>
 
       <div id="linkDuplicateBox" class="alert-banner alert-warn hidden">
@@ -254,87 +293,106 @@
 
       <div class="surface">
         <div class="card-top-row">
-          <span id="anDomain" class="mono-pill">Inspecting page…</span>
+          <div class="chip-row">
+            <span id="anDomain" class="mono-pill">Inspecting page…</span>
+            <span id="anSubcategoryBadge" class="pill-accent status-pill hidden">Link</span>
+          </div>
           <span id="anConfidenceBadge" class="confidence-pill conf-med">—</span>
         </div>
 
-        <div class="field-group">
-          <label for="anTitleInput" class="field-label">Title</label>
-          <input id="anTitleInput" type="text" class="field-input" placeholder="Link title" />
+        <div class="two-col">
+          <div class="field-group">
+            <label for="anTitleInput" class="field-label">Title</label>
+            <input id="anTitleInput" type="text" class="field-input" placeholder="Link title" />
+          </div>
+          <div class="field-group">
+            <label for="anCategorySelect" class="field-label">Category</label>
+            <select id="anCategorySelect" class="field-select"></select>
+          </div>
         </div>
 
         <div class="field-group">
-          <label for="anCategorySelect" class="field-label">Category</label>
-          <select id="anCategorySelect" class="field-select"></select>
+          <label for="anNotesInput" class="field-label">Note (Optional)</label>
+          <input id="anNotesInput" type="text" class="field-input" placeholder="Quick context for your DevOS Dashboard…" />
         </div>
 
         <div id="anSaveFeedback" class="alert-banner hidden" role="status"></div>
 
-        <button id="anSaveLinkBtn" type="button" class="btn btn-primary btn-full">Save Link</button>
+        <button id="anSaveLinkBtn" type="button" class="btn btn-primary btn-full">Save Link to Dashboard</button>
+      </div>
+
+      <!-- Recent Saved Links (uses space purposefully without extra tabs) -->
+      <div class="surface">
+        <div class="section-head">
+          <h3 class="section-title">Recent Saved Links</h3>
+          <button id="refreshRecentLinksBtn" type="button" class="btn-link">Refresh</button>
+        </div>
+        <div id="recentLinksList" class="compact-list"></div>
       </div>
     </section>
 
-    <!-- SETTINGS SUBVIEW (Header Gear) -->
+    <!-- SETTINGS SUBVIEW (Header Gear, 2-Column Layout) -->
     <section id="settingsView" class="view hidden" aria-label="Settings">
-      <div class="surface">
-        <div class="section-head">
-          <h3 class="section-title">DevOS Connection</h3>
-          <button id="settingsBackBtn" type="button" class="btn-link">Done</button>
-        </div>
-        <div class="preset-row">
-          <button type="button" id="setPresetProdBtn" class="preset-btn">Production</button>
-          <button type="button" id="setPresetLocalBtn" class="preset-btn">Local :4000</button>
-        </div>
-        <div class="field-group">
-          <div class="field-label-row">
-            <label for="setBackendUrlInput" class="field-label">Server URL</label>
-            <span id="setServerHealth" class="server-health">—</span>
+      <div class="settings-grid">
+        <div class="surface">
+          <div class="section-head">
+            <h3 class="section-title">DevOS Connection</h3>
+            <button id="settingsBackBtn" type="button" class="btn-link">Done</button>
           </div>
-          <div class="connect-input-row">
-            <input type="url" id="setBackendUrlInput" class="field-input" />
-            <button type="button" id="setSaveUrlBtn" class="btn btn-secondary btn-sm">Apply</button>
+          <div class="preset-row">
+            <button type="button" id="setPresetProdBtn" class="preset-btn">Production</button>
+            <button type="button" id="setPresetLocalBtn" class="preset-btn">Local :4000</button>
           </div>
-        </div>
-      </div>
-
-      <div class="surface">
-        <h3 class="section-title">Preferences &amp; Privacy</h3>
-        <div class="field-group">
-          <label for="setDefaultReminder" class="field-label">Default Application Reminder</label>
-          <select id="setDefaultReminder" class="field-select">
-            <option value="tomorrow">Tomorrow (9:00 AM)</option>
-            <option value="today">Today (6:00 PM)</option>
-            <option value="3days">In 3 days</option>
-            <option value="7days">In 7 days</option>
-            <option value="none">None</option>
-          </select>
+          <div class="field-group">
+            <div class="field-label-row">
+              <label for="setBackendUrlInput" class="field-label">Server URL</label>
+              <span id="setServerHealth" class="server-health">—</span>
+            </div>
+            <div class="connect-input-row">
+              <input type="url" id="setBackendUrlInput" class="field-input" />
+              <button type="button" id="setSaveUrlBtn" class="btn btn-secondary btn-sm">Apply</button>
+            </div>
+          </div>
+          <p class="field-hint">Shortcut: <kbd>Ctrl+Shift+S</kbd> (<kbd>Cmd+Shift+S</kbd> Mac) saves the current page directly.</p>
         </div>
 
-        <label class="toggle-row">
-          <div class="toggle-copy">
-            <span class="toggle-title">AI Link Classification</span>
-            <span class="toggle-desc">Allow sending URL &amp; snippet to DevOS AI only when you click Refine.</span>
+        <div class="surface">
+          <h3 class="section-title">Preferences &amp; Privacy</h3>
+          <div class="field-group">
+            <label for="setDefaultReminder" class="field-label">Default Application Reminder</label>
+            <select id="setDefaultReminder" class="field-select">
+              <option value="tomorrow">Tomorrow (9:00 AM)</option>
+              <option value="today">Today (6:00 PM)</option>
+              <option value="3days">In 3 days</option>
+              <option value="7days">In 7 days</option>
+              <option value="none">None</option>
+            </select>
           </div>
-          <input type="checkbox" id="setAiConsentToggle" />
-        </label>
 
-        <label class="toggle-row">
-          <div class="toggle-copy">
-            <span class="toggle-title">Duplicate Link Protection</span>
-            <span class="toggle-desc">Check canonical URL before saving to avoid duplicates.</span>
-          </div>
-          <input type="checkbox" id="setDuplicateToggle" />
-        </label>
+          <label class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title">AI Link Classification</span>
+              <span class="toggle-desc">Send URL &amp; snippet only on explicit Refine.</span>
+            </div>
+            <input type="checkbox" id="setAiConsentToggle" />
+          </label>
 
-        <label class="toggle-row">
-          <div class="toggle-copy">
-            <span class="toggle-title">Desktop Notifications</span>
-            <span class="toggle-desc">Confirm context-menu saves and fire due application reminders.</span>
-          </div>
-          <input type="checkbox" id="setNotificationsToggle" />
-        </label>
+          <label class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title">Duplicate Link Protection</span>
+              <span class="toggle-desc">Check canonical URL before saving.</span>
+            </div>
+            <input type="checkbox" id="setDuplicateToggle" />
+          </label>
 
-        <p class="field-hint">Shortcut: <kbd>Ctrl+Shift+S</kbd> (<kbd>Cmd+Shift+S</kbd> Mac) saves current page.</p>
+          <label class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title">Desktop Notifications</span>
+              <span class="toggle-desc">Confirm saves and due reminders.</span>
+            </div>
+            <input type="checkbox" id="setNotificationsToggle" />
+          </label>
+        </div>
       </div>
     </section>
   </div>

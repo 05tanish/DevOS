@@ -22,12 +22,17 @@ interface AutofillPanelCallbacks {
 
 export function initAutofillPanel(callbacks: AutofillPanelCallbacks) {
   const $portalName = document.getElementById('afPortalName')!;
+  const $bundleMeta = document.getElementById('afBundleMeta');
+  const $refreshBtn = document.getElementById('afRefreshBtn') as HTMLButtonElement | null;
   const $siteModeSelect = document.getElementById('afSiteModeSelect') as HTMLSelectElement;
   const $stepInfo = document.getElementById('afStepInfo')!;
   const $blockedNotice = document.getElementById('afBlockedNotice')!;
   const $controlsWrap = document.getElementById('afControlsWrap')!;
   const $scanBtn = document.getElementById('afScanBtn') as HTMLButtonElement;
   const $scanBtnText = document.getElementById('afScanBtnText')!;
+  const $batchRow = document.getElementById('afBatchRow');
+  const $selectReadyBtn = document.getElementById('afSelectReadyBtn') as HTMLButtonElement | null;
+  const $clearAllBtn = document.getElementById('afClearAllBtn') as HTMLButtonElement | null;
   const $summaryPills = document.getElementById('afSummaryPills')!;
   const $docBox = document.getElementById('afDocBox')!;
   const $docSelect = document.getElementById('afDocSelect') as HTMLSelectElement;
@@ -103,6 +108,13 @@ export function initAutofillPanel(callbacks: AutofillPanelCallbacks) {
 
     currentBundle = bundleRes.data as ExtensionAutofillBundle;
     $siteModeSelect.value = currentBundle.policy?.mode || 'ASK_ALWAYS';
+
+    if ($bundleMeta) {
+      const docCount = currentBundle.documents?.length || 0;
+      const ansCount = currentBundle.answers?.length || 0;
+      const customCount = currentBundle.profile?.customFields?.length || 0;
+      $bundleMeta.textContent = `${docCount} Resume${docCount === 1 ? '' : 's'} · ${ansCount} Saved Q&A${ansCount === 1 ? '' : 's'}${customCount ? ` · ${customCount} Custom` : ''}`;
+    }
 
     if (currentBundle.blocked) {
       $blockedNotice.classList.remove('hidden');
@@ -406,8 +418,39 @@ export function initAutofillPanel(callbacks: AutofillPanelCallbacks) {
 
     $reviewList.classList.remove('hidden');
     $executeBar.classList.remove('hidden');
+    if ($batchRow) {
+      const selectableCount = reviewFields.filter(
+        (f) => f.status === 'ready' || f.status === 'uncertain'
+      ).length;
+      $batchRow.classList.toggle('hidden', selectableCount === 0);
+    }
     updateFillButtonLabel();
   }
+
+  $refreshBtn?.addEventListener('click', async () => {
+    $refreshBtn.disabled = true;
+    $refreshBtn.textContent = 'Syncing…';
+    await loadPortalAndBundle();
+    $refreshBtn.disabled = false;
+    $refreshBtn.textContent = 'Sync Profile';
+  });
+
+  $selectReadyBtn?.addEventListener('click', () => {
+    if (!currentScan) return;
+    currentScan.fields.forEach((f) => {
+      if (f.status === 'ready') f.selected = true;
+      else if (f.status === 'uncertain') f.selected = false;
+    });
+    renderScanResults(currentScan);
+  });
+
+  $clearAllBtn?.addEventListener('click', () => {
+    if (!currentScan) return;
+    currentScan.fields.forEach((f) => {
+      f.selected = false;
+    });
+    renderScanResults(currentScan);
+  });
 
   $siteModeSelect.addEventListener('change', async () => {
     if (!currentDomain) return;
