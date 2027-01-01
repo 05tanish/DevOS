@@ -49,7 +49,7 @@ async function notifyUser(id: string, title: string, message: string): Promise<v
   }
 }
 
-async function flashBadge(text: string, color = '#b99a68'): Promise<void> {
+async function flashBadge(text: string, color = '#2563eb'): Promise<void> {
   try {
     await chrome.action.setBadgeText({ text });
     await chrome.action.setBadgeBackgroundColor({ color });
@@ -140,7 +140,7 @@ async function handleSaveFromTrigger(
         'Already Saved in DevOS Jobs',
         `${classified.job?.title || classified.title} is already tracked.`
       );
-      await flashBadge('DUP', '#85877d');
+      await flashBadge('DUP', '#939397');
     } else if (res.queued) {
       await notifyUser(
         `q_${Date.now()}`,
@@ -172,14 +172,14 @@ async function handleSaveFromTrigger(
       'Already Saved in DevOS',
       `${res.existing?.title || classified.title} (${classified.subcategory})`
     );
-    await flashBadge('DUP', '#85877d');
+    await flashBadge('DUP', '#939397');
   } else if (res.localOnly) {
     await notifyUser(
       `lnk_${Date.now()}`,
       `Saved in Extension · ${classified.subcategory || classified.category}`,
       classified.title
     );
-    await flashBadge('LOC', '#b99a68');
+    await flashBadge('LOC', '#2563eb');
   } else if (res.queued) {
     await notifyUser(
       `q_${Date.now()}`,
